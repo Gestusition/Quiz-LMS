@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, lte, 
 import { Router } from 'express';
 import { z } from 'zod';
 import { db, type Conn, type Tx } from '../../db';
-import { attempts, courseMembers, courses, departments, files, materials, materialsDone, meetings, submissions, terms, users, weeks, work } from '../../db/schema';
+import { attempts, courseMembers, courses, departments, files, gradeChanges, materials, materialsDone, meetings, submissions, terms, users, weeks, work } from '../../db/schema';
 import { badRequest, conflict, notFound } from '../../lib/errors';
 import { day, idParam, moment, required, route, text } from '../../lib/route';
 import { courseFor } from './access';
@@ -217,7 +217,8 @@ export const courseRoutes = Router()
       const list = tx.select({ id: work.id }).from(work).where(eq(work.courseId, params.id));
       const [tried] = await tx.select({ id: attempts.id }).from(attempts).where(inArray(attempts.workId, list)).limit(1);
       const [handed] = await tx.select({ id: submissions.id }).from(submissions).where(inArray(submissions.workId, list)).limit(1);
-      if (tried || handed) throw conflict('Students have worked in this course. Hide it instead, so that their grades stay.');
+      const [given] = await tx.select({ id: gradeChanges.id }).from(gradeChanges).where(eq(gradeChanges.courseId, params.id)).limit(1);
+      if (tried || handed || given) throw conflict('Students have worked in this course. Hide it instead, so that their grades stay.');
       const used = (await tx.select({ id: materials.fileId }).from(materials).innerJoin(weeks, eq(weeks.id, materials.weekId)).where(and(eq(weeks.courseId, params.id), isNotNull(materials.fileId)))).map(row => row.id!);
       await tx.delete(work).where(eq(work.courseId, params.id));
       await tx.delete(courses).where(eq(courses.id, params.id));

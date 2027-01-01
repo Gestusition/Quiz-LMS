@@ -51,7 +51,7 @@ type Tab = 'weeks' | 'work' | 'grades' | 'people' | 'attendance' | 'messages' | 
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const lectureTimes = (course: Course) => [...new Set(course.meetings.map(meeting => `${DAY_NAMES[meeting.weekday]} ${meeting.startsAt.slice(0, 5)}`))].join(', ') || 'Not set';
 
-interface Grades { percent: number | null; letter: string | null; groups: { id: number; name: string; weight: number }[]; items: WorkItem[] }
+interface Grades { percent: number | null; changedNote: string | null; letter: string | null; groups: { id: number; name: string; weight: number }[]; items: WorkItem[] }
 
 function Weeks({ course }: { course: Course }) {
   const [all, setAll] = useState(false);
@@ -104,9 +104,9 @@ const WorkList = ({ items, empty }: { items: WorkItem[] | undefined; empty: stri
 function GradesTab({ grades }: { grades?: Grades }) {
   if (!grades) return <Loading className="px-0" />;
   const groups = grades.groups.length ? [...grades.groups.map(group => ({ ...group, items: grades.items.filter(item => item.gradeGroupId === group.id) })), { id: 0, name: 'Not counted', weight: 0, items: grades.items.filter(item => item.gradeGroupId === null) }] : [{ id: 0, name: 'All work', weight: 100, items: grades.items }];
-  return groups.filter(group => group.items.length).map(group => (
+  return <>{grades.changedNote !== null && <p className="mb-3 text-soft">Your teacher set the grade of this course to <b className="font-medium text-foreground">{points(grades.percent!)}%</b>{grades.changedNote ? `: ${grades.changedNote}` : '.'}</p>}{groups.filter(group => group.items.length).map(group => (
     <section key={group.id} className="mb-5"><h2 className="flex border-t border-input pt-3 pb-1 font-medium">{group.name}{group.weight > 0 && <span className="ml-auto font-normal text-muted-foreground">{group.weight}% of the grade</span>}</h2><WorkList items={group.items} empty="Nothing here yet" /></section>
-  ));
+  ))}</>;
 }
 
 function People({ course }: { course: Course }) {

@@ -145,3 +145,91 @@ test('the lines for an essay follow the points that the quiz gives for it', asyn
   await teacher.post(`/questions/${essay}/regrade`);
   expect(await lines()).toEqual([15, 10]);
 });
+
+test('with a check by hand, the result waits until a teacher has looked', async () => {
+  const { teacher, student, courseId, id, take } = await exam([{ prompt: 'One?', points: 4, content: { kind: 'number', value: 1 } }], { tries: 2 });
+  const [admin, other] = [await signedIn('admin'), await signedIn('teacher')];
+  const ask = (body: object) => admin.post(`/people/${student.user.id}/blocks`, { kind: 'review', reason: 'Same answers as the neighbour', ...body });
+  expect((await admin.post(`/people/${teacher.user.id}/blocks`, { kind: 'review', reason: 'x' })).status).toBe(400);
+  expect((await ask({ courseId })).status).toBe(201);
+  expect((await ask({ courseId })).status).toBe(409);
+  // It blocks nothing and does not show up as a block.
+  expect((await admin.get(`/people?q=${student.user.number}`)).body.items[0].blocked).toBe(false);
+
+  const held = await take(['1']);
+  expect(held).toMatchObject({ visible: false, score: null, heldFor: null, items: [], releasedLater: { checking: true } });
+  expect(JSON.stringify(held)).not.toContain('neighbour');
+  expect((await student.get(`/courses/${courseId}/work`)).body.items[0]).toMatchObject({ state: 'handed_in', given: null });
+  expect((await teacher.get(`/courses/${courseId}/gradebook`)).body.students[0].cells).toMatchObject([{ given: null, missed: false }]);
+  expect((await teacher.get('/to-grade')).body).toMatchObject([{ kind: 'check', attemptId: held.id, person: student.user.name }]);
+  expect((await teacher.get(`/attempts/${held.id}`)).body).toMatchObject({ heldFor: 'Same answers as the neighbour', visible: true });
+
+  // The teacher may change points first. That alone gives nothing out.
+  await teacher.put(`/attempts/${held.id}/items/1/points`, { given: 2 });
+  expect((await student.get(`/attempts/${held.id}`)).body.visible).toBe(false);
+  expect((await student.post(`/attempts/${held.id}/approve`)).status).toBe(403);
+  expect((await other.post(`/attempts/${held.id}/approve`)).status).toBe(404);
+  expect((await teacher.post(`/attempts/${held.id}/approve`)).status).toBe(204);
+  expect((await teacher.post(`/attempts/${held.id}/approve`)).status).toBe(409);
+  expect((await student.get(`/attempts/${held.id}`)).body).toMatchObject({ visible: true, score: 2 });
+  expect((await teacher.get('/to-grade')).body).toEqual([]);
+
+  // Once it is lifted, the next result comes as always.
+  const [rule] = (await admin.get(`/people/${student.user.id}`)).body.blocks;
+  await admin.delete(`/people/${student.user.id}/blocks/${rule.id}`);
+  expect((await take(['1'])).score).toBe(4);
+  expect(id).toBeNumber();
+});
+
+test('a teacher can set any grade by hand, and take it back', async () => {
+  const { teacher, student, courseId, id, take } = await exam([{ prompt: 'One?', points: 10, content: { kind: 'number', value: 1 } }]);
+  const absent = await signedIn('student');
+  await teacher.post(`/courses/${courseId}/people`, { userIds: [absent.user.id] });
+  await take(['7']);
+  const set = (who: typeof student, body: object, by = teacher) => by.put(`/courses/${courseId}/grades/${who.user.id}`, body);
+  const row = async (who: typeof student) => (await teacher.get(`/courses/${courseId}/gradebook`)).body.students.find((one: { id: number }) => one.id === who.user.id);
+  const seen = async (who: typeof student) => (await who.get(`/courses/${courseId}/grades`)).body;
+
+  expect(JSON.stringify((await set(student, { workId: id, points: 11 })).body)).toContain('At most 10');
+
+  expect((await set(student, { workId: id, points: 8 }, student)).status).toBe(403);
+  expect((await set(student, { workId: 999_999, points: 1 })).status).toBe(404);
+  expect((await set(teacher as never, { workId: id, points: 1 })).status).toBe(404);
+
+  expect((await set(student, { workId: id, points: 8, note: 'The key was unclear' })).status).toBe(204);
+  expect(await row(student)).toMatchObject({ percent: 80, cells: [{ given: 8, was: 0, note: 'The key was unclear' }] });
+  expect(await seen(student)).toMatchObject({ percent: 80, items: [{ given: 8, state: 'graded', changedNote: 'The key was unclear' }] });
+  // Somebody who was not there, and wrote on paper.
+  await set(absent, { workId: id, points: 6.5 });
+  expect(await seen(absent)).toMatchObject({ percent: 65, items: [{ given: 6.5, state: 'graded', changedNote: '' }] });
+
+  await set(student, { workId: null, points: 91, note: 'Helped in class' });
+  expect(await row(student)).toMatchObject({ percent: 91, was: 80, letter: 'AA' });
+  expect(await seen(student)).toMatchObject({ percent: 91, changedNote: 'Helped in class' });
+  expect((await student.get('/my/grades')).body).toMatchObject([{ percent: 91 }]);
+  expect((await teacher.delete(`/courses/${courseId}`)).status).toBe(409);
+  await set(student, { workId: null, points: null });
+  await set(student, { workId: id, points: null });
+  expect(await row(student)).toMatchObject({ percent: 0, was: null, cells: [{ given: 0, was: null, note: null }] });
+});
+
+test('a grade that was set by hand stays hidden as long as the results do', async () => {
+  const { teacher, student, courseId, id, take } = await exam([{ prompt: 'One?', points: 10, content: { kind: 'number', value: 1 } }], { results: 'by_hand' });
+  await take(['7']);
+  await teacher.put(`/courses/${courseId}/grades/${student.user.id}`, { workId: id, points: 9 });
+  const item = async () => (await student.get(`/courses/${courseId}/work`)).body.items[0];
+  expect(await item()).toMatchObject({ state: 'handed_in', given: null, changedNote: null });
+  await teacher.post(`/work/${id}/release`, { released: true });
+  expect(await item()).toMatchObject({ state: 'graded', given: 9 });
+});
+
+test('work with a grade that was set by hand cannot be deleted', async () => {
+  const [teacher, student] = [await signedIn('teacher'), await signedIn('student')];
+  const { id: courseId } = await course({ teacher: teacher.user, students: [student.user] });
+  const { id } = (await teacher.post(`/courses/${courseId}/work`, { kind: 'worksheet', title: 'Oral exam' })).body;
+  await teacher.post(`/work/${id}/publish`);
+  await teacher.put(`/courses/${courseId}/grades/${student.user.id}`, { workId: id, points: 9 });
+  expect([(await teacher.delete(`/work/${id}`)).status, (await teacher.delete(`/courses/${courseId}`)).status]).toEqual([409, 409]);
+  await teacher.put(`/courses/${courseId}/grades/${student.user.id}`, { workId: id, points: null });
+  expect((await teacher.delete(`/work/${id}`)).status).toBe(204);
+});

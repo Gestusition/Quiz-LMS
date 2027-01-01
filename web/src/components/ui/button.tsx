@@ -15,10 +15,10 @@ const buttonVariants = cva(
         destructive: "bg-secondary text-destructive hover:bg-input",
         link: "text-brand underline-offset-4 hover:underline",
       },
-      // Taller on a phone, where a finger has to hit it.
+      // Taller on a phone, where a finger has to hit it. A button is as wide as its words and never fills a row.
       size: {
-        default: "h-11 px-4 text-[15px] md:h-7 md:px-2.5 md:text-ui",
-        lg: "h-12 px-5 text-base md:h-9 md:px-4 md:text-[13.5px]",
+        default: "h-10 px-3.5 text-[15px] md:h-7 md:px-2.5 md:text-ui",
+        lg: "h-10 px-4 text-[15px] md:h-8 md:px-3.5 md:text-ui",
         icon: "size-11 md:size-7 [&_svg:not([class*='size-'])]:size-5 md:[&_svg:not([class*='size-'])]:size-[15px]",
       },
     },

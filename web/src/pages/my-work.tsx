@@ -58,7 +58,8 @@ function Details({ item, course }: { item: WorkItem; course?: Data['courses'][nu
           item.closesAt && Date.parse(item.closesAt) > Date.now() ? ['Left', left(item.closesAt)] : null,
           item.kind === 'quiz' && ['Time', item.minutes ? `${item.minutes} minutes` : 'No limit'],
           item.kind === 'quiz' && ['Tries', item.tries === null ? 'No limit' : item.triesUsed ? `${item.triesUsed} of ${item.tries} used` : item.tries],
-          item.points > 0 && ['Points', item.given === null ? points(item.points) : `${points(item.given)} of ${points(item.points)}`]
+          item.points > 0 && ['Points', item.given === null ? points(item.points) : `${points(item.given)} of ${points(item.points)}`],
+          item.changedNote !== null && ['Set by', item.changedNote ? `your teacher: ${item.changedNote}` : 'your teacher']
         ]} />
       </div>
     </>
@@ -107,8 +108,8 @@ export function MyWork() {
       panel={selected && !phone ? {
         title: 'Details', content: <Details item={selected} course={courseOf(selected)} />,
         footer: selected.canStart
-          ? <Button size="lg" className="w-full justify-between" disabled={start.isPending} onClick={() => start.mutate(selected.id)}>{selected.state === 'started' ? 'Go on' : 'Start'}<CornerDownLeft className="opacity-60" /></Button>
-          : <Button size="lg" variant="secondary" className="w-full justify-between" onClick={() => navigate(`/work/${selected.id}`)}>Open<ArrowRight className="opacity-60" /></Button>
+          ? <Button disabled={start.isPending} onClick={() => start.mutate(selected.id)}>{selected.state === 'started' ? 'Go on' : 'Start'}<CornerDownLeft className="opacity-60" /></Button>
+          : <Button variant="secondary" onClick={() => navigate(`/work/${selected.id}`)}>Open<ArrowRight className="opacity-60" /></Button>
       } : undefined}
     >
       {error ? <Failed error={error} retry={refetch} /> : !data ? <Loading rows={10} /> : (
@@ -118,7 +119,7 @@ export function MyWork() {
               <DotArt art="roots" className="absolute -top-1 right-[-22%] h-[150px] w-[92%]" />
               <div className="absolute inset-x-4 bottom-4 flex items-end">
                 <div className="min-w-0"><h2 className="truncate text-[19px] leading-6 font-medium tracking-tight">{hero.title}</h2><p className="text-[14px] text-muted-foreground">{hero.closesAt ? `Open until ${due(hero.closesAt)}` : courseOf(hero)?.title}</p></div>
-                <Button size="lg" className="ml-auto gap-5" disabled={start.isPending} onClick={() => start.mutate(hero.id)}>{hero.state === 'started' ? 'Go on' : 'Start'}<ArrowRight /></Button>
+                <Button size="lg" className="ml-auto" disabled={start.isPending} onClick={() => start.mutate(hero.id)}>{hero.state === 'started' ? 'Go on' : 'Start'}</Button>
               </div>
             </section>
           )}

@@ -42,13 +42,18 @@ export const activeBlock = (userId: number, kind: 'account' | 'course', courseId
   courseId === undefined ? undefined : eq(blocks.courseId, courseId)
 );
 
+const blockFor = async (conn: Conn, userId: number, kind: 'quizzes' | 'worksheets' | 'messages' | 'review', courseId: number | null, workId: number | null) => (await conn.select({ reason: blocks.reason }).from(blocks).where(and(
+  eq(blocks.userId, userId), eq(blocks.kind, kind), isNull(blocks.liftedAt), or(isNull(blocks.endsAt), gt(blocks.endsAt, new Date())),
+  courseId === null ? isNull(blocks.courseId) : or(isNull(blocks.courseId), eq(blocks.courseId, courseId)),
+  workId === null ? isNull(blocks.workId) : or(isNull(blocks.workId), eq(blocks.workId, workId))
+)).limit(1))[0];
+
+/** Why a teacher has to look at what this person hands in, or null. */
+export const reviewFor = async (conn: Conn, userId: number, courseId: number, workId: number) => (await blockFor(conn, userId, 'review', courseId, workId))?.reason ?? null;
+
 /** Stops somebody who is blocked from one kind of work, in this course or everywhere. */
 export async function refuseBlocked(conn: Conn, userId: number, kind: 'quizzes' | 'worksheets' | 'messages', courseId: number | null, workId: number | null = null) {
-  const [block] = await conn.select({ reason: blocks.reason }).from(blocks).where(and(
-    eq(blocks.userId, userId), eq(blocks.kind, kind), isNull(blocks.liftedAt), or(isNull(blocks.endsAt), gt(blocks.endsAt, new Date())),
-    courseId === null ? isNull(blocks.courseId) : or(isNull(blocks.courseId), eq(blocks.courseId, courseId)),
-    workId === null ? isNull(blocks.workId) : or(isNull(blocks.workId), eq(blocks.workId, workId))
-  )).limit(1);
+  const block = await blockFor(conn, userId, kind, courseId, workId);
   const what = { quizzes: 'start quizzes', worksheets: 'hand in worksheets', messages: 'write messages' }[kind];
   if (block) throw new AppError(403, 'blocked', `You cannot ${what} right now: ${block.reason}`);
 }

@@ -14,7 +14,7 @@ const OLD: Record<string, Record<string, Record<string, string | number | null>[
     { id: 1, name: 'Ada Admin', username: 'admin', email: '', role: 'admin', status: 'active', createdAt: '2026-01-01 10:00:00' }, { id: 2, name: 'Tom Teacher', username: 'tom', email: 'tom@old.example', role: 'teacher', status: 'active', createdAt: '' },
     { id: 3, name: 'Sue Student', username: 'sue', email: 'sue@old.example', role: 'student', status: 'active', createdAt: '' }, { id: 4, name: 'Sam Gone', username: 'sue2', email: 'sam@old.example', role: 'student', status: 'disabled', createdAt: '' }, { id: 5, name: 'Tia Teacher', username: 'tia', email: 'tia@old.example', role: 'teacher', status: 'active', createdAt: '' }
   ], resource_access_grants: [{ id: 1, resourceType: 'category', resourceId: 5, teacherUserId: 5, accessLevel: 'write', grantedBy: 2 }, { id: 2, resourceType: 'quiz', resourceId: 1, teacherUserId: 5, accessLevel: 'read', grantedBy: 2 }],
-  user_restrictions: [{ id: 1, userId: 3, restrictionType: 'quiz_blocked', scopeType: 'quiz', scopeId: 1, reason: 'Cheating', endsAt: '', isActive: 1, createdBy: 1 }, { id: 2, userId: 3, restrictionType: 'chat_muted', scopeType: 'global', reason: 'Old', endsAt: '', isActive: 0 }] },
+  user_restrictions: [{ id: 1, userId: 3, restrictionType: 'quiz_blocked', scopeType: 'quiz', scopeId: 1, reason: 'Cheating', endsAt: '', isActive: 1, createdBy: 1 }, { id: 2, userId: 3, restrictionType: 'chat_muted', scopeType: 'global', reason: 'Old', endsAt: '', isActive: 0 }, { id: 3, userId: 3, restrictionType: 'manual_review_required', scopeType: 'global', reason: 'Twice the same answers', endsAt: '', isActive: 1 }] },
   teacher: { teacher_profiles: [{ id: 1, userId: 2, academicTitle: 'Dr.', officeHours: 'Mon 10:00', departmentId: 1 }] },
   student: { student_profiles: [{ id: 1, userId: 3, studentNumber: '2024-001', sectionId: 1 }, { id: 2, userId: 4, studentNumber: '2024-001', sectionId: null }] },
   learning: {
@@ -56,7 +56,7 @@ test('the data of version 1 arrives with its links, its answers and its points',
     file.close();
   }
   const { counts, notes, codes } = await moveOld(folder, path.join(folder, 'up'));
-  expect(counts).toMatchObject({ people: 5, templates: 1, shares: 2, blocks: 1, courses: 1, questions: 2, quizzes: 1, attempts: 1, worksheets: 1, 'hand-ins': 1, 'attendance lists': 1, messages: 2, materials: 1, weeks: 1 });
+  expect(counts).toMatchObject({ people: 5, templates: 1, shares: 2, blocks: 2, courses: 1, questions: 2, quizzes: 1, attempts: 1, worksheets: 1, 'hand-ins': 1, 'attendance lists': 1, messages: 2, materials: 1, weeks: 1 });
   expect(notes).toEqual(['"Old quiz" needed Safe Exam Browser. Enter its key again in the settings of the quiz.']);
   await expect(moveOld(folder, null)).rejects.toThrow('in use already');
 

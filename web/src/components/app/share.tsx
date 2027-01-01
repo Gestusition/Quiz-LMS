@@ -43,7 +43,7 @@ export function ShareDialog({ courseId, target, onClose }: { courseId: number; t
           {bank && <Field label="What" className="md:col-span-2">{props => <Choice id={props.id} value={topic} onChange={setTopic} items={[{ value: null, label: 'All questions of this course' }, ...target.topics.filter(Boolean).map(name => ({ value: name as string | null, label: name }))]} />}</Field>}
           <Field label="Number or email" error={error}>{props => <Input {...props} autoFocus required autoCapitalize="none" value={who} onChange={event => { setWho(event.target.value); give.reset(); }} />}</Field>
           <Field label="They">{props => <Choice id={props.id} value={canEdit ? 'edit' : 'read'} onChange={next => setCanEdit(next === 'edit')} items={rights} />}</Field>
-          <Button type="submit" size="lg" className="md:col-span-2" disabled={!who.trim() || give.isPending}>Share</Button>
+          <Button type="submit" size="lg" className="ml-auto flex w-fit md:col-span-2" disabled={!who.trim() || give.isPending}>Share</Button>
         </form>
         {!data ? <Loading rows={2} className="p-0" /> : rows.length > 0 && (
           <ul className="max-h-60 overflow-y-auto border-t pt-2">{rows.map(row => (

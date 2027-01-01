@@ -23,12 +23,12 @@ Admins look after people and terms.
 - Templates for the settings of a quiz, and sharing: a question, a topic, the whole bank or a quiz, to read or to edit, with teachers of other courses
 - A live view while a quiz runs, more time for everybody or for some, Safe Exam Browser
 - Grading one question for the whole class, with a rubric, hidden names and the keyboard. A worksheet can go back to the student to change it.
-- Results with charts, a gradebook with weights, attendance, messages, export for Excel
+- Results with charts, a gradebook with weights where every grade can also be set by hand, attendance, messages, export for Excel
 
 **For admins**
 - People, classes, terms, and checks that find what is wrong in the data
 - Tables pasted from a spreadsheet, with every row checked before anything is saved
-- Sign-in codes for a whole class to print and cut out, blocks, and a log of who changed what
+- Sign-in codes for a whole class to print and cut out, blocks, a check by hand before results of a student count, and a log of who changed what
 
 **An assistant** for teachers, if the school connects a language model. It reads the weeks of a course and
 their files, writes questions, texts and messages as suggestions, and names its sources. Nothing is saved

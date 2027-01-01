@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, integer, numeric, pgEnum, pgTable, primaryKey, smallint, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, numeric, pgEnum, pgTable, primaryKey, smallint, text, uniqueIndex, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { QuizSettings } from '../../../shared/quiz';
 import type { AnswerValue, Figure, QuestionContent } from '../../../shared/questions';
 import { id, json, at, created, updated, score, lower } from './columns';
@@ -40,6 +40,23 @@ export const gradeGroups = pgTable('grade_groups', {
 }, t => [
   uniqueIndex('grade_groups_name').on(t.courseId, lower(t.name)),
   check('grade_groups_weight', sql`${t.weight} between 0 and 100`)
+]);
+
+/** A grade that a teacher set by hand. For a piece of work it is in points, and for the whole course in percent. */
+export const gradeChanges = pgTable('grade_changes', {
+  id: id(),
+  courseId: integer().notNull().references(() => courses.id, { onDelete: 'cascade' }),
+  /** Null means the grade of the course. */
+  workId: integer().references((): AnyPgColumn => work.id, { onDelete: 'cascade' }),
+  userId: integer().notNull().references(() => users.id),
+  points: score().notNull(),
+  /** Why, for the student as well. */
+  note: text().notNull().default(''),
+  changedBy: integer().references(() => users.id, { onDelete: 'set null' }),
+  createdAt: created()
+}, t => [
+  uniqueIndex('grade_changes_once').on(t.courseId, t.userId, sql`coalesce(${t.workId}, 0)`),
+  check('grade_changes_points', sql`${t.points} >= 0`)
 ]);
 
 export const work = pgTable('work', {
@@ -141,9 +158,11 @@ export const attempts = pgTable('attempts', {
   endsAt: at(),
   submittedAt: at(),
   lastSeenAt: created(),
-  /** Null until every answer has its points. */
+  /** Null until every answer has its points and nobody holds the attempt. */
   score: score(),
-  maxScore: score().notNull()
+  maxScore: score().notNull(),
+  /** Why a teacher looks at this attempt before its result counts. Null when nobody has to, or somebody did. */
+  heldFor: text()
 }, t => [
   uniqueIndex('attempts_number').on(t.workId, t.userId, t.number),
   uniqueIndex('attempts_one_open').on(t.workId, t.userId).where(sql`${t.submittedAt} is null`),

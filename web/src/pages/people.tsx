@@ -30,7 +30,8 @@ export const ROLES: { value: Role; label: string }[] = [{ value: 'student', labe
 const roleName = (role: Role) => ROLES.find(item => item.value === role)!.label;
 const placeOf = (row: Pick<Row, 'department' | 'year' | 'section'>) => [row.department, row.year && `${row.year}${row.section}`].filter(Boolean).join(' ');
 const stateOf = (row: Row) => !row.active ? 'Closed' : row.blocked ? 'Blocked' : row.lastSeenAt ? ago(row.lastSeenAt) : 'Never';
-const BLOCKS = { account: 'Everything', course: 'One course', quizzes: 'Quizzes', worksheets: 'Worksheets', messages: 'Messages' } as const;
+const BLOCKS = { account: 'Everything', course: 'One course', quizzes: 'Quizzes', worksheets: 'Worksheets', messages: 'Messages', review: 'Nothing, but a teacher checks the quizzes' } as const;
+const blockText = (block: Person['blocks'][number]) => `${block.kind === 'review' ? 'Quizzes are checked by hand' : `Blocked: ${BLOCKS[block.kind].toLowerCase()}`}${block.work ? `, ${block.work}` : ''}${block.course ? `, ${block.course}` : ''}`;
 const changed = (person: Person) => { client.setQueryData([`/people/${person.id}`], person); void refresh('/people?', '/school', '/activity', '/overview'); };
 
 function useSchoolPlaces() {
@@ -50,23 +51,24 @@ function useCodes() {
 function BlockDialog({ person, onClose }: { person: Person; onClose: () => void }) {
   const [form, setForm] = useState<{ kind: keyof typeof BLOCKS; courseId: number | null; workId: number | null; reason: string; endsAt: string | null }>({ kind: 'account', courseId: null, workId: null, reason: '', endsAt: null });
   const { data: courses = [] } = useQuery<CourseList>({ queryKey: ['/courses'] });
-  const single = form.kind === 'quizzes' || form.kind === 'worksheets';
+  const review = form.kind === 'review';
+  const single = form.kind === 'quizzes' || form.kind === 'worksheets' || review;
   const { data: work } = useQuery<TeacherWork>({ queryKey: [`/courses/${form.courseId}/work`], enabled: single && form.courseId !== null });
-  const pieces = work?.items.filter(item => item.kind === (form.kind === 'quizzes' ? 'quiz' : 'worksheet')) ?? [];
+  const pieces = work?.items.filter(item => item.kind === (form.kind === 'worksheets' ? 'worksheet' : 'quiz')) ?? [];
   const own = person.courses.map(course => ({ value: course.id as number | null, label: course.title }));
   const items = own.length ? own : courses.map(course => ({ value: course.id as number | null, label: course.title }));
-  const save = useMutation({ mutationFn: () => api.post<Person>(`/people/${person.id}/blocks`, form.kind === 'account' ? { kind: form.kind, reason: form.reason, endsAt: form.endsAt } : form.kind === 'quizzes' || form.kind === 'worksheets' ? form : { kind: form.kind, courseId: form.courseId, reason: form.reason, endsAt: form.endsAt }), onSuccess: next => { changed(next); onClose(); } });
+  const save = useMutation({ mutationFn: () => api.post<Person>(`/people/${person.id}/blocks`, form.kind === 'account' ? { kind: form.kind, reason: form.reason, endsAt: form.endsAt } : single ? form : { kind: form.kind, courseId: form.courseId, reason: form.reason, endsAt: form.endsAt }), onSuccess: next => { changed(next); onClose(); } });
   const errors = save.error instanceof ApiError ? save.error.fields : {};
   return (
     <Dialog open onOpenChange={next => { if (!next) onClose(); }}>
-      <DialogContent className="gap-4"><DialogTitle className="text-[17px] font-semibold">Block {person.name}</DialogTitle><DialogDescription>They read the reason when they try. Their work and grades stay.</DialogDescription>
-        <Field label="What">{props => <Choice id={props.id} value={form.kind} onChange={kind => setForm({ ...form, kind, workId: null, courseId: kind === 'course' ? items[0]?.value ?? null : null })} items={Object.entries(BLOCKS).map(([value, label]) => ({ value: value as keyof typeof BLOCKS, label }))} />}</Field>
+      <DialogContent className="gap-4"><DialogTitle className="text-[17px] font-semibold">{review ? `Check the quizzes of ${person.name}` : `Block ${person.name}`}</DialogTitle><DialogDescription>{review ? 'They take quizzes as always. Each result waits until a teacher has looked at it. Only teachers read the reason.' : 'They read the reason when they try. Their work and grades stay.'}</DialogDescription>
+        <Field label="What">{props => <Choice id={props.id} value={form.kind} onChange={kind => setForm({ ...form, kind, workId: null, courseId: kind === 'course' ? items[0]?.value ?? null : null })} items={Object.entries(BLOCKS).filter(([value]) => value !== 'review' || person.role === 'student').map(([value, label]) => ({ value: value as keyof typeof BLOCKS, label }))} />}</Field>
         {form.kind !== 'account' && <Field label="Where">{props => <Choice id={props.id} value={form.courseId} onChange={courseId => setForm({ ...form, courseId, workId: null })} items={form.kind === 'course' ? items : [{ value: null, label: 'In every course' }, ...items]} />}</Field>}
-        {single && form.courseId !== null && pieces.length > 0 && <Field label="Which">{props => <Choice id={props.id} value={form.workId} onChange={workId => setForm({ ...form, workId })} items={[{ value: null, label: form.kind === 'quizzes' ? 'Every quiz' : 'Every worksheet' }, ...pieces.map(item => ({ value: item.id as number | null, label: item.title }))]} />}</Field>}
+        {single && form.courseId !== null && pieces.length > 0 && <Field label="Which">{props => <Choice id={props.id} value={form.workId} onChange={workId => setForm({ ...form, workId })} items={[{ value: null, label: form.kind === 'worksheets' ? 'Every worksheet' : 'Every quiz' }, ...pieces.map(item => ({ value: item.id as number | null, label: item.title }))]} />}</Field>}
         <Field label="Reason" error={errors.reason}>{props => <Input {...props} value={form.reason} maxLength={300} onChange={event => setForm({ ...form, reason: event.target.value })} />}</Field>
         <Field label="Until" hint="Empty means until somebody lifts it." error={errors.endsAt}>{props => <WhenInput {...props} value={form.endsAt} onChange={endsAt => setForm({ ...form, endsAt })} />}</Field>
         {save.error && !Object.keys(errors).length && <p role="alert" className="text-destructive">{messageOf(save.error)}</p>}
-        <Button size="lg" disabled={!form.reason.trim() || save.isPending || (form.kind === 'course' && !form.courseId)} onClick={() => save.mutate()}>Block</Button>
+        <Button size="lg" className="ml-auto flex w-fit" disabled={!form.reason.trim() || save.isPending || (form.kind === 'course' && !form.courseId)} onClick={() => save.mutate()}>{review ? 'Check them' : 'Block'}</Button>
       </DialogContent>
     </Dialog>
   );
@@ -88,7 +90,7 @@ function PersonForm({ start, onSave, busy, error, submit, locked }: { start: For
         : <><Field label="Department">{props => <Choice id={props.id} value={form.departmentId} onChange={departmentId => setForm({ ...form, departmentId })} items={[{ value: null, label: 'None' }, ...places.departments]} />}</Field><Field label="Title">{props => <Input {...props} value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} placeholder="Prof." />}</Field></>}
       {form.role === 'student' && <Field label="Extra minutes in every quiz">{props => <NumberInput {...props} min={0} max={600} value={form.extraMinutes} onChange={next => setForm({ ...form, extraMinutes: next ?? 0 })} />}</Field>}
       {Boolean(error) && !Object.keys(errors).length && <p role="alert" className="text-destructive md:col-span-2">{messageOf(error)}</p>}
-      <div className="md:col-span-2"><Button type="submit" size="lg" disabled={busy || same} className={cn(!locked && 'w-full')}>{submit}</Button></div>
+      <div className="md:col-span-2"><Button type="submit" size="lg" disabled={busy || same} className={cn(!locked && 'ml-auto flex w-fit')}>{submit}</Button></div>
     </form>
   );
 }
@@ -117,7 +119,7 @@ function Details({ id }: { id: number }) {
     <>
       <div className="mb-3 flex items-center gap-3"><Avatar name={person.name} picture={person.picture} className="size-10 text-[14px] md:size-10 md:text-[14px]" /><p className="min-w-0 text-[15px] leading-5 font-medium">{[person.title, person.name].filter(Boolean).join(' ')}</p></div>
       <Facts items={[['Number', <span key="n" className="truncate">{person.number}</span>], ['Role', roleName(person.role)], ['Email', <span key="e" className="truncate" title={person.email ?? undefined}>{person.email ?? 'None'}</span>], ['Belongs to', placeOf(person) || 'Nothing yet'], person.extraMinutes > 0 && ['Extra time', `${person.extraMinutes} minutes`], ['Seen', person.lastSeenAt ? moment(person.lastSeenAt) : 'Never']]} />
-      {person.blocks.map(block => <p key={block.id} className="mt-3 rounded-md bg-muted px-3 py-2"><span className="font-medium text-destructive">Blocked: {BLOCKS[block.kind].toLowerCase()}{block.work ? `, ${block.work}` : ''}{block.course && `, ${block.course}`}</span><br />{block.reason}</p>)}
+      {person.blocks.map(block => <p key={block.id} className="mt-3 rounded-md bg-muted px-3 py-2"><span className={cn('font-medium', block.kind !== 'review' && 'text-destructive')}>{blockText(block)}</span><br />{block.reason}</p>)}
       {person.courses.length > 0 && <PanelSection title="Courses" count={person.courses.length}>{person.courses.map(course => <Link key={course.id} to={`/courses/${course.id}`} className="flex h-11 items-center gap-2 text-soft hover:text-foreground md:h-7"><CourseIcon course={course} /><span className="truncate">{course.title}</span></Link>)}</PanelSection>}
     </>
   );
@@ -224,9 +226,9 @@ export function PersonPage() {
         <PersonForm key={JSON.stringify(formOf(person))} start={formOf(person)} locked busy={save.isPending} error={save.error} onSave={form => save.mutate(form)} submit="Save" />
         <section className="mt-8 border-t border-input pt-3"><h3 className="font-medium">Access</h3>
           <Toggle label="The account is open" hint="A closed account cannot sign in. Everything in it stays." checked={person.active} onChange={active => save.mutate({ active })} />
-          {person.blocks.map(block => <div key={block.id} className="mt-2 flex items-center gap-3 rounded-lg bg-muted px-3.5 py-2.5"><p className="min-w-0 flex-1"><span className="font-medium">{BLOCKS[block.kind]}{block.course ? ` in ${block.course}` : ''}</span><span className="block text-soft">{block.reason}{block.endsAt ? `, until ${moment(block.endsAt)}` : ''}</span></p><Button variant="secondary" onClick={() => lift.mutate(block.id)}>Lift</Button></div>)}
+          {person.blocks.map(block => <div key={block.id} className="mt-2 flex items-center gap-3 rounded-lg bg-muted px-3.5 py-2.5"><p className="min-w-0 flex-1"><span className="font-medium">{blockText(block)}</span><span className="block text-soft">{block.reason}{block.endsAt ? `, until ${moment(block.endsAt)}` : ''}</span></p><Button variant="secondary" onClick={() => lift.mutate(block.id)}>{block.kind === 'review' ? 'Stop' : 'Lift'}</Button></div>)}
           {person.picture && <p className="mt-2 flex items-center gap-3"><Avatar name={person.name} picture={person.picture} className="size-9 md:size-9" /><span className="text-soft">This picture was added by {person.name}.</span><Button variant="ghost" className="ml-auto" onClick={() => save.mutate({ picture: null })}>Take it away</Button></p>}
-          {person.role !== 'admin' && <Button variant="ghost" className="mt-1.5 -ml-2.5" onClick={() => setBlocking(true)}><Plus />Block something</Button>}
+          {person.role !== 'admin' && <Button variant="ghost" className="mt-1.5 -ml-2.5" onClick={() => setBlocking(true)}><Plus />Block something{person.role === 'student' && ', or check quizzes'}</Button>}
         </section>
         <section className="mt-6 border-t border-input pt-3"><div className="flex items-center"><h3 className="font-medium">Devices</h3>{person.devices.length > 0 && <Button variant="ghost" className="ml-auto" onClick={() => out.mutate()}><LogOut />Sign out everywhere</Button>}</div>
           {person.devices.length ? <ul>{person.devices.map(device => <li key={device.id} className="flex h-11 items-center border-b md:h-9">{deviceName(device.device)}<span className="ml-auto text-muted-foreground">{ago(device.lastSeenAt)}</span></li>)}</ul> : <p className="mt-1 text-muted-foreground">Not signed in anywhere.</p>}

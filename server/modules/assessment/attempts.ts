@@ -9,7 +9,8 @@ import { attemptItems, attempts, courseMembers, extraTime, questions, quizQuesti
 import { AppError, conflict, forbidden, notFound } from '../../lib/errors';
 import { grade, forPoints, penaltyFor, round, shuffled } from '../../lib/grading';
 import { idParam, route } from '../../lib/route';
-import { refuseBlocked, type CurrentUser } from '../identity';
+import { refuseBlocked, reviewFor, type CurrentUser } from '../identity';
+import { changesIn } from './changes';
 import { workFor } from './work-access';
 
 /** An answer that was typed in time may still be on its way for this long. */
@@ -43,7 +44,8 @@ export async function moveEnds(tx: Tx, workId: number) {
 /** Adds up the points. The score stays empty while an answer waits for a teacher. */
 export async function addUp(tx: Tx, attemptId: number) {
   const items = await tx.select({ given: attemptItems.given }).from(attemptItems).where(eq(attemptItems.attemptId, attemptId));
-  const waiting = items.some(item => item.given === null);
+  const [attempt] = await tx.select({ heldFor: attempts.heldFor }).from(attempts).where(eq(attempts.id, attemptId));
+  const waiting = attempt!.heldFor !== null || items.some(item => item.given === null);
   const score = waiting ? null : Math.max(0, round(items.reduce((sum, item) => sum + item.given!, 0)));
   await tx.update(attempts).set({ score }).where(eq(attempts.id, attemptId));
 }
@@ -57,7 +59,9 @@ async function finish(tx: Tx, attemptId: number) {
     await tx.update(attemptItems).set({ given }).where(and(eq(attemptItems.attemptId, attemptId), eq(attemptItems.position, item.position)));
   }
   const now = new Date();
-  await tx.update(attempts).set({ submittedAt: attempt.endsAt && attempt.endsAt < now ? attempt.endsAt : now }).where(eq(attempts.id, attemptId));
+  const [item] = await tx.select({ courseId: work.courseId }).from(work).where(eq(work.id, attempt.workId));
+  const heldFor = await reviewFor(tx, attempt.userId, item!.courseId, attempt.workId);
+  await tx.update(attempts).set({ heldFor, submittedAt: attempt.endsAt && attempt.endsAt < now ? attempt.endsAt : now }).where(eq(attempts.id, attemptId));
   await addUp(tx, attemptId);
 }
 
@@ -162,7 +166,8 @@ async function getAttempt(user: CurrentUser, attemptId: number, req: Request) {
     ({ attempt } = await mine(user, attemptId));
   }
   const teaches = course.teaches && attempt.userId !== user.id;
-  const visible = attempt.submittedAt !== null && (teaches || resultsVisible(quiz, item.closesAt));
+  const visible = attempt.submittedAt !== null && (teaches || (attempt.heldFor === null && resultsVisible(quiz, item.closesAt)));
+  const [change] = visible ? (await changesIn([item.courseId], attempt.userId)).filter(row => row.workId === item.id) : [];
   const withKey = visible && (teaches || quiz.showKey);
   const [person] = teaches ? await db.select({ id: users.id, name: users.name, number: users.number }).from(users).where(eq(users.id, attempt.userId)) : [];
   const rows = await db.select().from(attemptItems).where(eq(attemptItems.attemptId, attemptId)).orderBy(asc(attemptItems.position));
@@ -170,7 +175,8 @@ async function getAttempt(user: CurrentUser, attemptId: number, req: Request) {
     id: attempt.id, number: attempt.number, startedAt: attempt.startedAt, endsAt: attempt.endsAt, submittedAt: attempt.submittedAt, now: new Date(),
     work: { id: item.id, title: item.title, courseId: item.courseId, weekId: item.weekId, closesAt: item.closesAt },
     course: { id: course.id, title: course.title, icon: course.icon, color: course.color },
-    person: person ?? null, visible, releasedLater: attempt.submittedAt !== null && !visible ? { results: quiz.results, closesAt: item.closesAt } : null,
+    person: person ?? null, visible, releasedLater: attempt.submittedAt !== null && !visible ? { results: quiz.results, closesAt: item.closesAt, checking: attempt.heldFor !== null } : null,
+    heldFor: teaches ? attempt.heldFor : null, change: change ? { points: change.points, of: item.points, note: change.note } : null,
     score: visible ? attempt.score : null, maxScore: attempt.maxScore,
     // While the attempt runs or the results wait, a student gets the questions and the own answers and nothing that helps.
     items: attempt.submittedAt && !visible ? [] : rows.map(row => ({
@@ -240,7 +246,7 @@ export const attemptRoutes = Router()
 export const attemptsOf = (userId: number, workIds: number[]) => workIds.length
   ? db.select({
     id: attempts.id, workId: attempts.workId, number: attempts.number, startedAt: attempts.startedAt, endsAt: attempts.endsAt, submittedAt: attempts.submittedAt,
-    score: attempts.score, maxScore: attempts.maxScore,
+    score: attempts.score, maxScore: attempts.maxScore, held: sql<boolean>`${attempts.heldFor} is not null`,
     answered: sql<number>`(select count(*) from ${attemptItems} i where i.attempt_id = ${attempts}.id and i.answer is not null)`.mapWith(Number)
   }).from(attempts).where(and(eq(attempts.userId, userId), inArray(attempts.workId, workIds))).orderBy(desc(attempts.number))
   : Promise.resolve([]);

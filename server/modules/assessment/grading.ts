@@ -18,7 +18,9 @@ import { workFor } from './work-access';
 async function waitingFor(user: CurrentUser) {
   await closeExpired();
   const info = { workId: work.id, title: work.title, courseId: courses.id, course: courses.title, icon: courses.icon, color: courses.color };
-  const [answers, sheets] = await Promise.all([
+  const [held, answers, sheets] = await Promise.all([
+    db.select({ ...info, attemptId: attempts.id, person: users.name }).from(attempts).innerJoin(users, eq(users.id, attempts.userId)).innerJoin(work, eq(work.id, attempts.workId)).innerJoin(courses, eq(courses.id, work.courseId))
+      .where(and(isNotNull(attempts.submittedAt), isNotNull(attempts.heldFor), inCourses(user))).orderBy(asc(attempts.submittedAt)),
     db.select({ ...info, questionId: attemptItems.questionId, prompt: questions.prompt, waiting: count() }).from(attemptItems)
       .innerJoin(attempts, eq(attempts.id, attemptItems.attemptId)).innerJoin(work, eq(work.id, attempts.workId))
       .innerJoin(courses, eq(courses.id, work.courseId)).innerJoin(questions, eq(questions.id, attemptItems.questionId))
@@ -28,8 +30,9 @@ async function waitingFor(user: CurrentUser) {
       .where(and(isNotNull(submissions.submittedAt), isNull(submissions.gradedAt), inCourses(user))).groupBy(work.id, courses.id).orderBy(asc(work.closesAt))
   ]);
   return [
-    ...answers.map(row => ({ ...row, kind: 'question' as const })),
-    ...sheets.map(row => ({ ...row, kind: 'worksheet' as const, questionId: null, prompt: null }))
+    ...held.map(row => ({ ...row, kind: 'check' as const, questionId: null, prompt: null, waiting: 1 })),
+    ...answers.map(row => ({ ...row, kind: 'question' as const, attemptId: null, person: null })),
+    ...sheets.map(row => ({ ...row, kind: 'worksheet' as const, questionId: null, prompt: null, attemptId: null, person: null }))
   ];
 }
 export type Waiting = Awaited<ReturnType<typeof waitingFor>>;
@@ -64,7 +67,7 @@ export async function results(user: CurrentUser, workId: number) {
   await closeExpired(workId);
   const [rows, items] = await Promise.all([
     db.select({
-      attemptId: attempts.id, userId: users.id, name: users.name, picture: users.picture, number: users.number, attempt: attempts.number, score: attempts.score, maxScore: attempts.maxScore,
+      attemptId: attempts.id, userId: users.id, name: users.name, picture: users.picture, number: users.number, attempt: attempts.number, score: attempts.score, maxScore: attempts.maxScore, held: sql<boolean>`${attempts.heldFor} is not null`,
       startedAt: attempts.startedAt, submittedAt: attempts.submittedAt
     }).from(attempts).innerJoin(users, eq(users.id, attempts.userId)).where(and(eq(attempts.workId, workId), isNotNull(attempts.submittedAt))).orderBy(asc(users.name), asc(attempts.number)),
     db.select({
@@ -161,6 +164,18 @@ export const gradingRoutes = Router()
       await record(tx, user.id, body.released ? 'gave out results' : 'took results back', 'work', params.id);
     });
   }))
+  /** A teacher has looked at an attempt that was held. From now on its result counts. */
+  .post('/attempts/:id/approve', route({ params: idParam }, async ({ params, user }) => {
+    const [attempt] = await db.select().from(attempts).where(eq(attempts.id, params.id));
+    if (!attempt) throw notFound('This attempt');
+    await workFor(user, attempt.workId, 'teach');
+    await db.transaction(async tx => {
+      const [row] = await tx.update(attempts).set({ heldFor: null }).where(and(eq(attempts.id, params.id), isNotNull(attempts.heldFor))).returning();
+      if (!row) throw conflict('This attempt waits for nobody.');
+      await addUp(tx, params.id);
+      await record(tx, user.id, 'checked an attempt', 'attempt', params.id);
+    });
+  }))
   /** For somebody who handed in by accident or lost the connection for long. */
   .post('/attempts/:id/reopen', route({ params: idParam, body: z.object({ endsAt: moment }) }, async ({ params, body, user }) => {
     const [attempt] = await db.select().from(attempts).where(eq(attempts.id, params.id));
@@ -168,7 +183,7 @@ export const gradingRoutes = Router()
     await workFor(user, attempt.workId, 'teach');
     if (body.endsAt <= new Date()) throw badRequest('Choose an end in the future.', { endsAt: 'Choose an end in the future.' });
     await db.transaction(async tx => {
-      const [row] = await tx.update(attempts).set({ submittedAt: null, score: null, endsAt: body.endsAt, lastSeenAt: new Date() })
+      const [row] = await tx.update(attempts).set({ submittedAt: null, score: null, heldFor: null, endsAt: body.endsAt, lastSeenAt: new Date() })
         .where(and(eq(attempts.id, params.id), isNotNull(attempts.submittedAt))).returning();
       if (!row) throw conflict('The student is still writing.');
       await tx.update(attemptItems).set({ given: null, gradedAt: null, gradedBy: null, rubric: null, comment: '' }).where(eq(attemptItems.attemptId, params.id));

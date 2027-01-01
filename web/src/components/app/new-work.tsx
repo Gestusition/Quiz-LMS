@@ -1,5 +1,4 @@
 import { useMutation } from '@tanstack/react-query';
-import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -36,7 +35,7 @@ export function NewWork({ courseId, weekId, open, onClose }: { courseId: number;
           <Field label={kind === 'quiz' ? 'Closes' : 'Due'} hint="You can leave this empty for now." error={fields.closesAt}>{props => <WhenInput {...props} value={closesAt} onChange={setClosesAt} />}</Field>
           {kind === 'quiz' && <Field label="Settings" hint={templates.find(row => row.id === template)?.description || 'You can change every setting later.'}>{props => <Choice id={props.id} value={template} onChange={setTemplate} items={[{ value: null, label: 'The usual ones' }, ...templates.map(row => ({ value: row.id as number | null, label: row.name }))]} />}</Field>}
           {make.error && !Object.keys(fields).length && <p role="alert" className="text-destructive">{messageOf(make.error)}</p>}
-          <Button type="submit" size="lg" className="w-full justify-between" disabled={make.isPending}>Make a draft<ArrowRight className="size-4" /></Button>
+          <Button type="submit" size="lg" className="ml-auto flex w-fit" disabled={make.isPending}>Make a draft</Button>
         </form>
       </DialogContent>
     </Dialog>
