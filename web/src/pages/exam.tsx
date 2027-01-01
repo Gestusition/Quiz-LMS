@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Check, CloudOff, Flag, LayoutGrid, LoaderCircle } from 'lucide-react';
-import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { motion, MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -229,15 +229,14 @@ function Running({ attempt }: { attempt: Attempt }) {
             </header>
           )}
           <ScrollArea viewportRef={view} className="min-h-0 flex-1">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div key={at} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }} className="mx-auto max-w-[740px] px-5 pt-4 pb-10 md:px-6 md:pt-11">
-                {phone && <p className="mb-2 flex text-[14px] text-muted-foreground"><span>Question {at} of {items.length}</span><span className="ml-auto">{points(item.points)} {item.points === 1 ? 'point' : 'points'}</span></p>}
-                <Prose className="text-[18px] leading-[27px] font-medium tracking-[-0.01em] text-foreground md:text-[19px] md:leading-[29px]">{item.prompt}</Prose>
-                {item.figure && <Figure figure={item.figure} className="mt-5" />}
-                <div className="mt-5"><AnswerInput content={item.content} answer={own.answer} onChange={answer} />{refused[at] && <p role="alert" className="mt-2 text-destructive">This answer is not saved: {refused[at]}</p>}</div>
-                {item.hint && <details className="mt-5 text-soft"><summary className="w-fit cursor-pointer text-muted-foreground hover:text-foreground">Show a hint</summary><Prose className="mt-2">{item.hint}</Prose></details>}
-              </motion.div>
-            </AnimatePresence>
+            {/* The question before is gone at once. While it faded out, a quick answer could land on it and get lost. */}
+            <motion.div key={at} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.14 }} className="mx-auto max-w-[740px] px-5 pt-4 pb-10 md:px-6 md:pt-11">
+              {phone && <p className="mb-2 flex text-[14px] text-muted-foreground"><span>Question {at} of {items.length}</span><span className="ml-auto">{points(item.points)} {item.points === 1 ? 'point' : 'points'}</span></p>}
+              <Prose className="text-[18px] leading-[27px] font-medium tracking-[-0.01em] text-foreground md:text-[19px] md:leading-[29px]">{item.prompt}</Prose>
+              {item.figure && <Figure figure={item.figure} className="mt-5" />}
+              <div className="mt-5"><AnswerInput content={item.content} answer={own.answer} onChange={answer} />{refused[at] && <p role="alert" className="mt-2 text-destructive">This answer is not saved: {refused[at]}</p>}</div>
+              {item.hint && <details className="mt-5 text-soft"><summary className="w-fit cursor-pointer text-muted-foreground hover:text-foreground">Show a hint</summary><Prose className="mt-2">{item.hint}</Prose></details>}
+            </motion.div>
           </ScrollArea>
           <footer className="flex shrink-0 items-center gap-2.5 border-t px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:h-14 md:px-4 md:py-0">
             {phone ? (

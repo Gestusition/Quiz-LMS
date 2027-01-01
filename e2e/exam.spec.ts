@@ -103,10 +103,7 @@ test('the exam keeps answers that are given without a connection', async ({ brow
   const { position } = items.find(item => item.content.kind === 'text')!;
   await student.getByRole('button', { name: new RegExp(`Question ${position}\\b`) }).click();
   await expect(student.getByText(`Question ${position} of`)).toBeVisible();
-  // The question before fades out first.
   const text = student.getByRole('textbox', { name: 'Your answer', exact: true });
-  await expect(student.locator('main').getByRole('textbox')).toHaveCount(1);
-  await expect(text).toBeVisible();
   await student.context().clearCookies();
   const words = `kept in the browser ${Date.now()}`;
   await text.fill(words);
