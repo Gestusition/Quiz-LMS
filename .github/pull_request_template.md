@@ -14,9 +14,9 @@
 
 ## How it was tested
 
-- [ ] Server tests (`bun run test`)
-- [ ] Tests of the new server (`bun run test:server`)
-- [ ] Type check, tests and build of the AI assistant (`bun run verify:ai`)
+- [ ] Types (`bun run typecheck`)
+- [ ] Tests of the server and the pages (`bun run test`)
+- [ ] Tests in a browser (`bun run test:browser`)
 - [ ] Tried in a browser, on a wide screen and on a phone size
 - [ ] Tried as a student, a teacher and an admin, if it touches all three
 

@@ -75,6 +75,12 @@ export const questionRoutes = Router()
     await courseFor(user, params.id, 'teach');
     return listQuestions(params.id, query);
   }))
+  /** Renames a topic. With a name that is there already, the two become one. */
+  .patch('/courses/:id/topics', route({ params: idParam, body: z.object({ from: text(60), to: text(60) }) }, async ({ params, body, user }) => {
+    await courseFor(user, params.id, 'teach');
+    await db.update(questions).set({ topic: body.to, updatedAt: sql`${questions.updatedAt}` }).where(and(eq(questions.courseId, params.id), eq(questions.topic, body.from)));
+    return listQuestions(params.id, { q: '' });
+  }))
   /** Several at once, such as those of the assistant. What the bank has already stays single, and a draft can take them all. */
   .post('/courses/:id/questions/many', route({ params: idParam, body: z.object({ questions: z.array(questionBody).min(1).max(50), workId: z.number().int().nullable().default(null) }), status: 201 }, async ({ params, body, user }) => {
     await courseFor(user, params.id, 'teach');

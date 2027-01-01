@@ -2,6 +2,7 @@ import path from 'node:path';
 import express, { Router, type RequestHandler } from 'express';
 import { sql } from 'drizzle-orm';
 import { config } from './config';
+import { docsRoutes } from './openapi';
 import { assistantRoutes } from './ai/routes';
 import { db } from './db';
 import { AppError, errorHandler, forbidden } from './lib/errors';
@@ -57,13 +58,13 @@ const website = () => {
     .use(express.static(folder, { index: false, maxAge: '1h' }))
     .get('/{*page}', (_req, res, next) => {
       res.set('Cache-Control', 'no-cache').sendFile('index.html', { root: folder, cacheControl: false }, error => {
-        if (error && !res.headersSent) next(new AppError(503, 'not_built', 'The interface is not built yet. Run: bun run web:build'));
+        if (error && !res.headersSent) next(new AppError(503, 'not_built', 'The interface is not built yet. Run: bun run build'));
       });
     });
 };
 
 export function createApp() {
-  const api = Router()
+  const api: Router = Router()
     .use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); })
     .get('/health', async (_req, res) => {
       await db.execute(sql`select 1`).catch(() => { throw new AppError(503, 'database', 'The database does not answer.'); });
@@ -71,7 +72,7 @@ export function createApp() {
     })
     .use(sameOrigin, express.json({ limit: '2mb' }), loadUser)
     .use(authRoutes, settingsRoutes, activityRoutes, peopleRoutes, pickerRoutes, schoolRoutes, courseRoutes, fileRoutes)
-    .use(questionRoutes, workRoutes, attemptRoutes, submissionRoutes, gradingRoutes, gradeRoutes, myRoutes, attendanceRoutes, inboxRoutes, importRoutes, overviewRoutes, pictureRoutes, assistantRoutes, searchRoutes)
+    .use(questionRoutes, workRoutes, attemptRoutes, submissionRoutes, gradingRoutes, gradeRoutes, myRoutes, attendanceRoutes, inboxRoutes, importRoutes, overviewRoutes, pictureRoutes, assistantRoutes, searchRoutes, docsRoutes(() => api))
     .use(() => { throw new AppError(404, 'not_found', 'This address does not exist.'); });
 
   return express()

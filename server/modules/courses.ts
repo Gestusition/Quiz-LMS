@@ -1,8 +1,8 @@
-import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, notExists, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 import { db, type Conn, type Tx } from '../db';
-import { courseMembers, courses, departments, files, materials, materialsDone, meetings, terms, users, weeks } from '../db/schema';
+import { attempts, courseMembers, courses, departments, files, materials, materialsDone, meetings, submissions, terms, users, weeks, work } from '../db/schema';
 import { badRequest, conflict, notFound } from '../lib/errors';
 import { day, idParam, moment, required, route, text } from '../lib/route';
 import { courseFor } from './access';
@@ -206,6 +206,24 @@ export const courseRoutes = Router()
       await record(tx, user.id, 'changed a course', 'course', params.id, describe(before!), describe(after!));
     });
     return getCourse(user, params.id);
+  }))
+  /** Only a course that nobody has worked in. Grades of students must not vanish with a click. */
+  .delete('/courses/:id', route({ access: ['teacher', 'admin'], params: idParam }, async ({ params, user }) => {
+    await courseFor(user, params.id, 'teach');
+    const paths = await db.transaction(async tx => {
+      const [course] = await tx.select().from(courses).where(eq(courses.id, params.id)).for('update');
+      const list = tx.select({ id: work.id }).from(work).where(eq(work.courseId, params.id));
+      const [tried] = await tx.select({ id: attempts.id }).from(attempts).where(inArray(attempts.workId, list)).limit(1);
+      const [handed] = await tx.select({ id: submissions.id }).from(submissions).where(inArray(submissions.workId, list)).limit(1);
+      if (tried || handed) throw conflict('Students have worked in this course. Hide it instead, so that their grades stay.');
+      const used = (await tx.select({ id: materials.fileId }).from(materials).innerJoin(weeks, eq(weeks.id, materials.weekId)).where(and(eq(weeks.courseId, params.id), isNotNull(materials.fileId)))).map(row => row.id!);
+      await tx.delete(work).where(eq(work.courseId, params.id));
+      await tx.delete(courses).where(eq(courses.id, params.id));
+      await record(tx, user.id, 'deleted a course', 'course', params.id, describe(course!), undefined);
+      // A copy of the course in another term may use the same files.
+      return used.length ? (await tx.delete(files).where(and(inArray(files.id, used), notExists(tx.select({ id: materials.id }).from(materials).where(eq(materials.fileId, files.id))))).returning()).map(file => file.path) : [];
+    });
+    await Promise.all(paths.map(removeStored));
   }))
   .post('/courses/:id/copy', route({ access: ['teacher', 'admin'], params: idParam, body: z.object({ termId: z.number().int() }), status: 201 },
     ({ params, body, user }) => copyCourse(user, params.id, body.termId)))

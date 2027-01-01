@@ -214,6 +214,7 @@ export function CourseSettings({ course }: { course: Course }) {
   const { draft, change } = form;
   const [termId, setTermId] = useState<number | null>(null);
   const copy = useMutation({ mutationFn: () => api.post<{ id: number }>(`/courses/${course.id}/copy`, { termId }), onSuccess: async ({ id }) => { await refresh('/courses'); toast.success('Copied. Its weeks are hidden until you show them.'); void navigate(`/courses/${id}`); }, onError: fail });
+  const erase = useMutation({ mutationFn: () => api.delete(`/courses/${course.id}`), onSuccess: async () => { void navigate('/courses'); await refresh('/courses'); }, onError: fail });
   const terms = school?.terms.filter(term => term.id !== course.termId) ?? [];
   const departments = school?.faculties.flatMap(faculty => faculty.departments) ?? [];
   const steps = draft.letters;
@@ -232,6 +233,7 @@ export function CourseSettings({ course }: { course: Course }) {
       </section>
       <section className="border-t border-input pt-4"><h2 className="font-medium">Use it again</h2><p className="mt-1 text-muted-foreground">Copies the weeks, files and links into another term and moves the dates. Students, answers and grades stay here.</p>
         <div className="mt-3 flex max-w-sm gap-2"><Choice label="Term" value={termId} onChange={setTermId} items={[{ value: null, label: terms.length ? 'Choose a term' : 'There is no other term' }, ...terms.map(term => ({ value: term.id as number | null, label: term.name }))]} /><Button className="md:h-9" disabled={!termId || copy.isPending} onClick={() => copy.mutate()}>Copy</Button></div></section>
+      <section className="border-t border-input pt-4 pb-8"><h2 className="font-medium">Delete</h2><p className="mt-1 mb-3 text-muted-foreground">Works only as long as no student has taken a quiz or handed something in.</p><Button variant="destructive" disabled={erase.isPending} onClick={() => { if (confirm(`Delete ${course.title} with its weeks, questions and files?`)) erase.mutate(); }}>Delete this course</Button></section>
     </div>
   );
 }

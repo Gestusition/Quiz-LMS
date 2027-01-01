@@ -1,3 +1,5 @@
+# `docker compose up -d` starts only the database, for working on the code.
+# `docker compose --profile app up -d --build` starts Quiz LMS as well, at http://localhost:3000.
 services:
   database:
     image: postgres:16-alpine
@@ -15,5 +17,24 @@ services:
       timeout: 3s
       retries: 20
 
+  app:
+    profiles: [app]
+    build: .
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://quiz:${POSTGRES_PASSWORD:-quiz}@database:5432/quiz
+      # Behind a proxy with https, take this line out and set TRUST_PROXY to 1.
+      SECURE_COOKIES: "false"
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      AI_CREDENTIALS_ENCRYPTION_KEY: ${AI_CREDENTIALS_ENCRYPTION_KEY:-}
+    ports:
+      - "3000:3000"
+    volumes:
+      - files:/data
+
 volumes:
   database:
+  files:

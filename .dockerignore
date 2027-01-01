@@ -1,0 +1,8 @@
+node_modules
+web/dist
+data
+output
+docs
+test-results
+.git
+.env

@@ -61,6 +61,7 @@ export interface Me {
   name: string; title: string; picture: string | null; number: string; email: string | null; role: User['role']; department: string | null; year: number | null; section: string | null; extraMinutes: number;
   devices: { id: number; device: string; createdAt: string; lastSeenAt: string; here: boolean }[];
 }
+export type { Api } from '../../../server/openapi';
 export type Found = Json<FO>;
 export type Chat = Json<CHT>;
 export type ChatList = Json<CHL>;

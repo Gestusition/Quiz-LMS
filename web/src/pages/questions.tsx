@@ -1,9 +1,12 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Archive, Copy, Eye, FileInput, MessageSquareText, PenLine, Plus } from 'lucide-react';
+import { Archive, Copy, Eye, FileInput, MessageSquareText, PenLine, Plus, Tags } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import type { QuestionKind } from '../../../shared/questions';
+import { CopyItems } from '@/components/app/copy-menu';
+import { Topics } from '@/components/app/topics';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { DotBar } from '@/components/app/dots';
 import { DraftState } from '@/components/app/controls';
 import { Pills } from '@/components/app/field';
@@ -62,6 +65,7 @@ export function QuestionBank() {
   const { data: course } = useQuery<Course>({ queryKey: [`/courses/${id}`] });
   const { data, error, refetch } = useQuery<QuestionList>({ queryKey: [`/courses/${id}/questions`] });
   const [chosen, setChosen] = useState<number | null>(null);
+  const [naming, setNaming] = useState(false);
   const groups = useMemo<FilterGroup<Row>[]>(() => [
     { key: 'topic', label: 'Topic', of: row => row.topic || '-', items: (data?.topics ?? []).map(({ topic }) => ({ value: topic || '-', label: topic || 'No topic' })) },
     { key: 'kind', label: 'Kind', of: row => row.kind, items: (Object.entries(QUESTION_KIND) as [QuestionKind, (typeof QUESTION_KIND)[QuestionKind]][]).filter(([kind]) => data?.items.some(row => row.kind === kind)).map(([value, { label, icon: Icon }]) => ({ value, label, icon: <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground md:size-3.5" /> })) },
@@ -71,7 +75,7 @@ export function QuestionBank() {
   const filters = useFilters(data?.items, groups, searchIn);
   const selected = filters.shown.find(row => row.id === chosen) ?? filters.shown[0];
   const reload = () => refresh(`/courses/${id}/questions`, '/questions/');
-  const copy = useMutation({ mutationFn: (question: number) => api.post<Question>(`/questions/${question}/copy`, {}), onSuccess: async row => { await reload(); void navigate(`/questions/${row.id}`); }, onError: failure => toast.error(messageOf(failure)) });
+  const copy = useMutation({ mutationFn: (question: { id: number; courseId: number }) => api.post<Question>(`/questions/${question.id}/copy`, { courseId: question.courseId }), onSuccess: async row => { await refresh(`/courses/${row.courseId}/questions`, '/questions/'); void navigate(`/questions/${row.id}`); }, onError: failure => toast.error(messageOf(failure)) });
   const remove = useMutation({ mutationFn: (question: number) => api.delete(`/questions/${question}`), onSuccess: () => { void reload(); toast('The question left the bank. Quizzes that use it keep it.'); }, onError: failure => toast.error(messageOf(failure)) });
 
   return (
@@ -80,11 +84,11 @@ export function QuestionBank() {
       actions={<><Button variant="secondary" asChild className="max-md:hidden"><Link to={`/import?kind=questions&course=${id}`}><FileInput />Read in</Link></Button>{staff && <Button variant="secondary" className="max-md:hidden" onClick={() => setOpen(true)}><MessageSquareText />Write with help</Button>}<Button asChild><Link to={`/courses/${id}/questions/new`}><Plus />Question</Link></Button></>}
       toolbar={<>
         <SearchBox filters={filters} />
-        <FilterButton filters={filters} /><FilterChips filters={filters} className="hidden md:flex" />
+        <FilterButton filters={filters} />{(data?.topics.length ?? 0) > 1 && <Button variant="ghost" className="max-md:hidden" onClick={() => setNaming(true)}><Tags />Topics</Button>}<FilterChips filters={filters} className="hidden md:flex" />
         <span className="ml-auto hidden text-muted-foreground md:block">{data && `${filters.shown.length} of ${data.items.length}`}</span>
       </>}
       panel={filters.open ? { title: 'Filter', content: <FilterPanel filters={filters} />, footer: <FilterFooter filters={filters} what={filters.shown.length === 1 ? 'question' : 'questions'} />, close: () => filters.setOpen(false) }
-        : selected && beside ? { title: 'Question', content: <Details id={selected.id} />, footer: <div className="flex gap-1.5"><Button asChild><Link to={`/questions/${selected.id}`}>Edit</Link></Button><Button variant="secondary" disabled={copy.isPending} onClick={() => copy.mutate(selected.id)}><Copy />Copy</Button><Button variant="ghost" size="icon" className="ml-auto" aria-label="Take it out of the bank" disabled={remove.isPending} onClick={() => remove.mutate(selected.id)}><Archive /></Button></div> } : undefined}
+        : selected && beside ? { title: 'Question', content: <Details id={selected.id} />, footer: <div className="flex gap-1.5"><Button asChild><Link to={`/questions/${selected.id}`}>Edit</Link></Button><DropdownMenu><DropdownMenuTrigger asChild><Button variant="secondary" disabled={copy.isPending}><Copy />Copy</Button></DropdownMenuTrigger><DropdownMenuContent align="start" className="w-56"><CopyItems courseId={id} here="In this course" onCopy={courseId => copy.mutate({ id: selected.id, courseId })} /></DropdownMenuContent></DropdownMenu><Button variant="ghost" size="icon" className="ml-auto" aria-label="Take it out of the bank" disabled={remove.isPending} onClick={() => remove.mutate(selected.id)}><Archive /></Button></div> } : undefined}
     >
       {error ? <Failed error={error} retry={refetch} /> : !data ? <Loading rows={10} /> : !data.items.length ? (
         <Empty title="No questions yet" action={<Button asChild><Link to={`/courses/${id}/questions/new`}><Plus />Write the first one</Link></Button>}>Questions stay here, so that you can use them in every quiz of this course.</Empty>
@@ -107,6 +111,7 @@ export function QuestionBank() {
           {!filters.shown.length && <Empty title="Nothing fits" action={<Button variant="secondary" onClick={filters.clear}>Clear the filters</Button>} />}
         </div>
       )}
+      {naming && data && <Topics courseId={id} topics={data.topics} onClose={() => setNaming(false)} />}
     </Page>
   );
 }
