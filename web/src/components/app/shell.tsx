@@ -388,12 +388,21 @@ function Sidebar({ place, courses, crowded }: { place: Place; courses: CourseLis
                 icon={<Icon className={small ? 'size-[17px]' : 'size-4'} strokeWidth={1.8} />}
               />
             ))}
-            {current.length > 0 &&
+            {(current.length > 0 || user.role !== 'admin') &&
               (small ? (
                 <i aria-hidden className="mx-auto my-2 block h-px w-5 bg-input" />
               ) : (
                 <h2 className="mt-3.5 flex h-7 items-center px-2 text-xs text-muted-foreground">
                   {user.role === 'student' ? 'Courses' : 'Teaching'}
+                  {user.role !== 'admin' && (
+                    <Link
+                      to="/courses"
+                      aria-label="All courses, also those of earlier terms"
+                      className="ml-auto rounded-sm px-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      All
+                    </Link>
+                  )}
                 </h2>
               ))}
             {current.map(course => (

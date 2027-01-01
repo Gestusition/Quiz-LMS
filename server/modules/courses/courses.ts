@@ -115,6 +115,8 @@ async function listCourses(user: CurrentUser, query: { q: string; termId?: numbe
       termId: courses.termId,
       term: terms.name,
       current: terms.current,
+      startsOn: terms.startsOn,
+      endsOn: terms.endsOn,
       department: departments.name,
       role: courseMembers.role,
       starred: sql<boolean>`coalesce(${courseMembers.starred}, false)`,

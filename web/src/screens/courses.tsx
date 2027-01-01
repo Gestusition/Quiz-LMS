@@ -14,7 +14,8 @@ import { Empty, Failed, Loading } from '@/components/app/state';
 import { KIND, points, RING, STATE } from '@/components/app/work-row';
 import { Button } from '@/components/ui/button';
 import { api, client, refresh } from '@/lib/api';
-import { due, readDay, shortDay, span } from '@/lib/time';
+import { whenOf, type When } from '@/lib/terms';
+import { due, fullDay, readDay, shortDay, span, writeDay } from '@/lib/time';
 import type { Course, CourseList, SharedWithMe, WorkItem } from '@/lib/types';
 import { pictureUrl } from '@/lib/pictures';
 import { cn } from '@/lib/utils';
@@ -37,7 +38,13 @@ export function Courses() {
   const user = useUser();
   const [making, setMaking] = useState(false);
   const { data: shared = [] } = useQuery<SharedWithMe>({ queryKey: ['/my/shares'], enabled: user.role === 'teacher' });
-  const terms = [...new Map(data?.map(course => [course.termId, course.term])).entries()];
+  const [params, setParams] = useSearchParams();
+  const today = writeDay(new Date());
+  const of = (when: When) => data?.filter(course => whenOf(course, today) === when) ?? [];
+  const asked = params.get('view');
+  const view: When = asked === 'earlier' || asked === 'next' ? asked : 'now';
+  const shown = of(view);
+  const terms = [...new Map(shown.map(course => [course.termId, course])).values()];
   return (
     <Page
       title="Courses"
@@ -59,6 +66,18 @@ export function Courses() {
           <AccountButton />
         </>
       }
+      toolbar={
+        <Pills
+          label="Which courses"
+          value={view}
+          onChange={next => setParams(next === 'now' ? {} : { view: next }, { replace: true })}
+          items={[
+            { value: 'now', label: 'This term', count: of('now').length },
+            { value: 'earlier', label: 'Earlier terms', count: of('earlier').length },
+            ...(of('next').length ? [{ value: 'next' as const, label: 'Next term', count: of('next').length }] : [])
+          ]}
+        />
+      }
     >
       {error ? (
         <Failed error={error} retry={refetch} />
@@ -73,12 +92,23 @@ export function Courses() {
             ? 'Your teacher or the school adds you.'
             : 'A course holds weeks, quizzes, worksheets, students and grades.'}
         </Empty>
+      ) : !shown.length ? (
+        <Empty title={view === 'earlier' ? 'No earlier courses yet' : 'No courses in this term'}>
+          {view === 'earlier'
+            ? 'When a term is over, its courses move here. Weeks, results and grades stay readable.'
+            : 'Courses of other terms are one click away.'}
+        </Empty>
       ) : (
-        terms.map(([id, name]) => (
-          <section key={id} className="px-5 pb-4">
-            <h2 className="border-t border-input pt-3 pb-1 font-medium">{name}</h2>
-            {data
-              .filter(course => course.termId === id)
+        terms.map(({ termId, term, startsOn, endsOn }) => (
+          <section key={termId} className="px-5 pb-4">
+            <h2 className="border-t border-input pt-3 pb-1 font-medium">
+              {term}
+              <span className="ml-2 font-normal text-muted-foreground">
+                {fullDay(readDay(startsOn))} to {fullDay(readDay(endsOn))}
+              </span>
+            </h2>
+            {shown
+              .filter(course => course.termId === termId)
               .map(course => (
                 <Link
                   key={course.id}
@@ -90,7 +120,9 @@ export function Courses() {
                     <span className="block truncate font-medium">{course.title}</span>
                     <span className="text-[13px] text-muted-foreground md:text-xs">{course.code}</span>
                   </span>
-                  {!course.published && <span className="ml-auto text-muted-foreground">Draft</span>}
+                  <span className="ml-auto text-right text-muted-foreground">
+                    {course.published ? user.role !== 'student' && `${course.students} students` : 'Draft'}
+                  </span>
                 </Link>
               ))}
           </section>

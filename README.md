@@ -31,6 +31,7 @@ take exams that survive a lost connection, and read their results. Admins look a
 - Worksheets with files and photos, which can be taken back until the end
 - Results with the points and comments for each question, as soon as the teacher lets them out
 - Grades with an average for each course and over all of them
+- Courses of earlier terms, with their weeks, results and grades
 - Attendance by typing the code from the screen in class
 - Messages to a teacher, in private or for the whole course
 - A page of their own with a picture that can be cropped, their class and department, devices that are signed in, and a
