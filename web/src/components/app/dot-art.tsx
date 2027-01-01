@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSize } from '@/hooks/use-size';
 import { useMedia } from '@/hooks/use-media';
 import { drawingOf, type Art } from '@/lib/art';
@@ -10,12 +10,21 @@ const PATH_MS = 1400;
 export function DotArt({ art, className }: { art: Art; className?: string }) {
   const [box, { width, height }] = useSize<HTMLDivElement>();
   const canvas = useRef<HTMLCanvasElement>(null);
+  // A page with many courses draws only what somebody can see.
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const watcher = new IntersectionObserver(([entry]) => entry!.isIntersecting && setSeen(true), {
+      rootMargin: '120px'
+    });
+    watcher.observe(canvas.current!);
+    return () => watcher.disconnect();
+  }, []);
   const still = useMedia('(prefers-reduced-motion: reduce)');
 
   useEffect(() => {
     const element = canvas.current;
     const context = element?.getContext('2d');
-    if (!element || !context || !width || !height) return;
+    if (!element || !context || !width || !height || !seen) return;
     const drawing = drawingOf(art);
     const ratio = Math.min(2, devicePixelRatio || 1);
     element.width = width * ratio;
@@ -67,7 +76,7 @@ export function DotArt({ art, className }: { art: Art; className?: string }) {
       cancelAnimationFrame(frame);
       theme.disconnect();
     };
-  }, [art, width, height, still]);
+  }, [art, width, height, still, seen]);
 
   return (
     <div ref={box} aria-hidden className={cn('pointer-events-none', className)}>

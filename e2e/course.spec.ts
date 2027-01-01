@@ -112,3 +112,36 @@ test('a teacher chooses a sign for the course, and students see it', async ({ as
   await student.page.goto('/courses');
   await expect(student.page.locator('main .lucide-chef-hat')).toBeVisible();
 });
+
+test('a course shows its drawing everywhere, and a grade that was set by hand says so', async ({
+  as,
+  newCourse,
+  newStudent
+}) => {
+  const teacher = await as(TEACHER);
+  const course = await newCourse(teacher);
+  const somebody = await newStudent(course.id);
+  await teacher.api.put(`/courses/${course.id}/grades/${somebody.id}`, {
+    workId: null,
+    points: 91,
+    note: 'A very good project'
+  });
+  const { page } = await as(somebody.login);
+  await page.goto('/courses');
+  const card = page.getByRole('main').getByRole('link', { name: new RegExp(course.title) });
+  await expect(card.locator('canvas')).toBeVisible();
+  await expect(card).toContainText('91 AA');
+  await card.click();
+  await page.waitForURL(/\/courses\/\d+$/);
+  for (const tab of ['Grades', 'Attendance', 'Work']) {
+    await page
+      .getByRole('tab', { name: tab })
+      .or(page.getByRole('radio', { name: tab }))
+      .click();
+    await expect(page.getByRole('main').locator('canvas').first()).toBeVisible();
+  }
+  await page.goto(`/courses/${course.id}?tab=grades`);
+  await expect(page.getByText('91%')).toBeVisible();
+  await expect(page.getByText('Your teacher set this grade by hand.')).toBeVisible();
+  await expect(page.getByText('A very good project')).toBeVisible();
+});
