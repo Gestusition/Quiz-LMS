@@ -3,6 +3,7 @@ import { Activity, BookOpen, Building2, Calendar, ChartNoAxesColumn, CircleDashe
 import { motion, MotionConfig } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
+import { Broken } from './broken';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -228,7 +229,7 @@ export function Shell() {
         <AssistantProvider scene={scene}><PaletteProvider><TabsContext value={hideTabs}><CrowdedContext value={setCrowded}>
           <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] md:flex-row">
             {!phone && <Sidebar place={place} courses={courses} crowded={crowded} />}
-            <Outlet />
+            <Broken at={pathname}><Outlet /></Broken>
             <AssistantPanel />
             {phone && !tabsHidden && <TabBar />}
           </div>

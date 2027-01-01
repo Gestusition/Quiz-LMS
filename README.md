@@ -97,6 +97,10 @@ docker compose run --rm app bun run restore latest --yes
 docker compose start app
 ```
 
+**Personal data.** Everybody can download what is stored about them under their account. An admin does the same for
+somebody else, and can erase a person: points stay without a name, or nothing stays. Backups keep what was erased for
+`BACKUP_DAYS`, and the log of changes goes after two years (`LOG_DAYS`). What the law asks for is for the school to decide.
+
 With another proxy than the one in `compose.yml`, set `TRUST_PROXY` to the number of proxies in front. Otherwise everybody
 counts as one address. Safari refuses the cookie at `http://localhost`, so set `SECURE_COOKIES=false` to try it there.
 [`.env.example`](.env.example) lists every setting.

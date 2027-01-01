@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Check, ChevronLeft, ChevronRight, FileInput, KeyRound, LogOut, Plus, Trash2, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Download, FileInput, KeyRound, LogOut, Plus, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -201,12 +201,36 @@ const Tick = ({ on, label, onClick }: { on: boolean; label: string; onClick: () 
   <button type="button" role="checkbox" aria-checked={on} aria-label={label} onClick={onClick} className={cn('relative z-10 grid size-4 shrink-0 place-items-center rounded-sm outline-none before:absolute before:-inset-2.5 focus-visible:ring-2 focus-visible:ring-ring', on ? 'bg-primary text-primary-foreground' : 'bg-card shadow-[inset_0_0_0_1.5px_var(--faint)]')}><Check strokeWidth={3} className={cn('size-3 transition-transform duration-200 ease-spring', !on && 'scale-0')} /></button>
 );
 
+/** Takes somebody out for good. The number has to be typed in, because nothing brings this back except a backup. */
+function EraseDialog({ person, onClose }: { person: Person; onClose: () => void }) {
+  const navigate = useNavigate();
+  const [form, setForm] = useState<{ number: string; keep: 'points' | 'nothing' }>({ number: '', keep: 'points' });
+  const erase = useMutation({
+    mutationFn: () => api.post<{ days: number }>(`/people/${person.id}/erase`, form),
+    onSuccess: ({ days }) => { void navigate('/people'); void refresh('/'); toast.success(days ? `Erased. Backups still hold the data for ${days} days.` : 'Erased.', { duration: 10_000 }); }
+  });
+  const errors = erase.error instanceof ApiError ? erase.error.fields : {};
+  return (
+    <Dialog open onOpenChange={next => { if (!next) onClose(); }}>
+      <DialogContent className="gap-4"><DialogTitle className="text-[17px] font-semibold">Erase {person.name}</DialogTitle><DialogDescription>Name, number, email, answers, texts, files and messages go for good. Download the data first if the school has to keep something.</DialogDescription>
+        <form className="space-y-4" onSubmit={event => { event.preventDefault(); erase.mutate(); }}>
+          <Field label="What stays" hint={form.keep === 'points' ? 'Averages of the courses do not change.' : 'Also the points go, and averages of the courses change.'}>{props => <Choice id={props.id} value={form.keep} onChange={keep => setForm({ ...form, keep })} items={[{ value: 'points', label: 'Points, without the name' }, { value: 'nothing', label: 'Nothing at all' }]} />}</Field>
+          <Field label={`Type ${person.number} to go on`} error={errors.number}>{props => <Input {...props} autoComplete="off" autoCapitalize="none" value={form.number} onChange={event => setForm({ ...form, number: event.target.value })} />}</Field>
+          {erase.error && !Object.keys(errors).length && <p role="alert" className="text-destructive">{messageOf(erase.error)}</p>}
+          <Button type="submit" size="lg" variant="destructive" className="ml-auto flex w-fit" disabled={form.number.trim().toLowerCase() !== person.number.toLowerCase() || erase.isPending}>Erase for good</Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function PersonPage() {
   const id = Number(useParams().id);
   const navigate = useNavigate();
   const { data: person, error, refetch } = useQuery<Person>({ queryKey: [`/people/${id}`] });
   const { data: log } = useQuery<ActivityPage>({ queryKey: [`/activity?target=person&targetId=${id}`] });
   const [blocking, setBlocking] = useState(false);
+  const [erasing, setErasing] = useState(false);
   const codes = useCodes();
   const done = (next: Person) => { changed(next); void refresh('/activity'); };
   const save = useMutation({ mutationFn: (form: Form | { active: boolean } | { picture: null }) => api.patch<Person>(`/people/${id}`, form), onSuccess: next => { done(next); toast.success('Saved.'); } });
@@ -233,11 +257,15 @@ export function PersonPage() {
         <section className="mt-6 border-t border-input pt-3"><div className="flex items-center"><h3 className="font-medium">Devices</h3>{person.devices.length > 0 && <Button variant="ghost" className="ml-auto" onClick={() => out.mutate()}><LogOut />Sign out everywhere</Button>}</div>
           {person.devices.length ? <ul>{person.devices.map(device => <li key={device.id} className="flex h-11 items-center border-b md:h-9">{deviceName(device.device)}<span className="ml-auto text-muted-foreground">{ago(device.lastSeenAt)}</span></li>)}</ul> : <p className="mt-1 text-muted-foreground">Not signed in anywhere.</p>}
         </section>
+        <section className="mt-6 border-t border-input pt-3"><h3 className="font-medium">Personal data</h3><p className="mt-1 text-muted-foreground">For somebody who asks what is stored about them, or wants it to be gone.</p>
+          <div className="mt-2.5 flex flex-wrap gap-1.5"><Button variant="secondary" asChild><a href={`/api/people/${id}/export`} download><Download />Download everything</a></Button><Button variant="destructive" onClick={() => setErasing(true)}>Erase</Button></div>
+        </section>
         <section className="mt-6 border-t border-input pt-3"><h3 className="font-medium">What happened</h3>
           {log?.items.length ? <ul>{log.items.map(row => <li key={row.id} className="border-b py-2.5"><p className="flex gap-3"><span className="min-w-0 flex-1"><b className="font-medium">{row.actor ?? 'Somebody who left'}</b> {sentence(row)}</span><span className="text-muted-foreground">{ago(row.at)}</span></p><Change row={row} /></li>)}</ul> : <p className="mt-1 text-muted-foreground">Nothing yet.</p>}
         </section>
         {!person.lastSeenAt && !person.courses.length && <Button variant="destructive" className="mt-8" disabled={erase.isPending} onClick={() => { if (confirm(`Delete ${person.name}?`)) erase.mutate(); }}><Trash2 />Delete this person</Button>}
       </div>
+      {erasing && <EraseDialog person={person} onClose={() => setErasing(false)} />}
       {blocking && <BlockDialog person={person} onClose={() => setBlocking(false)} />}
       {codes.dialog}
     </Page>

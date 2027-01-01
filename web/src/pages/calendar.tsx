@@ -66,7 +66,7 @@ function DayColumn({ blocks, today }: { blocks: Block[]; today: boolean }) {
             }}
           >
             <span className="block truncate font-medium" style={{ color: `color-mix(in srgb, ${block.color} 75%, var(--foreground))` }}>{block.title}</span>
-            {height > 36 && <span className="block truncate text-soft">{block.text}</span>}{height > 54 && <span className="block truncate text-muted-foreground">{block.note}</span>}
+            {height > 36 && <span className="block truncate text-soft">{block.text}</span>}{height > 54 && <span className="block truncate text-soft">{block.note}</span>}
           </Link>
         );
       })}

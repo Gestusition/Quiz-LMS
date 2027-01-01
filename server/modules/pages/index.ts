@@ -6,3 +6,4 @@ export { overviewRoutes } from './overview';
 export type { Overview } from './overview';
 export { searchRoutes } from './search';
 export type { Found } from './search';
+export { personalRoutes } from './personal';

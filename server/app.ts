@@ -10,7 +10,7 @@ import { RateLimit } from './lib/throttle';
 import { activityRoutes, backupRoutes, pictureRoutes, schoolRoutes, settingsRoutes } from './modules/platform';
 import { authRoutes, peopleRoutes, pickerRoutes, loadUser } from './modules/identity';
 import { attendanceRoutes, courseRoutes, fileRoutes, shareRoutes } from './modules/courses';
-import { importRoutes, myRoutes, overviewRoutes, searchRoutes } from './modules/pages';
+import { importRoutes, personalRoutes, myRoutes, overviewRoutes, searchRoutes } from './modules/pages';
 import { inboxRoutes } from './modules/messages';
 import { attemptRoutes, gradeRoutes, gradingRoutes, questionRoutes, templateRoutes, submissionRoutes, workRoutes } from './modules/assessment';
 
@@ -74,7 +74,7 @@ export function createApp() {
     })
     .use(sameOrigin, loadUser, steady, express.json({ limit: '2mb' }))
     .use(authRoutes, settingsRoutes, backupRoutes, activityRoutes, peopleRoutes, pickerRoutes, schoolRoutes, courseRoutes, fileRoutes)
-    .use(questionRoutes, shareRoutes, templateRoutes, workRoutes, attemptRoutes, submissionRoutes, gradingRoutes, gradeRoutes, myRoutes, attendanceRoutes, inboxRoutes, importRoutes, overviewRoutes, pictureRoutes, assistantRoutes, searchRoutes, docsRoutes(() => api))
+    .use(questionRoutes, shareRoutes, templateRoutes, workRoutes, attemptRoutes, submissionRoutes, gradingRoutes, gradeRoutes, myRoutes, attendanceRoutes, inboxRoutes, importRoutes, personalRoutes, overviewRoutes, pictureRoutes, assistantRoutes, searchRoutes, docsRoutes(() => api))
     .use(() => { throw new AppError(404, 'not_found', 'This address does not exist.'); });
 
   return express()

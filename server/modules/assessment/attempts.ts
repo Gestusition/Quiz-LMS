@@ -74,12 +74,18 @@ export async function closeExpired(workId?: number) {
   return over.length;
 }
 
-/** Safe Exam Browser signs every address with the key of its configuration. */
+const sebHash = (address: string, key: string) => createHash('sha256').update(address + key).digest('hex');
+/**
+ * Safe Exam Browser signs addresses with the key of its settings. On Windows that is the address of each request. On
+ * Mac and iPad it is the address of the page, which the page sends along, and it has to be a page of this server.
+ */
 function checkSeb(req: Request, key: string | null) {
   if (!key) return;
-  const sent = req.headers['x-safeexambrowser-configkeyhash'];
-  const expected = createHash('sha256').update(`${req.protocol}://${req.get('host')}${req.originalUrl}${key}`).digest('hex');
-  if (sent !== expected) throw new AppError(403, 'seb', 'This quiz opens in Safe Exam Browser only, with the settings that your teacher gave you.');
+  const host = req.get('host');
+  if (req.get('x-safeexambrowser-configkeyhash') === sebHash(`${req.protocol}://${host}${req.originalUrl}`, key)) return;
+  const page = req.get('x-seb-page') ?? '';
+  if (URL.canParse(page) && new URL(page).host === host && req.get('x-seb-hash') === sebHash(page, key)) return;
+  throw new AppError(403, 'seb', 'This quiz opens in Safe Exam Browser only, with the settings that your teacher gave you.');
 }
 
 export const resultsVisible = (quiz: { results: string; releasedAt: Date | null }, closesAt: Date | null) => {

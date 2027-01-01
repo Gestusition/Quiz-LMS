@@ -49,8 +49,12 @@ jobs:
       - run: bun run build
 
   browser:
-    name: Browser
+    name: Browser (${{ matrix.browser }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     services:
       postgres: *postgres
     steps:
@@ -58,8 +62,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run build
-      - run: bunx playwright install --with-deps chromium
+      - run: bunx playwright install --with-deps ${{ matrix.browser }}
       - run: bun run test:browser
+        env:
+          BROWSER: ${{ matrix.browser }}
 
   image:
     name: Docker image

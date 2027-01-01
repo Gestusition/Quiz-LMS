@@ -326,6 +326,16 @@ test('a quiz with a Safe Exam Browser key opens nowhere else', async () => {
   expect((await student.send('POST', `/work/${id}/attempts`, undefined, { Host: 'exam.example', 'X-SafeExamBrowser-ConfigKeyHash': hash })).status).toBe(201);
 });
 
+test('on Mac and iPad, Safe Exam Browser proves itself through the page', async () => {
+  const key = 'b'.repeat(64);
+  const { student, id } = await exam([CHOICE], { sebKey: key });
+  const proof = (page: string, sign = page) => student.send('POST', `/work/${id}/attempts`, undefined, { Host: 'exam.example', 'X-Seb-Page': page, 'X-Seb-Hash': createHash('sha256').update(sign + key).digest('hex') });
+  // A page of somebody else, and a hash for another page
+  expect((await proof('https://evil.example/')).status).toBe(403);
+  expect((await proof('https://exam.example/work/1', 'https://exam.example/')).status).toBe(403);
+  expect((await proof('https://exam.example/work/1')).status).toBe(201);
+});
+
 describe('worksheets', () => {
   const sheet = async (body: Record<string, unknown> = {}, worksheet: Record<string, unknown> = {}) => {
     const [teacher, student] = [await signedIn('teacher'), await signedIn('student')];

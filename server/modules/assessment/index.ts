@@ -1,5 +1,5 @@
 /** Questions, quizzes, worksheets, attempts, points and grades. */
-export { attemptRoutes, closeExpired, live } from './attempts';
+export { attemptRoutes, closeExpired, live, resultsVisible } from './attempts';
 export type { Attempt, Live } from './attempts';
 export { gradeRoutes } from './grades';
 export type { Gradebook } from './grades';
