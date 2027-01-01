@@ -7,12 +7,13 @@ import { Pills } from '@/components/app/field';
 import { Avatar, CourseIcon, Ring } from '@/components/app/glyphs';
 import { Page } from '@/components/app/page';
 import { AccountButton, weekState } from '@/components/app/shell';
+import { Prose } from '@/components/app/prose';
 import { Empty, Failed, Loading } from '@/components/app/state';
 import { KIND, points, RING, STATE } from '@/components/app/work-row';
 import { Button } from '@/components/ui/button';
 import { api, client, refresh } from '@/lib/api';
 import { due, readDay, shortDay, span } from '@/lib/time';
-import type { Course, CourseList, WorkItem } from '@/lib/types';
+import type { Course, CourseList, SharedWithMe, WorkItem } from '@/lib/types';
 import { pictureUrl } from '@/lib/pictures';
 import { cn } from '@/lib/utils';
 import { useUser } from '@/lib/session';
@@ -25,9 +26,10 @@ export function Courses() {
   const { data, error, refetch } = useQuery<CourseList>({ queryKey: ['/courses'] });
   const user = useUser();
   const [making, setMaking] = useState(false);
+  const { data: shared = [] } = useQuery<SharedWithMe>({ queryKey: ['/my/shares'], enabled: user.role === 'teacher' });
   const terms = [...new Map(data?.map(course => [course.termId, course.term])).entries()];
   return (
-    <Page title="Courses" actions={<>{user.role !== 'student' && <Button variant="secondary" onClick={() => setMaking(true)}><Plus />Course</Button>}<AccountButton /></>}>
+    <Page title="Courses" actions={<>{user.role === 'teacher' && shared.length > 0 && <Button variant="ghost" asChild><Link to="/shared">Shared with you<span className="text-muted-foreground">{shared.length}</span></Link></Button>}{user.role !== 'student' && <Button variant="secondary" onClick={() => setMaking(true)}><Plus />Course</Button>}<AccountButton /></>}>
       {error ? <Failed error={error} retry={refetch} /> : !data ? <Loading /> : !data.length ? <Empty title="No courses yet" action={user.role !== 'student' && <Button onClick={() => setMaking(true)}>Make the first one</Button>}>{user.role === 'student' ? 'Your teacher or the school adds you.' : 'A course holds weeks, quizzes, worksheets, students and grades.'}</Empty> : terms.map(([id, name]) => (
         <section key={id} className="px-5 pb-4">
           <h2 className="border-t border-input pt-3 pb-1 font-medium">{name}</h2>
@@ -153,6 +155,7 @@ export function CoursePage() {
             <div key={name} className={cn('min-w-0 py-3 pr-3', index % 2 && 'border-l pl-4', index > 1 && 'max-md:border-t', index > 0 && 'md:border-l md:pl-5')}><dt className="text-muted-foreground">{name}</dt><dd className="mt-0.5 flex min-w-0 items-center gap-2 font-medium">{value}</dd></div>
           ))}
         </dl>}
+        {tab === 'weeks' && course.description && <Prose className="mb-4 max-w-[740px] text-soft">{course.description}</Prose>}
         <div className="pb-8">
           {course.teaches && tab === 'weeks' && <div className="flex"><NewWeek course={course} /><Button variant="ghost" asChild className="ml-auto md:hidden"><Link to={`/courses/${id}/questions`}><Library />Questions</Link></Button></div>}
           {tab === 'weeks' && <Weeks course={course} />}
@@ -167,7 +170,7 @@ export function CoursePage() {
     </Page>
   );
 }
-interface Mine { percent: number | null; open: boolean; sessions: { id: number; heldOn: string; topic: string; status: 'present' | 'late' | 'excused' | 'absent' | null }[] }
+interface Mine { percent: number | null; open: boolean; sessions: { id: number; heldOn: string; topic: string; status: 'present' | 'late' | 'excused' | 'absent' | null; note: string | null }[] }
 const MARKS = { present: ['ok', 'There'], late: ['half', 'Late'], excused: ['todo', 'Excused'], absent: ['bad', 'Absent'] } as const;
 
 /** Typing the code that the teacher shows in class. Stands on top of the course while a code is open. */
@@ -183,7 +186,7 @@ function MyAttendance({ course }: { course: Course }) {
   const { data } = useQuery<Mine>({ queryKey: [`/courses/${course.id}/my-attendance`] });
   if (!data) return <Loading className="px-0" />;
   if (!data.sessions.length) return <Empty title="No lists yet">Your teacher starts a list in class.</Empty>;
-  return <>{data.percent !== null && <p className="mb-2 flex items-baseline gap-2"><span className="text-[30px] leading-9 font-semibold tracking-[-0.03em]">{data.percent}%</span><span className="text-muted-foreground">of the lectures</span></p>}<ul>{data.sessions.map(row => <li key={row.id} className="flex h-12 items-center gap-3 border-b md:h-10"><Ring state={row.status ? MARKS[row.status][0] : 'soon'} label="" /><span className="font-medium">{shortDay(readDay(row.heldOn))}</span><span className="truncate text-muted-foreground">{row.topic}</span><span className="ml-auto text-soft">{row.status ? MARKS[row.status][1] : 'Not marked'}</span></li>)}</ul></>;
+  return <>{data.percent !== null && <p className="mb-2 flex items-baseline gap-2"><span className="text-[30px] leading-9 font-semibold tracking-[-0.03em]">{data.percent}%</span><span className="text-muted-foreground">of the lectures</span></p>}<ul>{data.sessions.map(row => <li key={row.id} className="flex h-12 items-center gap-3 border-b md:h-10"><Ring state={row.status ? MARKS[row.status][0] : 'soon'} label="" /><span className="font-medium">{shortDay(readDay(row.heldOn))}</span><span className="truncate text-muted-foreground">{[row.topic, row.note].filter(Boolean).join(', ')}</span><span className="ml-auto text-soft">{row.status ? MARKS[row.status][1] : 'Not marked'}</span></li>)}</ul></>;
 }
 
 function WorkTab({ id }: { id: number }) {

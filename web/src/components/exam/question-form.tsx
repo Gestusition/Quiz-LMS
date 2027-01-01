@@ -26,9 +26,10 @@ export const QUESTION_KIND: Record<QuestionKind, { label: string; icon: LucideIc
 export const LEVEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' } as const;
 
 export interface QuestionDraft {
-  topic: string; prompt: string; figure: FigureData | null; content: QuestionContent; hint: string; explanation: string; level: keyof typeof LEVEL; points: number;
+  topic: string; prompt: string; figure: FigureData | null; content: QuestionContent; hint: string; explanation: string; level: keyof typeof LEVEL; points: number; penalty: number | null; byHand: boolean;
 }
-export const newQuestion = (topic = ''): QuestionDraft => ({ topic, prompt: '', figure: null, content: blankContent('choice'), hint: '', explanation: '', level: 'medium', points: 5 });
+export const newQuestion = (topic = ''): QuestionDraft => ({ topic, prompt: '', figure: null, content: blankContent('choice'), hint: '', explanation: '', level: 'medium', points: 5, penalty: null, byHand: false });
+export const PENALTIES = [0, 0.25, 0.33, 0.5, 1].map(value => ({ value, label: value ? `${Math.round(value * 100)}% of the points` : 'Nothing' }));
 
 type Edit<K extends QuestionKind> = { content: Extract<QuestionContent, { kind: K }>; onChange: (content: QuestionContent) => void };
 const replace = <T,>(list: T[], index: number, patch: Partial<T>) => list.map((item, other) => other === index ? { ...item, ...patch } : item);
@@ -76,9 +77,12 @@ const Accepted = ({ accept, onChange, id }: { accept: string[]; onChange: (accep
 function BlankEdit({ blank, onChange, label }: { blank: Blank; onChange: (blank: Blank) => void; label: string }) {
   return (
     <div className="flex items-center gap-1.5">
-      <Choice label={`${label}: kind`} value={blank.kind} onChange={kind => onChange(kind === 'number' ? { kind, value: 0, tolerance: 0 } : { kind, accept: [''], exactCase: false })} items={[{ value: 'number', label: 'Number' }, { value: 'text', label: 'Text' }]} className="w-[104px] shrink-0" />
+      <Choice label={`${label}: kind`} value={blank.kind} onChange={kind => onChange(kind === 'number' ? { kind, value: 0, tolerance: 0 } : kind === 'pick' ? { kind, options: ['+', '-'], right: '+' } : { kind, accept: [''], exactCase: false })} items={[{ value: 'number', label: 'Number' }, { value: 'text', label: 'Text' }, { value: 'pick', label: 'Choice' }]} className="w-[104px] shrink-0 max-md:w-[120px]" />
       {blank.kind === 'number' ? (
         <><NumberInput aria-label={`${label}: value`} step="any" value={blank.value} onChange={value => onChange({ ...blank, value: value ?? 0 })} /><span className="text-muted-foreground">±</span><NumberInput aria-label={`${label}: tolerance`} step="any" min={0} value={blank.tolerance} onChange={tolerance => onChange({ ...blank, tolerance: tolerance ?? 0 })} className="w-20 shrink-0" /></>
+      ) : blank.kind === 'pick' ? (
+        <><Input aria-label={`${label}: choices, separated by a semicolon`} value={blank.options.join('; ')} onChange={event => { const options = event.target.value.split(/;\s?/); onChange({ ...blank, options, right: options.includes(blank.right) ? blank.right : options[0]! }); }} placeholder="+; -" />
+          <Choice label={`${label}: the right one`} value={blank.right} onChange={right => onChange({ ...blank, right })} items={[...new Set(blank.options)].filter(Boolean).map(option => ({ value: option, label: option }))} className="w-[104px] shrink-0 max-md:w-[120px]" /></>
       ) : <Input aria-label={`${label}: right answers, separated by a semicolon`} value={blank.accept.join('; ')} onChange={event => onChange({ ...blank, accept: event.target.value.split(/;\s?/) })} placeholder="yes; evet" />}
     </div>
   );
@@ -109,7 +113,7 @@ function TableEdit({ content, onChange }: Edit<'table'>) {
             const key = `${row}:${column.id}`;
             const own = content.blanks[key];
             return <td key={key}>{own
-              ? <button type="button" aria-label={`Blank in row ${row + 1}, column ${index + 1}`} aria-pressed={cell === key} onClick={() => setCell(key)} className={cn('h-12 w-full rounded-md px-3 text-left font-medium md:h-9', cell === key ? 'shadow-[inset_0_0_0_1.5px_var(--ok)]' : 'shadow-[inset_0_0_0_1px_var(--ok)]')}>{own.kind === 'number' ? own.value : own.accept[0] || 'Text'}</button>
+              ? <button type="button" aria-label={`Blank in row ${row + 1}, column ${index + 1}`} aria-pressed={cell === key} onClick={() => setCell(key)} className={cn('h-12 w-full rounded-md px-3 text-left font-medium md:h-9', cell === key ? 'shadow-[inset_0_0_0_1.5px_var(--ok)]' : 'shadow-[inset_0_0_0_1px_var(--ok)]')}>{own.kind === 'number' ? own.value : own.kind === 'pick' ? own.right : own.accept[0] || 'Text'}</button>
               : <Input aria-label={`Row ${row + 1}, column ${index + 1}`} value={content.given[key] ?? ''} onFocus={() => setCell(key)} onChange={event => set({ given: { ...content.given, [key]: event.target.value } })} placeholder="Given" />}</td>;
           })}</tr>)}</tbody>
         </table>
@@ -217,7 +221,14 @@ export function QuestionPreview({ question }: { question: QuestionDraft }) {
   );
 }
 
-export function QuestionForm({ courseId, question, onChange, topics }: { courseId: number; question: QuestionDraft; onChange: (patch: Partial<QuestionDraft>) => void; topics: string[] }) {
+/** Written down when somebody leaves the field, because it changes the whole list. */
+function QuizPoints({ points, onPoints, locked, ...props }: { points: number; onPoints: (points: number) => void; locked: boolean; id: string }) {
+  const [value, setValue] = useState<number | null>(points);
+  const done = () => { if (value && value > 0 && value !== points) onPoints(value); else setValue(points); };
+  return <NumberInput {...props} min={0.01} step={0.5} disabled={locked} value={value} onChange={setValue} onBlur={done} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />;
+}
+
+export function QuestionForm({ courseId, question, onChange, topics, inQuiz }: { /** The points that it gives in the quiz where it stands. The bank keeps its own. */ inQuiz?: { points: number; onPoints: (points: number) => void; locked: boolean }; courseId: number; question: QuestionDraft; onChange: (patch: Partial<QuestionDraft>) => void; topics: string[] }) {
   const math = question.prompt.includes('$');
   return (
     <div className="space-y-6">
@@ -237,7 +248,9 @@ export function QuestionForm({ courseId, question, onChange, topics }: { courseI
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
         <Field label="Topic" className="max-md:col-span-2">{props => <><Input {...props} list="topics" value={question.topic} onChange={event => onChange({ topic: event.target.value })} placeholder="None" /><datalist id="topics">{topics.filter(Boolean).map(topic => <option key={topic} value={topic} />)}</datalist></>}</Field>
         <Field label="Level">{props => <Choice id={props.id} value={question.level} onChange={level => onChange({ level })} items={(Object.entries(LEVEL) as [keyof typeof LEVEL, string][]).map(([value, label]) => ({ value, label }))} />}</Field>
-        <Field label="Points">{props => <NumberInput {...props} min={0.5} step={0.5} value={question.points} onChange={points => onChange({ points: points ?? 0 })} />}</Field>
+        {inQuiz ? <Field label="Points in this quiz">{props => <QuizPoints key={inQuiz.points} {...props} {...inQuiz} />}</Field> : <Field label="Points">{props => <NumberInput {...props} min={0.5} step={0.5} value={question.points} onChange={points => onChange({ points: points ?? 0 })} />}</Field>}
+        {question.content.kind !== 'essay' && <Field label="A wrong answer costs" className="max-md:col-span-2">{props => <Choice id={props.id} value={question.penalty} onChange={penalty => onChange({ penalty })} items={[{ value: null, label: 'What the quiz says' }, ...[...PENALTIES, ...(question.penalty !== null && !PENALTIES.some(item => item.value === question.penalty) ? [{ value: question.penalty, label: `${Math.round(question.penalty * 100)}% of the points` }] : [])].map(item => ({ ...item, value: item.value as number | null }))]} />}</Field>}
+        {question.content.kind !== 'essay' && <div className="col-span-2 self-end"><Toggle label="I grade the answers myself" hint="The computer only suggests the points" checked={question.byHand} onChange={byHand => onChange({ byHand })} /></div>}
       </div>
     </div>
   );

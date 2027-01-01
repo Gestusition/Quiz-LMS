@@ -16,7 +16,7 @@ import type { MyWork as Data, WorkItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 type View = 'todo' | 'sent' | 'graded';
-const VIEW_OF: Record<WorkItem['state'], View> = { soon: 'todo', todo: 'todo', started: 'todo', handed_in: 'sent', graded: 'graded', done: 'graded', missed: 'graded' };
+const VIEW_OF: Record<WorkItem['state'], View> = { soon: 'todo', todo: 'todo', started: 'todo', handed_in: 'sent', graded: 'graded', done: 'graded', missed: 'graded', returned: 'todo' };
 const GROUPS: { key: Bucket; title: string }[] = [
   { key: 'late', title: 'Late' }, { key: 'today', title: 'Today' }, { key: 'week', title: 'This week' }, { key: 'next', title: 'Next week' }, { key: 'later', title: 'Later' }, { key: 'open', title: 'Any time' }
 ];

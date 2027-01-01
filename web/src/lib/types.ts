@@ -19,6 +19,7 @@ import type { Gradebook as GB } from '../../../server/modules/grades';
 import type { Answers as AN, Results as RS, Sheets as SH, Waiting as WT } from '../../../server/modules/grading';
 import type { TeacherToday as TT } from '../../../server/modules/my';
 import type { Question as Q, QuestionList as QL } from '../../../server/modules/questions';
+import type { SharedWithMe as SM, Shares as SS } from '../../../server/modules/shares';
 import type { School as SC } from '../../../server/modules/school';
 import type { TeacherWork as TW } from '../../../server/modules/work';
 
@@ -46,6 +47,8 @@ export type TeacherToday = Json<TT>;
 export type Question = Json<Q>;
 export type QuestionList = Json<QL>;
 export type School = Json<SC>;
+export type Shares = Json<SS>;
+export type SharedWithMe = Json<SM>;
 export type TeacherWork = Json<TW>;
 export interface Picked { id: number; name: string; picture: string | null; number: string; role: string }
 export type Attendance = Json<AT>;

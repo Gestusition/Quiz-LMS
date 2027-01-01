@@ -31,7 +31,7 @@ const tidy = (text: string, exactCase: boolean) => {
 const sameText = (given: string, accept: string[], exactCase: boolean) => accept.some(right => tidy(right, exactCase) === tidy(given, exactCase));
 
 const fits = (given: string | undefined, blank: Blank) => Boolean(given?.trim()) && (blank.kind === 'number'
-  ? closeEnough(given!, blank.value, blank.tolerance) : sameText(given!, blank.accept, blank.exactCase));
+  ? closeEnough(given!, blank.value, blank.tolerance) : blank.kind === 'pick' ? given === blank.right : sameText(given!, blank.accept, blank.exactCase));
 
 /** How much of the answer is right, from 0 to 1. Null means that a person has to read it. */
 export function shareRight(content: QuestionContent, answer: AnswerValue): number | null {
@@ -65,12 +65,20 @@ export function shareRight(content: QuestionContent, answer: AnswerValue): numbe
 
 export const round = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
-/** Points for an answer. `penalty` is the share of the points that a wrong guess costs, only where guessing pays off. */
-export function grade(content: QuestionContent, answer: AnswerValue, points: number, penalty = 0): number | null {
+/** The lines that a teacher ticks for an essay are written for the points in the bank. A quiz can give more or fewer. */
+export const forPoints = (content: QuestionContent, bank: number, here: number): QuestionContent => content.kind !== 'essay' || bank === here ? content
+  : { ...content, rubric: content.rubric.map(line => ({ ...line, points: round(line.points * here / bank) })) };
+
+/** What a wrong answer costs. The penalty of a quiz counts only where guessing pays off, and a question can have one of its own. */
+export const penaltyFor = (content: QuestionContent, own: number | null, quiz: number) => own ?? (content.kind === 'choice' || content.kind === 'truth' ? quiz : 0);
+
+/** Points for an answer. `penalty` is the share of the points that a wrong answer costs. */
+export function grade(content: QuestionContent, answer: AnswerValue, points: number, penalty = 0, byHand = false): number | null {
+  // Nobody has to read an empty answer.
+  if (byHand && !isEmptyAnswer(answer)) return null;
   const share = shareRight(content, answer);
   if (share === null) return null;
-  const guessed = content.kind === 'choice' || content.kind === 'truth';
-  if (share === 0 && guessed && !isEmptyAnswer(answer)) return round(-points * penalty) || 0;
+  if (share === 0 && !isEmptyAnswer(answer)) return round(-points * penalty) || 0;
   return round(points * share);
 }
 

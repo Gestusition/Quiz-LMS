@@ -10,6 +10,7 @@ import { attemptItems, attempts, files, materials, questions, submissionFiles, s
 import { badRequest, notFound } from '../lib/errors';
 import { idParam, route } from '../lib/route';
 import { courseFor } from './access';
+import { questionReach } from './shares';
 import type { CurrentUser } from './session';
 
 /** The type follows from the ending, because what the browser says about a file cannot be trusted. */
@@ -70,15 +71,16 @@ async function mayRead(user: CurrentUser, file: typeof files.$inferSelect) {
     .innerJoin(submissions, eq(submissions.id, submissionFiles.submissionId)).innerJoin(work, eq(work.id, submissions.workId)).where(eq(submissionFiles.fileId, file.id));
   if (sheet) return sheet.userId === user.id || (sheet.submittedAt !== null && Boolean((await quietly(sheet.courseId))?.teaches));
 
-  const used = await db.select({ courseId: weeks.courseId, opensAt: weeks.opensAt }).from(materials).innerJoin(weeks, eq(weeks.id, materials.weekId)).where(eq(materials.fileId, file.id));
-  for (const { courseId, opensAt } of used) {
+  const used = await db.select({ courseId: weeks.courseId, opensAt: weeks.opensAt, from: materials.opensAt, until: materials.closesAt }).from(materials).innerJoin(weeks, eq(weeks.id, materials.weekId)).where(eq(materials.fileId, file.id));
+  const now = new Date();
+  for (const { courseId, opensAt, from, until } of used) {
     const course = await quietly(courseId);
-    if (course?.teaches || (course && opensAt !== null && opensAt <= new Date())) return true;
+    if (course?.teaches || (course && opensAt !== null && opensAt <= now && (!from || from <= now) && (!until || until > now))) return true;
   }
 
   // A picture in a question: for teachers of the course, and for students who got the question in an attempt.
-  const asked = await db.selectDistinct({ courseId: questions.courseId }).from(questions).where(sql`${questions.figure}->>'fileId' = ${String(file.id)}`);
-  for (const { courseId } of asked) if ((await quietly(courseId))?.teaches) return true;
+  const asked = await db.select({ id: questions.id, courseId: questions.courseId, topic: questions.topic }).from(questions).where(sql`${questions.figure}->>'fileId' = ${String(file.id)}`);
+  for (const question of asked) if (await questionReach(user, question)) return true;
   const [item] = await db.select({ id: attempts.id }).from(attemptItems).innerJoin(attempts, eq(attempts.id, attemptItems.attemptId))
     .where(and(eq(attempts.userId, user.id), sql`${attemptItems.figure}->>'fileId' = ${String(file.id)}`)).limit(1);
   return Boolean(item) || (file.uploadedBy === user.id && !used.length && !asked.length);

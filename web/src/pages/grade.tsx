@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils';
 import { size } from './week';
 
 /** One thing that gets points, whether it is an answer in a quiz or a hand-in. */
-interface Entry { key: string; name: string; picture: string | null; number: string; aside: string; given: number | null; comment: string; rubric: string[]; done: boolean; path: string; body: React.ReactNode; note?: string }
+interface Entry { key: string; name: string; picture: string | null; number: string; aside: string; given: number | null; comment: string; rubric: string[]; done: boolean; path: string; /** Where a hand-in goes back to the student. */ returnPath?: string; suggested?: number | null; body: React.ReactNode; note?: string }
 interface Frame { title: string; what: string; back: string; courseId: number; max: number; task?: React.ReactNode; answerKey?: React.ReactNode; rubric: { id: string; label: string; points: number }[]; entries: Entry[]; missing: string[] }
 
 const COMMENTS = 'grade-comments';
@@ -46,7 +46,7 @@ function Grader({ frame, reload }: { frame: Frame; reload: () => Promise<unknown
   useEffect(() => {
     if (!at || loaded.current === at.key) return;
     loaded.current = at.key;
-    setForm({ given: at.given === null ? '' : points(at.given), comment: at.comment, rubric: at.rubric });
+    setForm({ given: at.given !== null ? points(at.given) : at.suggested != null ? points(at.suggested) : '', comment: at.comment, rubric: at.rubric });
   }, [at]);
   const index = at ? entries.indexOf(at) : -1;
   const open = (entry: Entry | undefined) => setParams(old => { const next = new URLSearchParams(old); if (entry) next.set('at', entry.key); else next.delete('at'); return next; }, { replace: true });
@@ -61,6 +61,10 @@ function Grader({ frame, reload }: { frame: Frame; reload: () => Promise<unknown
       void refresh('/to-grade', '/attempts/', '/courses/', '/my/');
       if (next) open(next); else { toast.success('Everything here is graded.'); if (phone) open(undefined); }
     }, onError: error => toast.error(messageOf(error))
+  });
+  const giveBack = useMutation({
+    mutationFn: () => api.post(at!.returnPath!, { comment: form.comment }),
+    onSuccess: async () => { toast(`${nameOf(at!)} can change it now and hand it in again.`); open(entries[index + 1] ?? entries[index - 1]); loaded.current = ''; await reload(); void refresh('/to-grade', '/courses/', '/my/'); }, onError: error => toast.error(messageOf(error))
   });
   const toggle = (id: string) => setForm(old => {
     const rubric = old.rubric.includes(id) ? old.rubric.filter(other => other !== id) : [...old.rubric, id];
@@ -109,7 +113,7 @@ function Grader({ frame, reload }: { frame: Frame; reload: () => Promise<unknown
   const composer = (
     <div className="rounded-xl bg-card p-3 shadow-pop">
       <PictureTextarea aria-label="Comment for the student" value={form.comment} onChange={event => setForm({ ...form, comment: event.target.value })} placeholder={blind ? 'Comment for the student' : `Comment for ${at?.name.split(' ')[0] ?? 'the student'}`} className="min-h-12 bg-transparent px-1 py-0.5 shadow-none focus-visible:shadow-none md:px-1 md:text-[14px]" />
-      <div className="mt-2 flex items-center gap-2"><div className="flex min-w-0 flex-1 gap-3 overflow-hidden">{common.map(text => <button key={text} className="max-w-[170px] shrink-0 truncate text-xs text-muted-foreground hover:text-foreground max-md:hidden" onClick={() => setForm({ ...form, comment: form.comment ? `${form.comment.trim()} ${text}` : text })}>{text}</button>)}</div>{!phone && <span className="flex gap-1"><Key>Ctrl</Key><Key>Enter</Key></span>}<Button className="max-md:flex-1" disabled={!valid || save.isPending} onClick={() => save.mutate()}>{waiting.some(entry => entry !== at) ? 'Save, next' : 'Save'}</Button></div>
+      <div className="mt-2 flex items-center gap-2"><div className="flex min-w-0 flex-1 gap-3 overflow-hidden">{common.map(text => <button key={text} className="max-w-[170px] shrink-0 truncate text-xs text-muted-foreground hover:text-foreground max-md:hidden" onClick={() => setForm({ ...form, comment: form.comment ? `${form.comment.trim()} ${text}` : text })}>{text}</button>)}</div>{!phone && <span className="flex gap-1"><Key>Ctrl</Key><Key>Enter</Key></span>}{at?.returnPath && <Button variant="secondary" title="The student can change it and hand it in again" disabled={!form.comment.trim() || giveBack.isPending} onClick={() => giveBack.mutate()}>Give back</Button>}<Button className="max-md:flex-1" disabled={!valid || save.isPending} onClick={() => save.mutate()}>{waiting.some(entry => entry !== at) ? 'Save, next' : 'Save'}</Button></div>
     </div>
   );
   return (
@@ -148,6 +152,7 @@ export function GradePage() {
         answerKey: content?.kind === 'essay' && content.key ? <Prose>{content.key}</Prose> : undefined,
         entries: data.answers.map(row => ({
           key: `a${row.attemptId}`, name: row.name, picture: row.picture, number: row.number, aside: content?.kind === 'essay' ? wordsIn(row.answer) : '', given: row.given, comment: row.comment, rubric: row.rubric ?? [], done: row.given !== null, path: `/attempts/${row.attemptId}/items/${row.position}/points`,
+          suggested: row.suggested, note: row.suggested !== null && row.given === null ? `The computer would give ${points(row.suggested)}.` : undefined,
           body: content?.kind === 'essay' ? <Prose className="text-[16px] leading-[27px] text-foreground">{typeof row.answer === 'string' && row.answer.trim() ? row.answer : '*No answer.*'}</Prose> : content && <AnswerReview content={withoutKey(content)} answer={row.answer ?? null} answerKey={content} full={row.given === null ? null : row.given >= (question?.points ?? 0)} />
         }))
       };
@@ -157,7 +162,7 @@ export function GradePage() {
       title: data.work.title, what: 'Hand-ins', back: `/work/${id}`, courseId: data.course.id, max: data.work.points, rubric: [], missing: data.people.filter(person => !person.submission).map(person => person.name),
       task: data.work.body && <details><summary className="cursor-pointer font-medium">The task</summary><Prose className="mt-2">{data.work.body}</Prose></details>,
       entries: handed.sort((a, b) => Number(Boolean(a.submission!.gradedAt)) - Number(Boolean(b.submission!.gradedAt)) || a.name.localeCompare(b.name, 'tr')).map(({ userId, name, picture, number, submission }) => ({
-        key: `s${userId}`, name, picture, number, aside: submission!.daysLate ? `${submission!.daysLate} d late` : '', given: submission!.given, comment: submission!.comment, rubric: [], done: submission!.gradedAt !== null, path: `/submissions/${submission!.id}/points`,
+        key: `s${userId}`, name, picture, number, aside: submission!.daysLate ? `${submission!.daysLate} d late` : '', given: submission!.given, comment: submission!.comment, rubric: [], done: submission!.gradedAt !== null, path: `/submissions/${submission!.id}/points`, returnPath: `/submissions/${submission!.id}/return`,
         note: `Handed in ${moment(submission!.submittedAt!)}${submission!.daysLate ? `, ${submission!.daysLate} ${submission!.daysLate === 1 ? 'day' : 'days'} late${data.work.latePenalty ? `. ${points(submission!.daysLate * data.work.latePenalty)} points come off what you give.` : ''}` : ''}`,
         body: (
           <div className="space-y-5">

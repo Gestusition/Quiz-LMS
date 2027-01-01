@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Ellipsis, GripVertical, Library, Plus, Radio, X } from 'lucide-react';
+import { Ellipsis, GripVertical, Library, Plus, Radio, Scale, X } from 'lucide-react';
 import { Reorder, useDragControls } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -12,9 +12,11 @@ import { CourseIcon, Ring } from '@/components/app/glyphs';
 import { Facts, Page, PanelSection, useCrowded } from '@/components/app/page';
 import { Inline, Prose } from '@/components/app/prose';
 import { Empty, Loading } from '@/components/app/state';
+import { Templates } from '@/components/app/quiz-templates';
+import { ShareDialog } from '@/components/app/share';
 import { PeoplePicker } from '@/components/app/people-picker';
 import { KIND, points } from '@/components/app/work-row';
-import { QUESTION_KIND } from '@/components/exam/question-form';
+import { PENALTIES, QUESTION_KIND } from '@/components/exam/question-form';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -29,6 +31,7 @@ import { api, client, messageOf, refresh } from '@/lib/api';
 import { due } from '@/lib/time';
 import type { Course, Picked, Question, QuestionList, Work } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { spread } from '../../../shared/quiz';
 import { fold } from '../../../shared/text';
 import { QuestionEditor, ViewSwitch } from './questions';
 
@@ -43,6 +46,7 @@ export const workState = (work: { publishedAt: string | null; opensAt: string | 
 /** Publish, hide and delete, which every kind of work has. */
 function WorkActions({ work }: { work: Work }) {
   const navigate = useNavigate();
+  const [sharing, setSharing] = useState(false);
   const [asking, setAsking] = useState(false);
   const publish = useMutation({ mutationFn: () => api.post<Work>(`/work/${work.id}/publish`), onSuccess: next => { keep(next); toast.success(next.opensAt && Date.parse(next.opensAt) > Date.now() ? `Published. Students can start ${due(next.opensAt)}.` : 'Published. Students see it now.'); }, onError: fail });
   const copy = useMutation({ mutationFn: (courseId: number) => api.post<Work>(`/work/${work.id}/copy`, { courseId }), onSuccess: async next => { await refresh(`/courses/${next.courseId}`); toast.success('Copied as a draft.'); void navigate(`/work/${next.id}`); }, onError: fail });
@@ -52,9 +56,10 @@ function WorkActions({ work }: { work: Work }) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="More"><Ellipsis /></Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56"><CopyItems courseId={work.courseId} onCopy={courseId => copy.mutate(courseId)} /><DropdownMenuSeparator />{work.publishedAt && <DropdownMenuItem onSelect={() => hide.mutate()}>Hide from students</DropdownMenuItem>}<DropdownMenuItem variant="destructive" onSelect={() => setAsking(true)}>Delete</DropdownMenuItem></DropdownMenuContent>
+        <DropdownMenuContent align="end" className="w-56"><CopyItems courseId={work.courseId} onCopy={courseId => copy.mutate(courseId)} /><DropdownMenuSeparator />{work.kind === 'quiz' && <DropdownMenuItem onSelect={() => setSharing(true)}>Share with a teacher</DropdownMenuItem>}{work.publishedAt && <DropdownMenuItem onSelect={() => hide.mutate()}>Hide from students</DropdownMenuItem>}<DropdownMenuItem variant="destructive" onSelect={() => setAsking(true)}>Delete</DropdownMenuItem></DropdownMenuContent>
       </DropdownMenu>
       {!work.publishedAt && <Button disabled={publish.isPending} onClick={() => publish.mutate()}>Publish</Button>}
+      {sharing && <ShareDialog courseId={work.courseId} target={{ workId: work.id }} onClose={() => setSharing(false)} />}
       <AlertDialog open={asking} onOpenChange={setAsking}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete “{work.title}”?</AlertDialogTitle><AlertDialogDescription>This cannot be undone. The questions stay in the bank.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel variant="secondary">Keep it</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => remove.mutate()}>Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     </>
   );
@@ -85,12 +90,13 @@ function changesOf(work: Work, next: Settings) {
 
 type Group = { id: number; name: string; weight: number };
 function SettingsForm({ work, draft, change, course }: { work: Work; draft: Settings; change: (patch: Partial<Settings>) => void; course?: Course }) {
-  const { data: groups = [] } = useQuery<Group[]>({ queryKey: [`/courses/${work.courseId}/grade-groups`] });
+  const { data: groups = [] } = useQuery<Group[]>({ queryKey: [`/courses/${work.courseId}/grade-groups`], enabled: work.reach === 'own' });
   const [more, setMore] = useState(false);
   const [people, setPeople] = useState<Picked[]>([]);
   const [minutes, setMinutes] = useState<number | null>(10);
   const extra = useMutation({ mutationFn: () => api.post<Work>(`/work/${work.id}/extra-time`, { userIds: people.map(person => person.id), minutes }), onSuccess: next => { keep(next); setMore(false); setPeople([]); }, onError: fail });
   const quiz = Boolean(work.quiz);
+  const guest = work.reach !== 'own';
   const state = workState(work);
   return (
     <div className="space-y-3.5">
@@ -100,6 +106,7 @@ function SettingsForm({ work, draft, change, course }: { work: Work; draft: Sett
       <Field label={quiz ? 'Closes' : 'Due'}>{props => <WhenInput {...props} value={draft.closesAt} onChange={closesAt => change({ closesAt })} />}</Field>
       {quiz && (
         <>
+          {guest ? null : <Templates courseId={work.courseId} settings={draft} onApply={change} />}
           <div className="grid grid-cols-2 gap-2.5">
             <Field label="Minutes">{props => <NumberInput {...props} min={1} max={1440} value={draft.minutes} onChange={value => change({ minutes: value })} placeholder="No limit" />}</Field>
             <Field label="Tries">{props => <NumberInput {...props} min={1} max={50} value={draft.tries} onChange={tries => change({ tries })} placeholder="No limit" />}</Field>
@@ -111,7 +118,7 @@ function SettingsForm({ work, draft, change, course }: { work: Work; draft: Sett
             <Toggle label="Mix the answers" checked={draft.mixOptions} onChange={mixOptions => change({ mixOptions })} />
             <Toggle label="Show right answers" hint="Together with the result" checked={draft.showKey} onChange={showKey => change({ showKey })} />
           </div>
-          <Field label="A wrong guess costs" hint="Only where somebody can guess">{props => <Choice id={props.id} value={draft.penalty} onChange={penalty => change({ penalty })} items={[0, 0.25, 0.33, 0.5, 1].map(value => ({ value, label: value ? `${Math.round(value * 100)}% of the points` : 'Nothing' }))} />}</Field>
+          <Field label="A wrong guess costs" hint="Only where somebody can guess">{props => <Choice id={props.id} value={draft.penalty} onChange={penalty => change({ penalty })} items={PENALTIES.some(item => item.value === draft.penalty) ? PENALTIES : [...PENALTIES, { value: draft.penalty, label: `${Math.round(draft.penalty * 100)}% of the points` }]} />}</Field>
         </>
       )}
       {work.worksheet && (
@@ -120,14 +127,14 @@ function SettingsForm({ work, draft, change, course }: { work: Work; draft: Sett
           {draft.latePenalty !== null && <Field label="Points off for each day">{props => <NumberInput {...props} min={0} step={0.5} value={draft.latePenalty} onChange={value => change({ latePenalty: value ?? 0 })} />}</Field>}
         </div>
       )}
-      <Field label="Week">{props => <Choice id={props.id} value={draft.weekId} onChange={weekId => change({ weekId })} items={[{ value: null, label: 'No week' }, ...(course?.weeks.map(week => ({ value: week.id as number | null, label: `${week.number}. ${week.title}` })) ?? [])]} />}</Field>
+      {!guest && <Field label="Week">{props => <Choice id={props.id} value={draft.weekId} onChange={weekId => change({ weekId })} items={[{ value: null, label: 'No week' }, ...(course?.weeks.map(week => ({ value: week.id as number | null, label: `${week.number}. ${week.title}` })) ?? [])]} />}</Field>}
       {work.kind !== 'reading' && groups.length > 0 && <Field label="Counts for">{props => <Choice id={props.id} value={draft.gradeGroupId} onChange={gradeGroupId => change({ gradeGroupId })} items={[{ value: null, label: 'Nothing' }, ...groups.map(group => ({ value: group.id as number | null, label: `${group.name}, ${group.weight}%` }))]} />}</Field>}
       {quiz && (
         <>
-          <PanelSection title="More time" count={work.extraTime.length}>
+          {!guest && <PanelSection title="More time" count={work.extraTime.length}>
             {work.extraTime.map(row => <p key={row.userId} className="flex h-9 items-center text-soft md:h-7"><span className="truncate">{row.name}</span><span className="ml-auto text-muted-foreground">{row.minutes} min</span></p>)}
             <Button variant="ghost" className="-ml-2.5" onClick={() => setMore(true)}><Plus />Give somebody more time</Button>
-          </PanelSection>
+          </PanelSection>}
           <details className="border-t pt-3"><summary className="cursor-pointer font-semibold">Safe Exam Browser</summary><div className="mt-2"><Field label="Config key" hint="With a key, the quiz opens in Safe Exam Browser only.">{props => <Input {...props} value={draft.sebKey ?? ''} onChange={event => change({ sebKey: event.target.value.trim() || null })} spellCheck={false} className="font-mono" />}</Field></div></details>
         </>
       )}
@@ -187,7 +194,8 @@ function QuizEdit({ work, course }: { work: Work; course?: Course }) {
   const wanted = Number(params.get('question')) || null;
   const at = rows.find(row => row.questionId === wanted) ?? (phone ? undefined : rows[0]);
   const { data: question } = useQuery<Question>({ queryKey: [`/questions/${at?.questionId}`], enabled: Boolean(at) });
-  const { data: list } = useQuery<QuestionList>({ queryKey: [`/courses/${work.courseId}/questions`] });
+  const guest = work.reach !== 'own';
+  const { data: list } = useQuery<QuestionList>({ queryKey: [`/courses/${work.courseId}/questions`], enabled: !guest });
   const form = useDraft(settingsOf(work), async next => { const changes = changesOf(client.getQueryData<Work>([`/work/${work.id}`]) ?? work, next); keep(await api.patch<Work>(`/work/${work.id}`, changes)); });
   const order = useMutation({ mutationFn: (next: Row[]) => api.put<Work>(`/work/${work.id}/questions`, { questions: next.map(row => ({ id: row.questionId, points: row.points })) }), onSuccess: keep, onError: error => { setRows(work.questions); fail(error); } });
   const apply = (next: Row[]) => { setRows(next); order.mutate(next); };
@@ -198,6 +206,7 @@ function QuizEdit({ work, course }: { work: Work; course?: Course }) {
   };
   const open = (id: number | null) => setParams(id ? { question: String(id) } : {}, { replace: !phone });
   const locked = work.started;
+  const total = Math.round(rows.reduce((sum, row) => sum + row.points, 0) * 100) / 100;
   const state = workState(work);
 
   const names = (
@@ -205,8 +214,9 @@ function QuizEdit({ work, course }: { work: Work; course?: Course }) {
       <Reorder.Group as="ul" axis="y" values={rows} onReorder={setRows} onPointerUp={() => { if (rows.some((row, index) => row !== work.questions[index])) order.mutate(rows); }} className="px-1">
         {rows.map((row, index) => <ListRow key={row.questionId} row={row} index={index} active={row === at} locked={locked} onOpen={() => open(row.questionId)} onRemove={() => apply(rows.filter(other => other !== row))} />)}
       </Reorder.Group>
-      {!locked && <div className="mt-1.5 px-1"><Button variant="ghost" className="w-full justify-start" asChild><Link to={`/courses/${work.courseId}/questions/new?quiz=${work.id}`}><Plus />Write a question</Link></Button><Button variant="ghost" className="w-full justify-start" onClick={() => setBank(true)}><Library />From the bank</Button></div>}
-      <p className="mx-3 mt-3 flex border-t pt-3 text-muted-foreground"><span>{rows.length} {rows.length === 1 ? 'question' : 'questions'}</span><span className="ml-auto">{points(rows.reduce((sum, row) => sum + row.points, 0))} points</span></p>
+      {!locked && !guest && <div className="mt-1.5 px-1"><Button variant="ghost" className="w-full justify-start" asChild><Link to={`/courses/${work.courseId}/questions/new?quiz=${work.id}`}><Plus />Write a question</Link></Button><Button variant="ghost" className="w-full justify-start" onClick={() => setBank(true)}><Library />From the bank</Button></div>}
+      <p className="mx-3 mt-3 flex border-t pt-3 text-muted-foreground"><span>{rows.length} {rows.length === 1 ? 'question' : 'questions'}</span><span className="ml-auto">{points(total)} points</span></p>
+      {!locked && rows.length > 0 && total !== 100 && <div className="px-1 pt-1"><Button variant="ghost" className="w-full justify-start" title="Every question keeps its share" disabled={order.isPending} onClick={() => { const next = spread(rows.map(row => row.points), 100); apply(rows.map((row, index) => ({ ...row, points: next[index]! }))); }}><Scale />Make it 100 points</Button></div>}
       {locked && <p className="mx-3 mt-2 text-muted-foreground">Students have started, so the list is fixed.</p>}
     </>
   );
@@ -215,19 +225,19 @@ function QuizEdit({ work, course }: { work: Work; course?: Course }) {
       {!phone && <div className="flex w-[212px] shrink-0 flex-col pt-1 pr-2"><h2 className="flex h-12 shrink-0 items-center px-3 text-[14px] font-semibold">Questions</h2><ScrollArea className="min-h-0 flex-1">{names}</ScrollArea></div>}
       <Page
         title={phone && at ? `Question ${rows.indexOf(at) + 1}` : work.title} note={<span className="md:hidden">{phone && at ? work.title : state.label}</span>}
-        back={phone && at ? `/work/${work.id}` : work.weekId ? `/weeks/${work.weekId}` : `/courses/${work.courseId}`} place={{ courseId: work.courseId, weekId: work.weekId ?? undefined }}
-        crumbs={[{ label: work.course.title, to: `/courses/${work.courseId}`, icon: <CourseIcon course={work.course} /> }, { label: form.draft.title || work.title }]}
-        actions={<>{at && <ViewSwitch view={view} onChange={setView} />}{!(phone && at) && <>{work.publishedAt && <Button variant="secondary" asChild><Link to={state.label === 'Closed' ? `/work/${work.id}/results` : `/work/${work.id}/live`}>{state.label === 'Closed' ? 'Results' : <><Radio />Live</>}</Link></Button>}<WorkActions work={work} /></>}</>}
+        back={phone && at ? `/work/${work.id}` : guest ? '/shared' : work.weekId ? `/weeks/${work.weekId}` : `/courses/${work.courseId}`} place={{ courseId: work.courseId, weekId: work.weekId ?? undefined }}
+        crumbs={[{ label: work.course.title, to: guest ? '/shared' : `/courses/${work.courseId}`, icon: <CourseIcon course={work.course} /> }, { label: form.draft.title || work.title }]}
+        actions={<>{at && <ViewSwitch view={view} onChange={setView} />}{!(phone && at) && <>{work.publishedAt && !guest && <Button variant="secondary" asChild><Link to={state.label === 'Closed' ? `/work/${work.id}/results` : `/work/${work.id}/live`}>{state.label === 'Closed' ? 'Results' : <><Radio />Live</>}</Link></Button>}{!guest && <WorkActions work={work} />}</>}</>}
         panel={phone && at ? undefined : { title: 'Quiz', content: <><div className="mb-3"><DraftState status={form.status} /></div><SettingsForm work={work} draft={form.draft} change={form.change} course={course} /></> }}
       >
         {!at && (
           <div className="px-5 pt-5 md:hidden"><Quiet aria-label="Title" value={form.draft.title} onChange={event => form.change({ title: event.target.value })} className="text-[25px] leading-[31px] font-semibold tracking-[-0.02em]" /><Textarea aria-label="For students" value={form.draft.body} onChange={event => form.change({ body: event.target.value })} placeholder="What students read before they start" className="mt-3 min-h-16" /><div className="-mx-1 mt-4 pb-10">{names}</div></div>
         )}
-        {!phone && !rows.length && <Empty title="This quiz has no questions yet" action={<div className="flex gap-1.5"><Button asChild><Link to={`/courses/${work.courseId}/questions/new?quiz=${work.id}`}>Write a question</Link></Button><Button variant="secondary" onClick={() => setBank(true)}>From the bank</Button></div>}>Write new ones, or take them from the bank of this course.</Empty>}
+        {!phone && !rows.length && <Empty title="This quiz has no questions yet" action={!guest && <div className="flex gap-1.5"><Button asChild><Link to={`/courses/${work.courseId}/questions/new?quiz=${work.id}`}>Write a question</Link></Button><Button variant="secondary" onClick={() => setBank(true)}>From the bank</Button></div>}>Write new ones, or take them from the bank of this course.</Empty>}
         {!phone && at === rows[0] && rows.length > 0 && (
           <div className="mx-auto max-w-[740px] border-b px-6 pt-8 pb-5"><Quiet aria-label="Title of the quiz" value={form.draft.title} onChange={event => form.change({ title: event.target.value })} className="text-[23px] leading-8 font-semibold tracking-[-0.02em]" /><Quiet aria-label="For students" value={form.draft.body} onChange={event => form.change({ body: event.target.value })} placeholder="What students read before they start" className="mt-1 text-[14.5px] leading-[22px] text-soft" /></div>
         )}
-        {at && (question ? <QuestionEditor key={question.id} question={question} topics={list?.topics.map(row => row.topic) ?? []} view={view} /> : <Loading />)}
+        {at && (question ? <QuestionEditor key={question.id} question={question} topics={list?.topics.map(row => row.topic) ?? []} view={view} inQuiz={{ points: at.points, locked, onPoints: value => apply(rows.map(row => row === at ? { ...row, points: value } : row)) }} /> : <Loading />)}
       </Page>
       <FromBank courseId={work.courseId} used={rows.map(row => row.questionId)} open={bank} onClose={() => setBank(false)} onAdd={add} />
     </div>
@@ -258,6 +268,6 @@ function PlainEdit({ work, course }: { work: Work; course?: Course }) {
 }
 
 export function WorkEdit({ work }: { work: Work }) {
-  const { data: course } = useQuery<Course>({ queryKey: [`/courses/${work.courseId}`] });
+  const { data: course } = useQuery<Course>({ queryKey: [`/courses/${work.courseId}`], enabled: work.reach === 'own' });
   return useMemo(() => work.kind === 'quiz' ? <QuizEdit key={work.id} work={work} course={course} /> : <PlainEdit key={work.id} work={work} course={course} />, [work, course]);
 }

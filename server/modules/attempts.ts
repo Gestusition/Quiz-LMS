@@ -7,7 +7,7 @@ import { answerValue } from '../../shared/questions';
 import { db, type Tx } from '../db';
 import { attemptItems, attempts, courseMembers, extraTime, questions, quizQuestions, quizzes, users, work } from '../db/schema';
 import { AppError, conflict, forbidden, notFound } from '../lib/errors';
-import { grade, round, shuffled } from '../lib/grading';
+import { grade, forPoints, penaltyFor, round, shuffled } from '../lib/grading';
 import { idParam, route } from '../lib/route';
 import { refuseBlocked, type CurrentUser } from './session';
 import { workFor } from './work';
@@ -53,7 +53,7 @@ async function finish(tx: Tx, attemptId: number) {
   const [attempt] = await tx.select().from(attempts).where(eq(attempts.id, attemptId)).for('update');
   if (!attempt || attempt.submittedAt) return;
   for (const item of await tx.select().from(attemptItems).where(eq(attemptItems.attemptId, attemptId))) {
-    const given = grade(item.content, item.answer ?? null, item.points, item.penalty);
+    const given = grade(item.content, item.answer ?? null, item.points, item.penalty, item.byHand);
     await tx.update(attemptItems).set({ given }).where(and(eq(attemptItems.attemptId, attemptId), eq(attemptItems.position, item.position)));
   }
   const now = new Date();
@@ -96,7 +96,7 @@ async function start(user: CurrentUser, workId: number, req: Request) {
       .where(and(eq(attempts.workId, workId), eq(attempts.userId, user.id)));
     const open = old.find(attempt => !attempt.submittedAt);
     if (open) return { id: open.id };
-    await refuseBlocked(tx, user.id, 'quizzes', item.courseId);
+    await refuseBlocked(tx, user.id, 'quizzes', item.courseId, item.id);
 
     const now = new Date();
     const extra = await extraFor(tx, workId, user.id);
@@ -113,10 +113,10 @@ async function start(user: CurrentUser, workId: number, req: Request) {
       workId, userId: user.id, number: old.length + 1, startedAt, endsAt, maxScore: round(list.reduce((sum, row) => sum + row.points, 0))
     }).returning();
     await tx.insert(attemptItems).values((quiz.mixQuestions ? shuffled(list) : list).map(({ question, points }, index) => {
-      const { content } = question;
+      const content = forPoints(question.content, question.points, points);
       const mixed = quiz.mixOptions && (content.kind === 'choice' || content.kind === 'choices') ? { ...content, options: shuffled(content.options) } : content;
       return {
-        attemptId: attempt!.id, position: index + 1, questionId: question.id, points, penalty: quiz.penalty, prompt: question.prompt, figure: question.figure,
+        attemptId: attempt!.id, position: index + 1, questionId: question.id, points, penalty: penaltyFor(content, question.penalty, quiz.penalty), byHand: question.byHand, prompt: question.prompt, figure: question.figure,
         content: mixed, shownOrder: content.kind === 'order' ? mixedUp(content.items.map(step => step.id)) : null, hint: question.hint, explanation: question.explanation
       };
     }));

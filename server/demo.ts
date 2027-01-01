@@ -133,8 +133,8 @@ async function main() {
         case 'text': return right ? content.accept[0]! : 'rounding';
         case 'choices': return right ? content.right : content.right.slice(1);
         case 'order': return right ? content.items.map(step => step.id) : [...content.items].reverse().map(step => step.id);
-        case 'table': return Object.fromEntries(Object.entries(content.blanks).map(([cell, blank], index) => [cell, blank.kind === 'number' ? String(right || index % 2 ? blank.value : 0) : blank.accept[0]!]));
-        case 'parts': return Object.fromEntries(content.parts.map(({ id, blank }) => [id, blank.kind === 'number' ? String(right ? blank.value : 1) : blank.accept[0]!]));
+        case 'table': return Object.fromEntries(Object.entries(content.blanks).map(([cell, blank], index) => [cell, blank.kind === 'number' ? String(right || index % 2 ? blank.value : 0) : blank.kind === 'pick' ? blank.right : blank.accept[0]!]));
+        case 'parts': return Object.fromEntries(content.parts.map(({ id, blank }) => [id, blank.kind === 'number' ? String(right ? blank.value : 1) : blank.kind === 'pick' ? blank.right : blank.accept[0]!]));
         case 'essay': return right ? 'Newton\'s method follows the tangent line to the next guess, so it depends on the derivative. If the derivative is close to zero the tangent is almost flat, and the next guess jumps very far away.\n\nIt can also get stuck in a loop. For x^3 - 2x + 2 with a start at 0, the next guess is 1 and then 0 again, so it never reaches the root.' : 'Because the function is too steep.';
       }
     };

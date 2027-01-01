@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { questionContent, type QuestionContent } from '../../shared/questions';
-import { grade, readNumber, shareRight } from './grading';
+import { grade, penaltyFor, readNumber, shareRight } from './grading';
 
 const make = (content: unknown): QuestionContent => questionContent.parse(content);
 const choice = make({ kind: 'choice', right: 'b', options: [{ id: 'a', text: '1' }, { id: 'b', text: '2' }] });
@@ -71,7 +71,10 @@ test('a wrong guess costs points, an empty answer does not', () => {
   expect(grade(choice, 'a', 4, 0.25)).toBe(-1);
   expect(grade(choice, null, 4, 0.25)).toBe(0);
   expect(grade(choice, 'b', 4, 0.25)).toBe(4);
-  expect(grade(make({ kind: 'number', value: 1 }), '2', 4, 0.25)).toBe(0);
+  // The penalty of a quiz is for guesses. One that belongs to the question always counts.
+  const number = make({ kind: 'number', value: 1 });
+  expect([penaltyFor(choice, null, 0.25), penaltyFor(number, null, 0.25), penaltyFor(number, 0.5, 0.25), penaltyFor(choice, 0, 0.25)]).toEqual([0.25, 0, 0.5, 0]);
+  expect(grade(number, '2', 4, 0.5)).toBe(-2);
 });
 
 test('an essay waits for a person, an empty one gets zero', () => {

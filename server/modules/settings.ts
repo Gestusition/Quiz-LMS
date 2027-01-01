@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { db } from '../db';
 import { settings } from '../db/schema';
 import { route, required, text } from '../lib/route';
-import { record } from './activity';
+import { record } from './record';
 
 const isZone = (zone: string) => {
   try { return Boolean(new Intl.DateTimeFormat('en', { timeZone: zone })); } catch { return false; }

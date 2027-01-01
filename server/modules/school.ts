@@ -12,6 +12,9 @@ async function getSchool() {
     db.select().from(faculties).orderBy(asc(faculties.name)),
     db.select({
       id: departments.id, facultyId: departments.facultyId, name: departments.name,
+      students: sql<number>`(select count(*) from ${users} u left join ${classes} c on c.id = u.class_id where u.role = 'student' and coalesce(c.department_id, u.department_id) = ${departments}.id)`.mapWith(Number),
+      teachers: sql<number>`(select count(*) from ${users} u where u.role = 'teacher' and u.department_id = ${departments}.id)`.mapWith(Number),
+      courses: sql<number>`(select count(*) from ${courses} k join ${terms} t on t.id = k.term_id and t.current where k.department_id = ${departments}.id)`.mapWith(Number),
       people: sql<number>`(select count(*) from ${users} u left join ${classes} c on c.id = u.class_id where coalesce(c.department_id, u.department_id) = ${departments}.id)`.mapWith(Number)
     }).from(departments).orderBy(asc(departments.name)),
     db.select({ id: classes.id, departmentId: classes.departmentId, year: classes.year, section: classes.section, students: count(users.id) })

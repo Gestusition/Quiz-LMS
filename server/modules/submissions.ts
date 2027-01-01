@@ -11,14 +11,18 @@ import { getSubmission, workFor } from './work';
 
 const MAX_FILES = 20;
 
+/** True when the teacher gave it back with a comment, so that the student can change it, also after the end. */
+export const wasReturned = (row: { submittedAt: Date | null; comment: string } | null | undefined) => Boolean(row && !row.submittedAt && row.comment);
+
 /** The worksheet, if this student may still change what they hand in. */
 async function openWorksheet(user: CurrentUser, workId: number) {
   const { item, worksheet, course } = await workFor(user, workId, 'view');
   if (!worksheet || course.teaches) throw notFound('This worksheet');
   const now = new Date();
   if (item.opensAt && item.opensAt > now) throw conflict('This worksheet is not open yet.');
-  if (item.closesAt && item.closesAt <= now && worksheet.latePenalty === null) throw conflict('This worksheet is closed.');
-  await refuseBlocked(db, user.id, 'worksheets', item.courseId);
+  const [own] = await db.select().from(submissions).where(and(eq(submissions.workId, workId), eq(submissions.userId, user.id)));
+  if (item.closesAt && item.closesAt <= now && worksheet.latePenalty === null && !wasReturned(own)) throw conflict('This worksheet is closed.');
+  await refuseBlocked(db, user.id, 'worksheets', item.courseId, item.id);
   return { item, worksheet };
 }
 
@@ -74,7 +78,7 @@ export const submissionRoutes = Router()
       const [file] = await tx.select({ id: submissionFiles.fileId }).from(submissionFiles).where(eq(submissionFiles.submissionId, row.id)).limit(1);
       if (!file && !row.text) throw badRequest('Add a file or write something first.');
       const now = new Date();
-      await tx.update(submissions).set({ submittedAt: now, daysLate: lateBy(item.closesAt, now) }).where(eq(submissions.id, row.id));
+      await tx.update(submissions).set({ submittedAt: now, daysLate: wasReturned(row) ? row.daysLate : lateBy(item.closesAt, now) }).where(eq(submissions.id, row.id));
     });
     return getSubmission(user.id, params.id);
   }))

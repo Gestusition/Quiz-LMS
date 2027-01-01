@@ -5,7 +5,7 @@ import { questionContent } from '../../shared/questions';
 import { db } from '../db';
 import { attemptItems, attempts, courseMembers, courses, files, questions, quizzes, submissionFiles, submissions, users, work } from '../db/schema';
 import { badRequest, conflict, notFound } from '../lib/errors';
-import { grade, round } from '../lib/grading';
+import { forPoints, grade, round } from '../lib/grading';
 import { idParam, moment, route, text } from '../lib/route';
 import { record } from './activity';
 import { addUp, closeExpired } from './attempts';
@@ -38,9 +38,9 @@ async function answersTo(user: CurrentUser, workId: number, questionId: number) 
   const { item, course } = await workFor(user, workId, 'teach');
   await closeExpired(workId);
   const rows = await db.select({
-    attemptId: attempts.id, position: attemptItems.position, userId: users.id, name: users.name, picture: users.picture, number: users.number, submittedAt: attempts.submittedAt,
+    attemptId: attempts.id, penalty: attemptItems.penalty, position: attemptItems.position, userId: users.id, name: users.name, picture: users.picture, number: users.number, submittedAt: attempts.submittedAt,
     answer: attemptItems.answer, given: attemptItems.given, comment: attemptItems.comment, rubric: attemptItems.rubric, gradedAt: attemptItems.gradedAt,
-    points: attemptItems.points, prompt: attemptItems.prompt, figure: attemptItems.figure, content: attemptItems.content
+    byHand: attemptItems.byHand, points: attemptItems.points, prompt: attemptItems.prompt, figure: attemptItems.figure, content: attemptItems.content
   }).from(attemptItems).innerJoin(attempts, eq(attempts.id, attemptItems.attemptId)).innerJoin(users, eq(users.id, attempts.userId))
     .where(and(eq(attempts.workId, workId), eq(attemptItems.questionId, questionId), isNotNull(attempts.submittedAt)))
     .orderBy(sql`${attemptItems.given} is not null`, asc(users.name), asc(attempts.number));
@@ -48,7 +48,9 @@ async function answersTo(user: CurrentUser, workId: number, questionId: number) 
   return {
     work: { id: item.id, title: item.title }, course: { id: course.id, title: course.title, icon: course.icon, color: course.color },
     question: first ? { id: questionId, prompt: first.prompt, figure: first.figure, content: first.content, points: first.points } : null,
-    answers: rows.map(({ prompt: _p, figure: _f, content: _c, points: _n, ...row }) => row)
+    answers: rows.map(({ prompt: _p, figure: _f, content, points: most, penalty, ...row }) => ({
+      ...row, /** What the computer would give, where it could. */ suggested: content.kind === 'essay' ? null : Math.max(0, grade(content, row.answer ?? null, most, penalty) ?? 0)
+    }))
   };
 }
 export type Answers = Awaited<ReturnType<typeof answersTo>>;
@@ -113,10 +115,12 @@ async function regrade(user: CurrentUser, questionId: number) {
       // Options keep the order in which this student saw them.
       const content = 'options' in item.content && 'options' in question.content
         ? questionContent.parse({ ...question.content, options: item.content.options.map(({ id }) => (question.content as typeof item.content & { options: { id: string }[] }).options.find(option => option.id === id)) })
-        : question.content;
+        : forPoints(question.content, question.points, item.points);
+      // When the question is no longer graded by hand, the computer does those that still wait.
+      const byHand = item.byHand && question.byHand;
       // Points that a teacher gave by hand stay.
-      const given = submittedAt && !item.gradedAt ? grade(content, item.answer ?? null, item.points, item.penalty) : item.given;
-      await tx.update(attemptItems).set({ content, given, explanation: question.explanation })
+      const given = submittedAt && !item.gradedAt ? grade(content, item.answer ?? null, item.points, item.penalty, byHand) : item.given;
+      await tx.update(attemptItems).set({ content, given, byHand, explanation: question.explanation })
         .where(and(eq(attemptItems.attemptId, item.attemptId), eq(attemptItems.position, item.position)));
       if (submittedAt) touched.add(item.attemptId);
     }
@@ -173,6 +177,18 @@ export const gradingRoutes = Router()
   .post('/questions/:id/regrade', route({ params: idParam }, ({ params, user }) => regrade(user, params.id)))
 
   .get('/work/:id/submissions', route({ params: idParam }, ({ params, user }) => sheetsOf(user, params.id)))
+  /** Gives a hand-in back to change it. The comment says what is missing, and the day it came in still counts. */
+  .post('/submissions/:id/return', route({ params: idParam, body: z.object({ comment: text(8000).pipe(z.string().min(1, 'Say what is to change.')) }) }, async ({ params, body, user }) => {
+    const [submission] = await db.select().from(submissions).where(eq(submissions.id, params.id));
+    if (!submission) throw notFound('This hand-in');
+    await workFor(user, submission.workId, 'teach');
+    await db.transaction(async tx => {
+      const [row] = await tx.update(submissions).set({ ...body, submittedAt: null, given: null, gradedBy: null, gradedAt: null })
+        .where(and(eq(submissions.id, params.id), isNotNull(submissions.submittedAt))).returning();
+      if (!row) throw conflict('The student has not handed this in.');
+      await record(tx, user.id, 'gave a hand-in back', 'submission', params.id, { given: submission.given, comment: submission.comment }, { given: null, comment: row.comment });
+    });
+  }))
   .put('/submissions/:id/points', route({ params: idParam, body: z.object({ given: points, comment: text(8000).default('') }) }, async ({ params, body, user }) => {
     const [submission] = await db.select().from(submissions).where(eq(submissions.id, params.id));
     if (!submission) throw notFound('This hand-in');

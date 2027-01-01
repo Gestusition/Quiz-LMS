@@ -9,7 +9,7 @@ const schemaOf = (schema: ZodType) => z.toJSONSchema(schema, { io: 'input', unre
 const GROUPS: [RegExp, string][] = [
   [/^\/(my|search)\b/, 'My pages'],
   [/^\/(auth|session|me)\b/, 'Signing in'], [/^\/(people|people-picker|import|pictures)\b/, 'People'], [/^\/(school|faculties|departments|classes|terms|settings|activity|overview)\b/, 'School'],
-  [/\/(attendance|check-in|my-attendance)\b/, 'Attendance'], [/^\/(inbox|threads|posts)\b/, 'Messages'], [/^\/(assistant|chats|sources|passages)\b|\/sources\b/, 'Assistant'], [/questions|topics|pictures/, 'Questions'],
+  [/\/(attendance|check-in|my-attendance)\b/, 'Attendance'], [/^\/(inbox|threads|posts)\b/, 'Messages'], [/^\/(assistant|chats|sources|passages)\b|\/sources\b/, 'Assistant'], [/shares\b|quiz-templates/, 'Sharing and templates'], [/questions|topics|pictures/, 'Questions'],
   [/^\/(work|attempts|submissions|to-grade)\b|\/work$/, 'Work and grading'], [/grade/, 'Grades'], [/^\/(courses|weeks|materials)\b/, 'Courses']
 ];
 

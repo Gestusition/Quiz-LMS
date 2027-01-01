@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db';
-import { attempts, attemptItems, classes, courseMembers, courses, gradeGroups, quizQuestions, settings, signInCodes, submissions, terms, threads, users, work } from '../db/schema';
+import { attempts, attemptItems, classes, courseMembers, courses, gradeGroups, presence, quizQuestions, sessionsHeld, settings, signInCodes, submissions, terms, threads, users, work } from '../db/schema';
 import { route } from '../lib/route';
 import { getSettings } from './settings';
 
@@ -61,7 +61,7 @@ async function getOverview() {
     const day = sql<string>`to_char(${table.submittedAt} at time zone ${timeZone}, 'YYYY-MM-DD')`;
     return db.select({ day: day.as('day'), count: count() }).from(table).where(sql`${table.submittedAt} > now() - interval '29 days'`).groupBy(sql`1`);
   };
-  const [roles, [term], running, quizzes, sheets, help, hints, hidden] = await Promise.all([
+  const [roles, [term], running, quizzes, sheets, help, hints, hidden, marks] = await Promise.all([
     db.select({
       role: users.role, total: count(), week: sql<number>`count(*) filter (where ${users.lastSeenAt} > now() - interval '7 days')`.mapWith(Number),
       never: sql<number>`count(*) filter (where ${users.lastSeenAt} is null)`.mapWith(Number)
@@ -77,7 +77,9 @@ async function getOverview() {
     db.select({ id: threads.id, personId: threads.personId, name: users.name, picture: users.picture, number: users.number, role: users.role, year: classes.year, section: classes.section, lastAt: threads.lastAt })
       .from(threads).innerJoin(users, eq(users.id, threads.personId)).leftJoin(classes, eq(classes.id, users.classId))
       .where(and(eq(threads.kind, 'help'), isNull(threads.archivedAt))).orderBy(desc(threads.lastAt)).limit(20),
-    findings(), ignored()
+    findings(), ignored(),
+    db.select({ status: presence.status, count: count() }).from(presence).innerJoin(sessionsHeld, eq(sessionsHeld.id, presence.sessionId))
+      .innerJoin(courses, eq(courses.id, sessionsHeld.courseId)).innerJoin(terms, eq(terms.id, courses.termId)).where(eq(terms.current, true)).groupBy(presence.status)
   ]);
   const last = Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date()));
   const days = Array.from({ length: 28 }, (_, index) => {
@@ -85,7 +87,7 @@ async function getOverview() {
     return { day, quizzes: quizzes.find(row => row.day === day)?.count ?? 0, sheets: sheets.find(row => row.day === day)?.count ?? 0 };
   });
   return {
-    people: roles, term: term ?? null, running, days, help,
+    people: roles, term: term ?? null, running, days, help, /** Marks of the running term. */ attendance: marks,
     findings: hints.filter(row => !hidden.includes(row.key)), ignored: hints.filter(row => hidden.includes(row.key))
   };
 }

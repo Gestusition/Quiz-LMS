@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { ChatPart } from '../../shared/chat';
+import type { QuizSettings } from '../../shared/quiz';
 import type { AnswerValue, Figure, QuestionContent } from '../../shared/questions';
 import {
   boolean, check, customType, date, index, real, integer, numeric, pgEnum, pgTable, primaryKey, smallint, text, time, timestamp,
@@ -128,6 +129,8 @@ export const blocks = pgTable('blocks', {
   userId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
   kind: blockKindEnum().notNull(),
   courseId: integer().references(() => courses.id, { onDelete: 'cascade' }),
+  /** One quiz or worksheet alone. */
+  workId: integer().references((): AnyPgColumn => work.id, { onDelete: 'cascade' }),
   reason: text().notNull(),
   createdBy: integer().references(() => users.id, { onDelete: 'set null' }),
   createdAt: created(),
@@ -151,6 +154,8 @@ export const courses = pgTable('courses', {
   color: text().notNull().default('teal'),
   art: artEnum().notNull().default('surface'),
   officeHours: text().notNull().default(''),
+  /** What the course is about. Students read it on top of the weeks. */
+  description: text().notNull().default(''),
   /** The key of a picture that stands in place of the drawing. */
   cover: text(),
   /** How much the course counts in the average of all courses. */
@@ -245,6 +250,9 @@ export const materials = pgTable('materials', {
   detail: text().notNull().default(''),
   url: text(),
   fileId: integer().references(() => files.id),
+  /** Students see it only between these two, if they are set. */
+  opensAt: at(),
+  closesAt: at(),
   position: smallint().notNull().default(0),
   createdAt: created()
 }, t => [
@@ -272,6 +280,9 @@ export const questions = pgTable('questions', {
   explanation: text().notNull().default(''),
   level: levelEnum().notNull().default('medium'),
   points: score().notNull().default(1),
+  /** Null takes the penalty of the quiz. */
+  penalty: numeric({ precision: 3, scale: 2, mode: 'number' }),
+  byHand: boolean().notNull().default(false),
   createdBy: integer().references(() => users.id, { onDelete: 'set null' }),
   /** Hidden from the bank. It stays for the quizzes that used it. */
   archivedAt: at(),
@@ -342,6 +353,36 @@ export const quizQuestions = pgTable('quiz_questions', {
   points: score().notNull()
 }, t => [primaryKey({ columns: [t.workId, t.questionId] }), index('quiz_questions_question').on(t.questionId), check('quiz_questions_points', sql`${t.points} > 0`)]);
 
+/** Settings to start a quiz with. The ones that come with Quiz LMS are not in here. */
+export const quizTemplates = pgTable('quiz_templates', {
+  id: id(),
+  name: text().notNull(),
+  description: text().notNull().default(''),
+  settings: json<QuizSettings>().notNull(),
+  /** For every teacher of this course. Without one it belongs to the person who made it. */
+  courseId: integer().references(() => courses.id, { onDelete: 'cascade' }),
+  createdBy: integer().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: created()
+}, t => [index('quiz_templates_course').on(t.courseId), index('quiz_templates_by').on(t.createdBy)]);
+
+/** Lets a teacher of other courses into a question bank, a topic, a question or a quiz. */
+export const shares = pgTable('shares', {
+  id: id(),
+  courseId: integer().notNull().references(() => courses.id, { onDelete: 'cascade' }),
+  /** With none of these three, the whole bank is shared. */
+  topic: text(),
+  questionId: integer().references(() => questions.id, { onDelete: 'cascade' }),
+  workId: integer().references(() => work.id, { onDelete: 'cascade' }),
+  userId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
+  canEdit: boolean().notNull().default(false),
+  createdBy: integer().references(() => users.id, { onDelete: 'set null' }),
+  createdAt: created()
+}, t => [
+  index('shares_user').on(t.userId), index('shares_course').on(t.courseId),
+  uniqueIndex('shares_once').on(t.userId, t.courseId, sql`coalesce(${t.topic}, chr(1))`, sql`coalesce(${t.questionId}, 0)`, sql`coalesce(${t.workId}, 0)`),
+  check('shares_one', sql`num_nonnulls(${t.topic}, ${t.questionId}, ${t.workId}) <= 1`)
+]);
+
 /** More time for one person in one quiz, on top of what the person always has. */
 export const extraTime = pgTable('extra_time', {
   workId: integer().notNull().references(() => quizzes.workId, { onDelete: 'cascade' }),
@@ -390,7 +431,8 @@ export const attemptItems = pgTable('attempt_items', {
   comment: text().notNull().default(''),
   rubric: json<string[]>(),
   gradedBy: integer().references(() => users.id, { onDelete: 'set null' }),
-  gradedAt: at()
+  gradedAt: at(),
+  byHand: boolean().notNull().default(false)
 }, t => [primaryKey({ columns: [t.attemptId, t.position] }), index('attempt_items_question').on(t.questionId)]);
 
 export const worksheets = pgTable('worksheets', {
@@ -446,6 +488,8 @@ export const presence = pgTable('presence', {
   sessionId: integer().notNull().references(() => sessionsHeld.id, { onDelete: 'cascade' }),
   userId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
   status: presenceEnum().notNull(),
+  /** Why, for the teacher and the student. */
+  note: text().notNull().default(''),
   /** True when the student typed the code. */
   bySelf: boolean().notNull().default(false),
   markedAt: created()

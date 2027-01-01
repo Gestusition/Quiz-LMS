@@ -29,7 +29,7 @@ async function overview(courseId: number) {
     sessions: held.map(({ code, codeUntil, ...row }) => ({ ...row, code: codeUntil && codeUntil > now ? code : null, codeUntil: codeUntil && codeUntil > now ? codeUntil : null })),
     students: students.map(student => {
       const own = held.map(row => marks.find(mark => mark.sessionId === row.id && mark.userId === student.id));
-      return { ...student, marks: own.map(mark => mark ? { status: mark.status, bySelf: mark.bySelf } : null), percent: shareThere(own.map(mark => mark?.status ?? null)) };
+      return { ...student, marks: own.map(mark => mark ? { status: mark.status, note: mark.note, bySelf: mark.bySelf } : null), percent: shareThere(own.map(mark => mark?.status ?? null)) };
     })
   };
 }
@@ -62,15 +62,16 @@ export const attendanceRoutes = Router()
       await record(tx, user.id, 'deleted an attendance list', 'course', row.courseId, { heldOn: row.heldOn, topic: row.topic });
     });
   }))
-  .put('/attendance/:id/marks', route({ params: idParam, body: z.object({ marks: z.array(z.object({ userId: z.number().int(), status: status.nullable() })).min(1).max(1000) }) }, async ({ params, body, user }) => {
+  .put('/attendance/:id/marks', route({ params: idParam, body: z.object({ marks: z.array(z.object({ userId: z.number().int(), status: status.nullable(), /** Left out, the old note stays. */ note: text(200).optional() })).min(1).max(1000) }) }, async ({ params, body, user }) => {
     const row = await held(user, params.id);
     const members = new Set((await studentsOf(row.courseId)).map(student => student.id));
     if (body.marks.some(mark => !members.has(mark.userId))) throw badRequest('Somebody is not in this course.');
     await db.transaction(async tx => {
+      const notes = new Map((await tx.select({ userId: presence.userId, note: presence.note }).from(presence).where(eq(presence.sessionId, params.id))).map(mark => [mark.userId, mark.note]));
       const gone = body.marks.filter(mark => mark.status === null).map(mark => mark.userId);
       if (gone.length) await tx.delete(presence).where(and(eq(presence.sessionId, params.id), inArray(presence.userId, gone)));
-      const set = body.marks.flatMap(({ userId, status: value }) => value ? [{ sessionId: params.id, userId, status: value, bySelf: false }] : []);
-      if (set.length) await tx.insert(presence).values(set).onConflictDoUpdate({ target: [presence.sessionId, presence.userId], set: { status: sql`excluded.status`, bySelf: false, markedAt: new Date() } });
+      const set = body.marks.flatMap(({ userId, status: value, note }) => value ? [{ sessionId: params.id, userId, status: value, note: note ?? notes.get(userId) ?? '', bySelf: false }] : []);
+      if (set.length) await tx.insert(presence).values(set).onConflictDoUpdate({ target: [presence.sessionId, presence.userId], set: { status: sql`excluded.status`, note: sql`excluded.note`, bySelf: false, markedAt: new Date() } });
     });
   }))
   .post('/attendance/:id/code', route({ params: idParam, body: z.object({ minutes: z.number().int().min(0).max(180) }) }, async ({ params, body, user }) => {
@@ -83,7 +84,7 @@ export const attendanceRoutes = Router()
 
   .get('/courses/:id/my-attendance', route({ access: 'student', params: idParam }, async ({ params, user }) => {
     await courseFor(user, params.id, 'view');
-    const rows = await db.select({ id: sessionsHeld.id, heldOn: sessionsHeld.heldOn, topic: sessionsHeld.topic, status: presence.status, codeUntil: sessionsHeld.codeUntil }).from(sessionsHeld)
+    const rows = await db.select({ id: sessionsHeld.id, heldOn: sessionsHeld.heldOn, topic: sessionsHeld.topic, status: presence.status, note: presence.note, codeUntil: sessionsHeld.codeUntil }).from(sessionsHeld)
       .leftJoin(presence, and(eq(presence.sessionId, sessionsHeld.id), eq(presence.userId, user.id))).where(eq(sessionsHeld.courseId, params.id)).orderBy(desc(sessionsHeld.heldOn), desc(sessionsHeld.id));
     return {
       percent: shareThere(rows.map(row => row.status)), sessions: rows.map(({ codeUntil: _c, ...row }) => row),
