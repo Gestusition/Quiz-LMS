@@ -12,11 +12,20 @@ import { authRoutes, peopleRoutes, pickerRoutes, loadUser } from './modules/iden
 import { attendanceRoutes, courseRoutes, fileRoutes, shareRoutes } from './modules/courses';
 import { importRoutes, personalRoutes, myRoutes, overviewRoutes, searchRoutes } from './modules/pages';
 import { inboxRoutes } from './modules/messages';
-import { attemptRoutes, gradeRoutes, gradingRoutes, questionRoutes, templateRoutes, submissionRoutes, workRoutes } from './modules/assessment';
+import {
+  attemptRoutes,
+  gradeRoutes,
+  gradingRoutes,
+  questionRoutes,
+  templateRoutes,
+  submissionRoutes,
+  workRoutes
+} from './modules/assessment';
 
 const securityHeaders: RequestHandler = (_req, res, next) => {
   res.set({
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'",
+    'Content-Security-Policy':
+      "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'",
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'same-origin',
@@ -32,7 +41,8 @@ const sameOrigin: RequestHandler = (req, _res, next) => {
   const site = req.headers['sec-fetch-site'];
   if (site && site !== 'same-origin' && site !== 'none') throw forbidden('This request came from another website.');
   const { origin } = req.headers;
-  if (origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.host)) throw forbidden('This request came from another website.');
+  if (origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.host))
+    throw forbidden('This request came from another website.');
   next();
 };
 
@@ -57,7 +67,8 @@ const website = () => {
     .use(express.static(folder, { index: false, maxAge: '1h' }))
     .get('/{*page}', (_req, res, next) => {
       res.set('Cache-Control', 'no-cache').sendFile('index.html', { root: folder, cacheControl: false }, error => {
-        if (error && !res.headersSent) next(new AppError(503, 'not_built', 'The interface is not built yet. Run: bun run build'));
+        if (error && !res.headersSent)
+          next(new AppError(503, 'not_built', 'The interface is not built yet. Run: bun run build'));
       });
     });
 };
@@ -65,7 +76,10 @@ const website = () => {
 export function createApp() {
   let healthy = 0;
   const api: Router = Router()
-    .use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); })
+    .use((_req, res, next) => {
+      res.set('Cache-Control', 'no-store');
+      next();
+    })
     // Asked by everybody, so the answer is kept for a moment.
     .get('/health', async (_req, res) => {
       if (Date.now() - healthy > 2_000) await db.execute(sql`select 1`);
@@ -73,9 +87,40 @@ export function createApp() {
       res.json({ ok: true });
     })
     .use(sameOrigin, loadUser, steady, express.json({ limit: '2mb' }))
-    .use(authRoutes, settingsRoutes, backupRoutes, activityRoutes, peopleRoutes, pickerRoutes, schoolRoutes, courseRoutes, fileRoutes)
-    .use(questionRoutes, shareRoutes, templateRoutes, workRoutes, attemptRoutes, submissionRoutes, gradingRoutes, gradeRoutes, myRoutes, attendanceRoutes, inboxRoutes, importRoutes, personalRoutes, overviewRoutes, pictureRoutes, assistantRoutes, searchRoutes, docsRoutes(() => api))
-    .use(() => { throw new AppError(404, 'not_found', 'This address does not exist.'); });
+    .use(
+      authRoutes,
+      settingsRoutes,
+      backupRoutes,
+      activityRoutes,
+      peopleRoutes,
+      pickerRoutes,
+      schoolRoutes,
+      courseRoutes,
+      fileRoutes
+    )
+    .use(
+      questionRoutes,
+      shareRoutes,
+      templateRoutes,
+      workRoutes,
+      attemptRoutes,
+      submissionRoutes,
+      gradingRoutes,
+      gradeRoutes,
+      myRoutes,
+      attendanceRoutes,
+      inboxRoutes,
+      importRoutes,
+      personalRoutes,
+      overviewRoutes,
+      pictureRoutes,
+      assistantRoutes,
+      searchRoutes,
+      docsRoutes(() => api)
+    )
+    .use(() => {
+      throw new AppError(404, 'not_found', 'This address does not exist.');
+    });
 
   return express()
     .disable('x-powered-by')

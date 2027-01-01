@@ -3,7 +3,8 @@ const LOCALE = 'en-GB';
 
 const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 /** Whole days from today: 0 is today and 1 is tomorrow. */
-export const daysFromNow = (date: Date, now = new Date()) => Math.round((startOfDay(date).getTime() - startOfDay(now).getTime()) / DAY);
+export const daysFromNow = (date: Date, now = new Date()) =>
+  Math.round((startOfDay(date).getTime() - startOfDay(now).getTime()) / DAY);
 /** Days until the Monday after this week. */
 const daysLeftInWeek = (now: Date) => 8 - (now.getDay() || 7);
 
@@ -52,7 +53,9 @@ export function left(until: string, now = Date.now()) {
   if (minutes < 60) return plural(minutes, 'minute');
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return minutes % 60 ? `${plural(hours, 'hour')} ${minutes % 60} min` : plural(hours, 'hour');
-  return hours % 24 ? `${plural(Math.floor(hours / 24), 'day')} ${plural(hours % 24, 'hour')}` : plural(hours / 24, 'day');
+  return hours % 24
+    ? `${plural(Math.floor(hours / 24), 'day')} ${plural(hours % 24, 'hour')}`
+    : plural(hours / 24, 'day');
 }
 
 /** 1:04:37 for the clock of an exam. */
@@ -65,14 +68,18 @@ export function countdown(ms: number) {
 
 /** Days such as 2027-01-08 carry no time zone, so they are read as the local day. */
 export const readDay = (day: string) => new Date(`${day}T00:00:00`);
-export const writeDay = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-export const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+export const writeDay = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+export const addDays = (date: Date, days: number) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 export const mondayOf = (date: Date) => addDays(date, 1 - (date.getDay() || 7));
 export function span(from: string, to: string) {
   const [start, end] = [readDay(from), readDay(to)];
-  return start.getMonth() === end.getMonth() ? `${start.getDate()} to ${shortDay(end)}` : `${shortDay(start)} to ${shortDay(end)}`;
+  return start.getMonth() === end.getMonth()
+    ? `${start.getDate()} to ${shortDay(end)}`
+    : `${shortDay(start)} to ${shortDay(end)}`;
 }
 
 /** For the date and time fields of the browser, which know no time zone. They show and take the local time. */
-export const toField = (value: string | null) => value ? `${writeDay(new Date(value))}T${clock(value)}` : '';
-export const fromField = (value: string) => value ? new Date(value).toISOString() : null;
+export const toField = (value: string | null) => (value ? `${writeDay(new Date(value))}T${clock(value)}` : '');
+export const fromField = (value: string) => (value ? new Date(value).toISOString() : null);

@@ -5,7 +5,13 @@ import { config } from '../../config';
 
 const PAST = '2026-01-05T09:00:00+03:00';
 const FUTURE = '2099-01-05T09:00:00+03:00';
-const WEEK = { title: 'Root finding', summary: 'Where is zero?', body: 'Secret text', startsOn: '2026-12-28', endsOn: '2026-12-31' };
+const WEEK = {
+  title: 'Root finding',
+  summary: 'Where is zero?',
+  body: 'Secret text',
+  startsOn: '2026-12-28',
+  endsOn: '2026-12-31'
+};
 const stored = () => readdir(config.uploadDir).then(list => list.length);
 
 const setUp = async () => {
@@ -71,10 +77,15 @@ describe('weeks', () => {
   test('deleting one moves the later weeks up', async () => {
     const { teacher, path } = await setUp();
     const ids = [];
-    for (const title of ['One', 'Two', 'Three', 'Four']) ids.push((await teacher.post(`${path}/weeks`, { ...WEEK, title })).body.id);
+    for (const title of ['One', 'Two', 'Three', 'Four'])
+      ids.push((await teacher.post(`${path}/weeks`, { ...WEEK, title })).body.id);
     expect((await teacher.delete(`/weeks/${ids[1]}`)).status).toBe(204);
     const { weeks } = (await teacher.get(path)).body;
-    expect(weeks.map((week: any) => [week.number, week.title])).toEqual([[1, 'One'], [2, 'Three'], [3, 'Four']]);
+    expect(weeks.map((week: any) => [week.number, week.title])).toEqual([
+      [1, 'One'],
+      [2, 'Three'],
+      [3, 'Four']
+    ]);
   });
 
   test('two weeks added at the same moment get different numbers', async () => {
@@ -109,7 +120,8 @@ describe('materials', () => {
   test('an uploaded text that pretends to be a web page is downloaded, never shown', async () => {
     const { teacher, path } = await setUp();
     const { id } = (await teacher.post(`${path}/weeks`, WEEK)).body;
-    const [material] = (await teacher.post(`/weeks/${id}/files`, file('notes.txt', '<script>alert(1)</script>'))).body.materials;
+    const [material] = (await teacher.post(`/weeks/${id}/files`, file('notes.txt', '<script>alert(1)</script>'))).body
+      .materials;
     const { headers } = await teacher.get(`/files/${material.fileId}`);
     expect(headers.get('content-type')).toStartWith('text/plain');
     expect(headers.get('content-disposition')).toStartWith('attachment');
@@ -135,7 +147,8 @@ describe('materials', () => {
   test('marking something as read is personal', async () => {
     const { teacher, student, path } = await setUp();
     const { id } = (await teacher.post(`${path}/weeks`, { ...WEEK, opensAt: PAST })).body;
-    const [material] = (await teacher.post(`/weeks/${id}/links`, { title: 'x', url: 'https://example.com' })).body.materials;
+    const [material] = (await teacher.post(`/weeks/${id}/links`, { title: 'x', url: 'https://example.com' })).body
+      .materials;
     expect((await student.put(`/materials/${material.id}/done`, { done: true })).status).toBe(204);
     expect((await student.get(path)).body.weeks[0]).toMatchObject({ materials: 1, done: 1 });
     expect((await teacher.get(path)).body.weeks[0]).toMatchObject({ materials: 1, done: 0 });
@@ -145,7 +158,9 @@ describe('materials', () => {
 describe('copying a course', () => {
   test('moves the dates by whole weeks, hides the weeks and shares the files', async () => {
     const { teacher, student, course: source, path } = await setUp();
-    const { id } = (await teacher.post(`${path}/weeks`, { ...WEEK, startsOn: '2026-12-28', endsOn: '2027-01-01', opensAt: PAST })).body;
+    const { id } = (
+      await teacher.post(`${path}/weeks`, { ...WEEK, startsOn: '2026-12-28', endsOn: '2027-01-01', opensAt: PAST })
+    ).body;
     const [material] = (await teacher.post(`/weeks/${id}/files`, file('a.pdf', 'shared'))).body.materials;
     const next = await term({ startsOn: '2027-02-08', endsOn: '2027-06-04' });
     const copy = await teacher.post(`${path}/copy`, { termId: next.id });
@@ -170,7 +185,12 @@ test('a course takes no more students than it has places, also when two people a
   const { teacher, path } = await setUp();
   await teacher.patch(path, { capacity: 3 });
   const more = await Promise.all(Array.from({ length: 4 }, () => person('student')));
-  const both = await Promise.all([[0, 1], [2, 3]].map(pair => teacher.post(`${path}/people`, { userIds: pair.map(index => more[index]!.id) })));
+  const both = await Promise.all(
+    [
+      [0, 1],
+      [2, 3]
+    ].map(pair => teacher.post(`${path}/people`, { userIds: pair.map(index => more[index]!.id) }))
+  );
   expect(both.map(answer => answer.status).sort()).toEqual([201, 409]);
   expect((await teacher.get(path)).body.students).toBe(3);
 });
@@ -178,6 +198,15 @@ test('a course takes no more students than it has places, also when two people a
 test('a course can have letter grades of its own', async () => {
   const { teacher, path } = await setUp();
   expect((await teacher.patch(path, { letters: [{ letter: 'Pass', from: 50 }] })).status).toBe(400);
-  expect((await teacher.patch(path, { letters: [{ letter: 'Pass', from: 50 }, { letter: 'Fail', from: 0 }] })).status).toBe(200);
+  expect(
+    (
+      await teacher.patch(path, {
+        letters: [
+          { letter: 'Pass', from: 50 },
+          { letter: 'Fail', from: 0 }
+        ]
+      })
+    ).status
+  ).toBe(200);
   expect((await teacher.get(`${path}/gradebook`)).body.letters[0].letter).toBe('Pass');
 });

@@ -34,6 +34,7 @@ test('nobody can flood the server, and others at the same address do not notice'
 test('expensive work has limits of its own', async () => {
   const student = await signedIn('student');
   const answers = [];
-  for (let i = 0; i < 12; i++) answers.push((await student.post('/auth/password', { current: 'correct horse 42', password: 'short' })).status);
+  for (let i = 0; i < 12; i++)
+    answers.push((await student.post('/auth/password', { current: 'correct horse 42', password: 'short' })).status);
   expect(answers.filter(status => status === 429).length).toBe(2);
 });

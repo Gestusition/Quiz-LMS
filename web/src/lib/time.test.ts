@@ -6,13 +6,27 @@ const now = new Date(2027, 0, 8, 11, 20);
 const at = (day: number, hour = 12, minute = 0) => new Date(2027, 0, day, hour, minute).toISOString();
 
 describe('due', () => {
-  test.each([[at(8, 17), '17:00'], [at(9, 9), 'Tomorrow 09:00'], [at(10, 23, 59), 'Sun 23:59'], [at(19), '19 Jan'], [at(7, 8), 'Yesterday 08:00']])('%s', (value, text) => {
+  test.each([
+    [at(8, 17), '17:00'],
+    [at(9, 9), 'Tomorrow 09:00'],
+    [at(10, 23, 59), 'Sun 23:59'],
+    [at(19), '19 Jan'],
+    [at(7, 8), 'Yesterday 08:00']
+  ])('%s', (value, text) => {
     expect(due(value, now)).toBe(text);
   });
 });
 
 describe('bucket', () => {
-  test.each([[at(8, 17), 'today'], [at(8, 9), 'late'], [at(10, 23, 59), 'week'], [at(11, 0), 'next'], [at(17, 23), 'next'], [at(18), 'later'], [null, 'open']])('%s', (value, name) => {
+  test.each([
+    [at(8, 17), 'today'],
+    [at(8, 9), 'late'],
+    [at(10, 23, 59), 'week'],
+    [at(11, 0), 'next'],
+    [at(17, 23), 'next'],
+    [at(18), 'later'],
+    [null, 'open']
+  ])('%s', (value, name) => {
     expect(bucket(value, now)).toBe(name);
   });
 });

@@ -1,12 +1,42 @@
 import { useQuery } from '@tanstack/react-query';
-import { Activity, BookOpen, Building2, Calendar, ChartNoAxesColumn, CircleDashed, House, Inbox as InboxIcon, LogOut, MessageSquareText, Monitor, Moon, PanelLeft, PenLine, Search, Settings2, Sun, UserRound, Users, type LucideIcon } from 'lucide-react';
+import {
+  Activity,
+  BookOpen,
+  Building2,
+  Calendar,
+  ChartNoAxesColumn,
+  CircleDashed,
+  House,
+  Inbox as InboxIcon,
+  LogOut,
+  MessageSquareText,
+  Monitor,
+  Moon,
+  PanelLeft,
+  PenLine,
+  Search,
+  Settings2,
+  Sun,
+  UserRound,
+  Users,
+  type LucideIcon
+} from 'lucide-react';
 import { motion, MotionConfig } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { Broken } from './broken';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMedia, usePhone } from '@/hooks/use-media';
@@ -22,96 +52,221 @@ import { Avatar, CourseIcon, Key, Logo, Ring } from './glyphs';
 import { PaletteProvider, usePalette } from './palette';
 import { CrowdedContext, PlaceContext, TabsContext, type Place } from './page';
 
-interface NavItem { to: string; label: string; icon: LucideIcon; tab?: string }
+interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  tab?: string;
+}
 const NAV: Record<User['role'], NavItem[]> = {
   student: [
-    { to: '/', label: 'My work', icon: CircleDashed, tab: 'Work' }, { to: '/inbox', label: 'Inbox', icon: InboxIcon, tab: 'Inbox' }, { to: '/calendar', label: 'Calendar', icon: Calendar, tab: 'Calendar' },
+    { to: '/', label: 'My work', icon: CircleDashed, tab: 'Work' },
+    { to: '/inbox', label: 'Inbox', icon: InboxIcon, tab: 'Inbox' },
+    { to: '/calendar', label: 'Calendar', icon: Calendar, tab: 'Calendar' },
     { to: '/grades', label: 'Grades', icon: ChartNoAxesColumn, tab: 'Grades' }
   ],
   teacher: [
-    { to: '/', label: 'Today', icon: House, tab: 'Today' }, { to: '/to-grade', label: 'To grade', icon: PenLine, tab: 'Grade' }, { to: '/inbox', label: 'Inbox', icon: InboxIcon, tab: 'Inbox' }, { to: '/calendar', label: 'Calendar', icon: Calendar, tab: 'Calendar' }
+    { to: '/', label: 'Today', icon: House, tab: 'Today' },
+    { to: '/to-grade', label: 'To grade', icon: PenLine, tab: 'Grade' },
+    { to: '/inbox', label: 'Inbox', icon: InboxIcon, tab: 'Inbox' },
+    { to: '/calendar', label: 'Calendar', icon: Calendar, tab: 'Calendar' }
   ],
   admin: [
-    { to: '/', label: 'Overview', icon: House, tab: 'Overview' }, { to: '/inbox', label: 'Inbox', icon: InboxIcon, tab: 'Inbox' }, { to: '/courses', label: 'Courses', icon: BookOpen },
-    { to: '/people', label: 'People', icon: Users, tab: 'People' }, { to: '/school', label: 'School', icon: Building2, tab: 'School' },
-    { to: '/activity', label: 'Activity', icon: Activity, tab: 'Activity' }, { to: '/settings', label: 'Settings', icon: Settings2 }
+    { to: '/', label: 'Overview', icon: House, tab: 'Overview' },
+    { to: '/inbox', label: 'Inbox', icon: InboxIcon, tab: 'Inbox' },
+    { to: '/courses', label: 'Courses', icon: BookOpen },
+    { to: '/people', label: 'People', icon: Users, tab: 'People' },
+    { to: '/school', label: 'School', icon: Building2, tab: 'School' },
+    { to: '/activity', label: 'Activity', icon: Activity, tab: 'Activity' },
+    { to: '/settings', label: 'Settings', icon: Settings2 }
   ]
 };
 const SLIDE = { duration: 0.3, ease: [0.32, 0.72, 0, 1] } as const;
-const isAt = (path: string, to: string) => to === '/' ? path === '/' : path === to || path.startsWith(`${to}/`);
+const isAt = (path: string, to: string) => (to === '/' ? path === '/' : path === to || path.startsWith(`${to}/`));
 
-const readTheme = () => { try { return localStorage.getItem('theme') ?? 'system'; } catch { return 'system'; } };
+const readTheme = () => {
+  try {
+    return localStorage.getItem('theme') ?? 'system';
+  } catch {
+    return 'system';
+  }
+};
 function AccountMenu({ children, side }: { children: React.ReactNode; side: 'top' | 'bottom' | 'right' }) {
   const user = useUser();
   const phone = usePhone();
   const [theme, setTheme] = useState(readTheme);
   const choose = (value: string) => {
     setTheme(value);
-    if (value === 'system') localStorage.removeItem('theme'); else localStorage.setItem('theme', value);
+    if (value === 'system') localStorage.removeItem('theme');
+    else localStorage.setItem('theme', value);
     dispatchEvent(new Event('themechange'));
   };
-  const signOut = () => api.post('/auth/sign-out').then(restart).catch(error => toast.error(messageOf(error)));
+  const signOut = () =>
+    api
+      .post('/auth/sign-out')
+      .then(restart)
+      .catch(error => toast.error(messageOf(error)));
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
       <DropdownMenuContent side={side} align="start" className="w-60">
-        <DropdownMenuLabel><span className="block text-foreground">{user.name}</span><span className="font-normal text-muted-foreground">{user.number}</span></DropdownMenuLabel>
+        <DropdownMenuLabel>
+          <span className="block text-foreground">{user.name}</span>
+          <span className="font-normal text-muted-foreground">{user.number}</span>
+        </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuRadioGroup value={theme} onValueChange={choose}>
-          {([['light', 'Light', Sun], ['dark', 'Dark', Moon], ['system', 'Like the device', Monitor]] as const).map(([value, label, Icon]) => (
-            <DropdownMenuRadioItem key={value} value={value} onSelect={event => event.preventDefault()}><Icon />{label}</DropdownMenuRadioItem>
+          {(
+            [
+              ['light', 'Light', Sun],
+              ['dark', 'Dark', Moon],
+              ['system', 'Like the device', Monitor]
+            ] as const
+          ).map(([value, label, Icon]) => (
+            <DropdownMenuRadioItem key={value} value={value} onSelect={event => event.preventDefault()}>
+              <Icon />
+              {label}
+            </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild><Link to="/account"><UserRound />Your account</Link></DropdownMenuItem>
-        {phone && user.role === 'admin' && <><DropdownMenuItem asChild><Link to="/courses"><BookOpen />Courses</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/settings"><Settings2 />Settings</Link></DropdownMenuItem></>}
-        <DropdownMenuItem onSelect={signOut}><LogOut />Sign out</DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/account">
+            <UserRound />
+            Your account
+          </Link>
+        </DropdownMenuItem>
+        {phone && user.role === 'admin' && (
+          <>
+            <DropdownMenuItem asChild>
+              <Link to="/courses">
+                <BookOpen />
+                Courses
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/settings">
+                <Settings2 />
+                Settings
+              </Link>
+            </DropdownMenuItem>
+          </>
+        )}
+        <DropdownMenuItem onSelect={signOut}>
+          <LogOut />
+          Sign out
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
 /** One row of the menu. The grey field behind it slides to the page that opens, and the icon gives a small jump. */
-function NavRow({ to, icon, label, small, active, aside }: { to: string; icon: React.ReactNode; label: string; small: boolean; active: boolean; aside?: React.ReactNode }) {
+function NavRow({
+  to,
+  icon,
+  label,
+  small,
+  active,
+  aside
+}: {
+  to: string;
+  icon: React.ReactNode;
+  label: string;
+  small: boolean;
+  active: boolean;
+  aside?: React.ReactNode;
+}) {
   const row = (
     <Link
-      to={to} aria-current={active ? 'page' : undefined} aria-label={small ? aside ? `${label}, ${aside} new` : label : undefined}
-      className={cn('group relative flex h-[30px] items-center gap-2.5 rounded-md px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring', active ? 'font-medium' : 'text-soft hover:text-foreground', small && 'mx-auto h-[34px] w-[34px] justify-center px-0')}
+      to={to}
+      aria-current={active ? 'page' : undefined}
+      aria-label={small ? (aside ? `${label}, ${aside} new` : label) : undefined}
+      className={cn(
+        'group relative flex h-[30px] items-center gap-2.5 rounded-md px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        active ? 'font-medium' : 'text-soft hover:text-foreground',
+        small && 'mx-auto h-[34px] w-[34px] justify-center px-0'
+      )}
     >
-      {active && <motion.span layoutId="nav" transition={SLIDE} className="absolute inset-0 -z-10 rounded-md bg-accent" />}
-      <span key={String(active)} className={cn('shrink-0', active && 'animate-pop motion-reduce:animate-none')}>{icon}</span>
-      {!small && <><span className="truncate">{label}</span>{aside && <span className="ml-auto text-xs font-normal text-muted-foreground">{aside}</span>}</>}
-      {small && aside && <i aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-brand ring-2 ring-background" />}
+      {active && (
+        <motion.span layoutId="nav" transition={SLIDE} className="absolute inset-0 -z-10 rounded-md bg-accent" />
+      )}
+      <span key={String(active)} className={cn('shrink-0', active && 'animate-pop motion-reduce:animate-none')}>
+        {icon}
+      </span>
+      {!small && (
+        <>
+          <span className="truncate">{label}</span>
+          {aside && <span className="ml-auto text-xs font-normal text-muted-foreground">{aside}</span>}
+        </>
+      )}
+      {small && aside && (
+        <i aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-brand ring-2 ring-background" />
+      )}
     </Link>
   );
   if (!small) return row;
-  return <Tooltip><TooltipTrigger asChild>{row}</TooltipTrigger><TooltipContent side="right">{label}</TooltipContent></Tooltip>;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{row}</TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  );
 }
 
 export const weekState = (week: { open: boolean; startsOn: string; endsOn: string }) =>
-  daysFromNow(readDay(week.endsOn)) < 0 ? 'ok' as const : daysFromNow(readDay(week.startsOn)) > 0 || !week.open ? 'soon' as const : 'half' as const;
+  daysFromNow(readDay(week.endsOn)) < 0
+    ? ('ok' as const)
+    : daysFromNow(readDay(week.startsOn)) > 0 || !week.open
+      ? ('soon' as const)
+      : ('half' as const);
 
 function WeekTree({ courseId, weekId }: { courseId: number; weekId?: number }) {
   const { data } = useQuery<Course>({ queryKey: [`/courses/${courseId}`] });
   if (!data?.weeks.length) return null;
   return (
-    <motion.ul initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} transition={SLIDE} className="ml-[15px] overflow-hidden">
+    <motion.ul
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: 'auto', opacity: 1 }}
+      transition={SLIDE}
+      className="ml-[15px] overflow-hidden"
+    >
       {data.weeks.map(week => {
         const active = week.id === weekId;
         const content = (
           <>
-            {active && <motion.span layoutId="week" transition={SLIDE} className="absolute inset-y-0 right-0 left-2 -z-10 rounded-md bg-accent" />}
+            {active && (
+              <motion.span
+                layoutId="week"
+                transition={SLIDE}
+                className="absolute inset-y-0 right-0 left-2 -z-10 rounded-md bg-accent"
+              />
+            )}
             <i aria-hidden className="absolute top-1/2 left-0 h-px w-2 bg-input" />
             <Ring state={weekState(week)} className="md:size-3.5" />
             <span className="truncate">{week.title}</span>
-            <span className="ml-auto pr-2 font-mono text-[11.5px] font-normal text-muted-foreground">{week.number}</span>
+            <span className="ml-auto pr-2 font-mono text-[11.5px] font-normal text-muted-foreground">
+              {week.number}
+            </span>
           </>
         );
-        const look = cn('relative flex h-[30px] items-center gap-2 border-l border-input pl-3.5', active ? 'font-medium' : 'text-soft');
+        const look = cn(
+          'relative flex h-[30px] items-center gap-2 border-l border-input pl-3.5',
+          active ? 'font-medium' : 'text-soft'
+        );
         return (
           <li key={week.id}>
-            {week.open || data.teaches ? <Link to={`/weeks/${week.id}`} aria-current={active ? 'page' : undefined} className={cn(look, 'hover:text-foreground')}>{content}</Link>
-              : <span className={cn(look, 'text-muted-foreground')}>{content}</span>}
+            {week.open || data.teaches ? (
+              <Link
+                to={`/weeks/${week.id}`}
+                aria-current={active ? 'page' : undefined}
+                className={cn(look, 'hover:text-foreground')}
+              >
+                {content}
+              </Link>
+            ) : (
+              <span className={cn(look, 'text-muted-foreground')}>{content}</span>
+            )}
           </li>
         );
       })}
@@ -120,17 +275,51 @@ function WeekTree({ courseId, weekId }: { courseId: number; weekId?: number }) {
 }
 
 /** How many messages are new. Asked for now and then, so that the number comes by itself. */
-const useUnread = () => useQuery<{ count: number }>({ queryKey: ['/inbox/unread'], refetchInterval: 45_000 }).data?.count ?? 0;
+const useUnread = () =>
+  useQuery<{ count: number }>({ queryKey: ['/inbox/unread'], refetchInterval: 45_000 }).data?.count ?? 0;
 
 function Tools({ small }: { small: boolean }) {
   const show = usePalette();
   const { staff, open, setOpen } = useAssistant();
-  const look = cn('flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-soft outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring', small && 'mx-auto h-[34px] w-[34px] justify-center px-0');
+  const look = cn(
+    'flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-soft outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+    small && 'mx-auto h-[34px] w-[34px] justify-center px-0'
+  );
   const icon = cn('shrink-0', small ? 'size-[17px]' : 'size-4');
   return (
     <>
-      <button className={look} title="Ctrl K" aria-label={small ? 'Search' : undefined} onClick={() => show('search')}><Search className={icon} strokeWidth={1.8} />{!small && <>Search<span aria-hidden className="ml-auto flex gap-1"><Key>Ctrl</Key><Key>K</Key></span></>}</button>
-      {staff && <button className={cn(look, open && 'text-foreground')} title="Ctrl /" aria-label={small ? 'Assistant' : undefined} aria-pressed={open} onClick={() => setOpen(!open)}><MessageSquareText className={icon} strokeWidth={1.8} />{!small && <>Assistant<span aria-hidden className="ml-auto flex gap-1"><Key>Ctrl</Key><Key>/</Key></span></>}</button>}
+      <button className={look} title="Ctrl K" aria-label={small ? 'Search' : undefined} onClick={() => show('search')}>
+        <Search className={icon} strokeWidth={1.8} />
+        {!small && (
+          <>
+            Search
+            <span aria-hidden className="ml-auto flex gap-1">
+              <Key>Ctrl</Key>
+              <Key>K</Key>
+            </span>
+          </>
+        )}
+      </button>
+      {staff && (
+        <button
+          className={cn(look, open && 'text-foreground')}
+          title="Ctrl /"
+          aria-label={small ? 'Assistant' : undefined}
+          aria-pressed={open}
+          onClick={() => setOpen(!open)}
+        >
+          <MessageSquareText className={icon} strokeWidth={1.8} />
+          {!small && (
+            <>
+              Assistant
+              <span aria-hidden className="ml-auto flex gap-1">
+                <Key>Ctrl</Key>
+                <Key>/</Key>
+              </span>
+            </>
+          )}
+        </button>
+      )}
     </>
   );
 }
@@ -143,30 +332,68 @@ function Sidebar({ place, courses, crowded }: { place: Place; courses: CourseLis
   const [closed, setClosed] = useStored<boolean>('menu-closed', false);
   // On a crowded page the choice counts only until somebody leaves it.
   const [opened, setOpened] = useState(false);
-  useEffect(() => { if (!crowded) setOpened(false); }, [crowded]);
+  useEffect(() => {
+    if (!crowded) setOpened(false);
+  }, [crowded]);
   const small = narrow || (crowded ? !opened : closed);
   const current = courses.filter(course => course.current && course.role);
   const toggle = !narrow && (
-    <Button variant="ghost" size="icon" aria-label={small ? 'Open the menu' : 'Close the menu'} aria-expanded={!small} className="aria-expanded:bg-transparent aria-expanded:text-soft aria-expanded:hover:bg-accent" onClick={() => crowded ? setOpened(!opened) : setClosed(!closed)}><PanelLeft /></Button>
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={small ? 'Open the menu' : 'Close the menu'}
+      aria-expanded={!small}
+      className="aria-expanded:bg-transparent aria-expanded:text-soft aria-expanded:hover:bg-accent"
+      onClick={() => (crowded ? setOpened(!opened) : setClosed(!closed))}
+    >
+      <PanelLeft />
+    </Button>
   );
   return (
-    <div className={cn('shrink-0 overflow-hidden transition-[width] duration-300 ease-panel motion-reduce:transition-none', small ? 'w-[52px]' : 'w-[206px]')}>
+    <div
+      className={cn(
+        'shrink-0 overflow-hidden transition-[width] duration-300 ease-panel motion-reduce:transition-none',
+        small ? 'w-[52px]' : 'w-[206px]'
+      )}
+    >
       <div className={cn('flex h-full flex-col px-2 pt-1 pb-2', small ? 'w-[52px]' : 'w-[206px]')}>
         <div className={cn('flex shrink-0 items-center', small ? 'flex-col gap-1 pt-2.5 pb-1' : 'h-12 pl-2')}>
-          <Link to="/" aria-label="Quiz LMS"><Logo /></Link>
+          <Link to="/" aria-label="Quiz LMS">
+            <Logo />
+          </Link>
           <span className={cn(!small && 'ml-auto')}>{toggle}</span>
         </div>
         <ScrollArea className="-mx-2 min-h-0 flex-1 px-2">
-          <div className="mb-2"><Tools small={small} /></div>
+          <div className="mb-2">
+            <Tools small={small} />
+          </div>
           <nav aria-label="Menu">
             {NAV[user.role].map(({ to, label, icon: Icon }) => (
-              <NavRow key={to} to={to} label={label} small={small} active={isAt(pathname, to)} aside={to === '/inbox' && unread > 0 ? unread : undefined} icon={<Icon className={small ? 'size-[17px]' : 'size-4'} strokeWidth={1.8} />} />
+              <NavRow
+                key={to}
+                to={to}
+                label={label}
+                small={small}
+                active={isAt(pathname, to)}
+                aside={to === '/inbox' && unread > 0 ? unread : undefined}
+                icon={<Icon className={small ? 'size-[17px]' : 'size-4'} strokeWidth={1.8} />}
+              />
             ))}
-            {current.length > 0 && (small ? <i aria-hidden className="mx-auto my-2 block h-px w-5 bg-input" /> : <h2 className="mt-3.5 flex h-7 items-center px-2 text-xs text-muted-foreground">{user.role === 'student' ? 'Courses' : 'Teaching'}</h2>)}
+            {current.length > 0 &&
+              (small ? (
+                <i aria-hidden className="mx-auto my-2 block h-px w-5 bg-input" />
+              ) : (
+                <h2 className="mt-3.5 flex h-7 items-center px-2 text-xs text-muted-foreground">
+                  {user.role === 'student' ? 'Courses' : 'Teaching'}
+                </h2>
+              ))}
             {current.map(course => (
               <div key={course.id}>
                 <NavRow
-                  to={`/courses/${course.id}`} label={course.title} small={small} icon={<CourseIcon course={course} className={small ? 'size-[17px]' : undefined} />}
+                  to={`/courses/${course.id}`}
+                  label={course.title}
+                  small={small}
+                  icon={<CourseIcon course={course} className={small ? 'size-[17px]' : undefined} />}
                   active={pathname.startsWith(`/courses/${course.id}`) || (small && place.courseId === course.id)}
                 />
                 {!small && place.courseId === course.id && <WeekTree courseId={course.id} weekId={place.weekId} />}
@@ -175,8 +402,15 @@ function Sidebar({ place, courses, crowded }: { place: Place; courses: CourseLis
           </nav>
         </ScrollArea>
         <AccountMenu side="top">
-          <button aria-label="Your account" className={cn('flex h-9 shrink-0 items-center gap-2.5 rounded-md px-1.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring', small && 'mx-auto w-9 justify-center px-0')}>
-            <Avatar name={user.name} picture={user.picture} className="md:size-6 md:text-[9.5px]" />{!small && <span className="truncate font-medium">{user.name}</span>}
+          <button
+            aria-label="Your account"
+            className={cn(
+              'flex h-9 shrink-0 items-center gap-2.5 rounded-md px-1.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
+              small && 'mx-auto w-9 justify-center px-0'
+            )}
+          >
+            <Avatar name={user.name} picture={user.picture} className="md:size-6 md:text-[9.5px]" />
+            {!small && <span className="truncate font-medium">{user.name}</span>}
           </button>
         </AccountMenu>
       </div>
@@ -188,14 +422,39 @@ function TabBar() {
   const user = useUser();
   const unread = useUnread();
   const { pathname } = useLocation();
-  const items: (NavItem & { tab?: string })[] = [...NAV[user.role].filter(item => item.tab), ...(user.role === 'admin' ? [] : [{ to: '/courses', label: 'Courses', icon: BookOpen, tab: 'Courses' }])];
+  const items: (NavItem & { tab?: string })[] = [
+    ...NAV[user.role].filter(item => item.tab),
+    ...(user.role === 'admin' ? [] : [{ to: '/courses', label: 'Courses', icon: BookOpen, tab: 'Courses' }])
+  ];
   return (
-    <nav aria-label="Menu" className="grid shrink-0 auto-cols-fr grid-flow-col border-t border-input bg-card pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+    <nav
+      aria-label="Menu"
+      className="grid shrink-0 auto-cols-fr grid-flow-col border-t border-input bg-card pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+    >
       {items.map(({ to, tab, icon: Icon }) => {
         const active = isAt(pathname, to);
         return (
-          <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={cn('flex h-[58px] flex-col items-center justify-center gap-1 text-[11px] leading-3 font-medium', !active && 'text-muted-foreground')}>
-            <span key={String(active)} className={cn('relative', active && 'animate-pop motion-reduce:animate-none')}><Icon className="size-[22px]" strokeWidth={1.8} />{to === '/inbox' && unread > 0 && <i aria-label={`${unread} new`} className="absolute -top-1 -right-2 grid h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[10px] leading-none font-semibold text-white not-italic dark:text-background">{unread}</i>}</span>{tab}
+          <Link
+            key={to}
+            to={to}
+            aria-current={active ? 'page' : undefined}
+            className={cn(
+              'flex h-[58px] flex-col items-center justify-center gap-1 text-[11px] leading-3 font-medium',
+              !active && 'text-muted-foreground'
+            )}
+          >
+            <span key={String(active)} className={cn('relative', active && 'animate-pop motion-reduce:animate-none')}>
+              <Icon className="size-[22px]" strokeWidth={1.8} />
+              {to === '/inbox' && unread > 0 && (
+                <i
+                  aria-label={`${unread} new`}
+                  className="absolute -top-1 -right-2 grid h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[10px] leading-none font-semibold text-white not-italic dark:text-background"
+                >
+                  {unread}
+                </i>
+              )}
+            </span>
+            {tab}
           </Link>
         );
       })}
@@ -209,7 +468,24 @@ export function AccountButton() {
   const show = usePalette();
   const { staff, setOpen } = useAssistant();
   return usePhone() ? (
-    <><Button variant="ghost" size="icon" aria-label="Search" onClick={() => show('search')}><Search /></Button>{staff && <Button variant="ghost" size="icon" aria-label="Assistant" onClick={() => setOpen(true)}><MessageSquareText /></Button>}<AccountMenu side="bottom"><button aria-label="Your account" className="grid size-11 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"><Avatar name={user.name} picture={user.picture} /></button></AccountMenu></>
+    <>
+      <Button variant="ghost" size="icon" aria-label="Search" onClick={() => show('search')}>
+        <Search />
+      </Button>
+      {staff && (
+        <Button variant="ghost" size="icon" aria-label="Assistant" onClick={() => setOpen(true)}>
+          <MessageSquareText />
+        </Button>
+      )}
+      <AccountMenu side="bottom">
+        <button
+          aria-label="Your account"
+          className="grid size-11 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Avatar name={user.name} picture={user.picture} />
+        </button>
+      </AccountMenu>
+    </>
   ) : null;
 }
 
@@ -221,19 +497,33 @@ export function Shell() {
   const { data: courses = [] } = useQuery<CourseList>({ queryKey: ['/courses'], staleTime: 60_000 });
   const { pathname } = useLocation();
   const workId = Number(/^\/(?:work|grade)\/(\d+)/.exec(pathname)?.[1]) || undefined;
-  const scene = useMemo(() => ({ courseId: place.courseId, weekId: /^\/weeks\//.test(pathname) ? place.weekId : undefined, workId }), [place, pathname, workId]);
-  const keep = useMemo(() => (next: Place) => setPlace(old => old.courseId === next.courseId && old.weekId === next.weekId ? old : next), []);
+  const scene = useMemo(
+    () => ({ courseId: place.courseId, weekId: /^\/weeks\//.test(pathname) ? place.weekId : undefined, workId }),
+    [place, pathname, workId]
+  );
+  const keep = useMemo(
+    () => (next: Place) => setPlace(old => (old.courseId === next.courseId && old.weekId === next.weekId ? old : next)),
+    []
+  );
   return (
     <MotionConfig reducedMotion="user">
       <PlaceContext value={keep}>
-        <AssistantProvider scene={scene}><PaletteProvider><TabsContext value={hideTabs}><CrowdedContext value={setCrowded}>
-          <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] md:flex-row">
-            {!phone && <Sidebar place={place} courses={courses} crowded={crowded} />}
-            <Broken at={pathname}><Outlet /></Broken>
-            <AssistantPanel />
-            {phone && !tabsHidden && <TabBar />}
-          </div>
-        </CrowdedContext></TabsContext></PaletteProvider></AssistantProvider>
+        <AssistantProvider scene={scene}>
+          <PaletteProvider>
+            <TabsContext value={hideTabs}>
+              <CrowdedContext value={setCrowded}>
+                <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] md:flex-row">
+                  {!phone && <Sidebar place={place} courses={courses} crowded={crowded} />}
+                  <Broken at={pathname}>
+                    <Outlet />
+                  </Broken>
+                  <AssistantPanel />
+                  {phone && !tabsHidden && <TabBar />}
+                </div>
+              </CrowdedContext>
+            </TabsContext>
+          </PaletteProvider>
+        </AssistantProvider>
       </PlaceContext>
     </MotionConfig>
   );

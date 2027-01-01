@@ -1,7 +1,10 @@
 import type { AnswerValue } from '../../../shared/questions';
 import { ApiError } from './api';
 
-export interface Change { answer?: AnswerValue; flagged?: boolean }
+export interface Change {
+  answer?: AnswerValue;
+  flagged?: boolean;
+}
 export type SaveState = 'saved' | 'saving' | 'waiting';
 
 interface Options {
@@ -37,19 +40,28 @@ export class Saver {
     try {
       const old = JSON.parse(options.store?.getItem(options.key) ?? '[]') as [number, Change][];
       for (const [position, change] of old) this.pending.set(position, change);
-    } catch { /* nothing usable was written down */ }
+    } catch {
+      /* nothing usable was written down */
+    }
     if (this.pending.size) void this.flush();
   }
 
   /** Changes that the server does not have yet. */
-  get unsent(): ReadonlyMap<number, Change> { return new Map([...this.refused, ...this.pending]); }
+  get unsent(): ReadonlyMap<number, Change> {
+    return new Map([...this.refused, ...this.pending]);
+  }
   /** The questions whose answers the server does not take as they are. */
-  get refusedAt(): number[] { return [...this.refused.keys()].filter(position => !this.pending.has(position)); }
+  get refusedAt(): number[] {
+    return [...this.refused.keys()].filter(position => !this.pending.has(position));
+  }
 
   add(position: number, change: Change, delay = 0) {
     if (this.stopped) return;
     const old = this.refused.get(position);
-    if (old) { this.refused.delete(position); this.options.onRefused(position, null); }
+    if (old) {
+      this.refused.delete(position);
+      this.options.onRefused(position, null);
+    }
     this.pending.set(position, { ...old, ...this.pending.get(position), ...change });
     this.write();
     this.options.onState('saving');
@@ -60,7 +72,9 @@ export class Saver {
   /** Sends everything now. Resolves when all is sent or when the server cannot be reached. */
   flush = (): Promise<void> => {
     clearTimeout(this.timer);
-    this.running ??= this.run().finally(() => { this.running = null; });
+    this.running ??= this.run().finally(() => {
+      this.running = null;
+    });
     return this.running;
   };
 
@@ -102,7 +116,8 @@ export class Saver {
         }
         this.failures += 1;
         this.options.onState('waiting');
-        if (!this.stopped) this.timer = setTimeout(() => void this.flush(), Math.min(15_000, 1000 * 2 ** (this.failures - 1)));
+        if (!this.stopped)
+          this.timer = setTimeout(() => void this.flush(), Math.min(15_000, 1000 * 2 ** (this.failures - 1)));
         return;
       }
       this.failures = 0;
@@ -118,6 +133,8 @@ export class Saver {
       const unsent = this.unsent;
       if (unsent.size) this.options.store?.setItem(this.options.key, JSON.stringify([...unsent]));
       else this.options.store?.removeItem(this.options.key);
-    } catch { /* the storage is full or switched off */ }
+    } catch {
+      /* the storage is full or switched off */
+    }
   }
 }

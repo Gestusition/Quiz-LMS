@@ -3,7 +3,8 @@ import { Client } from 'pg';
 /** Empties the database for the browser tests, fills it with the demo and starts the server. */
 const url = new URL(process.env.DATABASE_URL!);
 const name = url.pathname.slice(1);
-if (!/^[a-z_]*e2e$/.test(name)) throw new Error('The browser tests need a database whose name ends in e2e, because they empty it.');
+if (!/^[a-z_]*e2e$/.test(name))
+  throw new Error('The browser tests need a database whose name ends in e2e, because they empty it.');
 url.pathname = '/postgres';
 const client = new Client({ connectionString: url.href });
 await client.connect();

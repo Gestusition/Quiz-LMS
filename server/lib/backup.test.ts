@@ -69,10 +69,14 @@ test('a backup that fails leaves nothing behind that looks like one', async () =
   try {
     config.databaseUrl = databaseUrl.replace(databaseName, 'not_there');
     await expect(backUp('night', to, 14)).rejects.toThrow('not_there');
-  } finally { config.databaseUrl = databaseUrl; }
+  } finally {
+    config.databaseUrl = databaseUrl;
+  }
   expect([await listBackups(to), (await lastBackup(to))!.ok]).toEqual([[], false]);
   const admin = await signedIn('admin');
-  expect((await admin.get('/overview')).body.findings.map((row: { title: string }) => row.title)).toContain('There are no backups');
+  expect((await admin.get('/overview')).body.findings.map((row: { title: string }) => row.title)).toContain(
+    'There are no backups'
+  );
 });
 
 test('the night is counted in the time of the school', () => {
@@ -84,7 +88,9 @@ test('the night is counted in the time of the school', () => {
 test('an error that nobody expected gets a number, and its log holds no personal data', async () => {
   const lines: string[] = [];
   const old = console.error;
-  console.error = line => { lines.push(String(line)); };
+  console.error = line => {
+    lines.push(String(line));
+  };
   try {
     await db.execute(sql`alter table terms rename to terms_away`);
     const admin = await signedIn('admin', { name: 'Secret Name' });
@@ -94,7 +100,13 @@ test('an error that nobody expected gets a number, and its log holds no personal
     const line = JSON.parse(lines.find(text => text.includes(reference) && text.includes('"error"'))!);
     expect(line).toMatchObject({ level: 'error', where: 'GET /school', message: 'relation "terms" does not exist' });
     // The values of a query, such as a name or an answer, stand in the error of the database library.
-    const error = await db.insert(users).values({ role: 'student', name: 'Secret Name', number: admin.user.number }).then(() => null, (problem: Error) => problem);
+    const error = await db
+      .insert(users)
+      .values({ role: 'student', name: 'Secret Name', number: admin.user.number })
+      .then(
+        () => null,
+        (problem: Error) => problem
+      );
     expect(error!.message).toContain('Secret Name');
     report('a test', error);
   } finally {

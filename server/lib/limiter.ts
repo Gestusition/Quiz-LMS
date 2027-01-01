@@ -4,13 +4,20 @@ import { AppError } from './errors';
 export class FailureLimiter {
   private readonly failures = new Map<string, { count: number; until: number }>();
 
-  constructor(private readonly max: number, private readonly windowMs: number) {}
+  constructor(
+    private readonly max: number,
+    private readonly windowMs: number
+  ) {}
 
   check(key: string) {
     const entry = this.failures.get(key);
     if (!entry || entry.until <= Date.now() || entry.count < this.max) return;
     const minutes = Math.ceil((entry.until - Date.now()) / 60_000);
-    throw new AppError(429, 'too_many', `Too many wrong tries. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`);
+    throw new AppError(
+      429,
+      'too_many',
+      `Too many wrong tries. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`
+    );
   }
 
   fail(key: string) {

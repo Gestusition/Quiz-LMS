@@ -10,8 +10,16 @@ export type DraftStatus = { state: 'saved' | 'saving' } | { state: 'failed'; mes
 export function useDraft<T extends object>(initial: T, save: (draft: T) => Promise<unknown>, delay = 700) {
   const [draft, setDraft] = useState(initial);
   const [status, setStatus] = useState<DraftStatus>({ state: 'saved' });
-  const box = useRef({ latest: initial, saved: JSON.stringify(initial), running: false, timer: undefined as ReturnType<typeof setTimeout> | undefined, save });
-  useEffect(() => { box.current.save = save; });
+  const box = useRef({
+    latest: initial,
+    saved: JSON.stringify(initial),
+    running: false,
+    timer: undefined as ReturnType<typeof setTimeout> | undefined,
+    save
+  });
+  useEffect(() => {
+    box.current.save = save;
+  });
 
   const flush = useCallback(async () => {
     const own = box.current;
@@ -33,20 +41,31 @@ export function useDraft<T extends object>(initial: T, save: (draft: T) => Promi
     }
   }, []);
 
-  const change = useCallback((patch: Partial<T>) => {
-    const own = box.current;
-    own.latest = { ...own.latest, ...patch };
-    setDraft(own.latest);
-    clearTimeout(own.timer);
-    own.timer = setTimeout(() => void flush(), delay);
-  }, [delay, flush]);
+  const change = useCallback(
+    (patch: Partial<T>) => {
+      const own = box.current;
+      own.latest = { ...own.latest, ...patch };
+      setDraft(own.latest);
+      clearTimeout(own.timer);
+      own.timer = setTimeout(() => void flush(), delay);
+    },
+    [delay, flush]
+  );
 
   useEffect(() => {
     const own = box.current;
-    const warn = (event: BeforeUnloadEvent) => { if (JSON.stringify(own.latest) !== own.saved) { void flush(); event.preventDefault(); } };
+    const warn = (event: BeforeUnloadEvent) => {
+      if (JSON.stringify(own.latest) !== own.saved) {
+        void flush();
+        event.preventDefault();
+      }
+    };
     addEventListener('beforeunload', warn);
     // Somebody who leaves the page right after typing has not lost the last words.
-    return () => { removeEventListener('beforeunload', warn); void flush(); };
+    return () => {
+      removeEventListener('beforeunload', warn);
+      void flush();
+    };
   }, [flush]);
 
   return { draft, change, status, flush };

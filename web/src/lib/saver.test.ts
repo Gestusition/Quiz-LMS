@@ -4,17 +4,38 @@ import { Saver, type Change } from './saver';
 
 const memory = () => {
   const values = new Map<string, string>();
-  return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => void values.set(key, value), removeItem: (key: string) => void values.delete(key) };
+  return {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => void values.set(key, value),
+    removeItem: (key: string) => void values.delete(key)
+  };
 };
 const make = (send: (position: number, change: Change) => Promise<unknown>, store = memory()) => {
   const states: string[] = [];
   const closed: ApiError[] = [];
   const refused: [number, string | null][] = [];
-  return { saver: new Saver({ send, store, key: 'a', onState: state => states.push(state), onClosed: error => closed.push(error), onRefused: (...row) => refused.push(row) }), states, closed, refused, store };
+  return {
+    saver: new Saver({
+      send,
+      store,
+      key: 'a',
+      onState: state => states.push(state),
+      onClosed: error => closed.push(error),
+      onRefused: (...row) => refused.push(row)
+    }),
+    states,
+    closed,
+    refused,
+    store
+  };
 };
 
-beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { vi.useRealTimers(); });
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('Saver', () => {
   test('typing sends only the last text', async () => {
@@ -29,7 +50,14 @@ describe('Saver', () => {
   test('a newer answer that arrives while the older one is on its way is sent after it', async () => {
     const order: unknown[] = [];
     let finish = () => {};
-    const { saver } = make((_position, change) => { order.push(change.answer); return order.length === 1 ? new Promise<void>(done => { finish = done; }) : Promise.resolve(); });
+    const { saver } = make((_position, change) => {
+      order.push(change.answer);
+      return order.length === 1
+        ? new Promise<void>(done => {
+            finish = done;
+          })
+        : Promise.resolve();
+    });
     saver.add(1, { answer: 'a' });
     await vi.advanceTimersByTimeAsync(1);
     saver.add(1, { answer: 'b' });
@@ -53,7 +81,10 @@ describe('Saver', () => {
     expect(states.at(-1)).toBe('waiting');
     online = true;
     await vi.advanceTimersByTimeAsync(15_000);
-    expect(sent).toEqual([[1, 'a'], [2, 'b']]);
+    expect(sent).toEqual([
+      [1, 'a'],
+      [2, 'b']
+    ]);
     expect(states.at(-1)).toBe('saved');
   });
 
@@ -79,15 +110,27 @@ describe('Saver', () => {
 
   test('one answer that the server refuses does not hold up the others, and stays until a better one comes', async () => {
     const sent: unknown[] = [];
-    const { saver, refused, closed, states, store } = make(async (position, change) => { if (change.answer === 'too long') throw new ApiError(400, 'invalid', 'Too long.'); sent.push([position, change]); });
+    const { saver, refused, closed, states, store } = make(async (position, change) => {
+      if (change.answer === 'too long') throw new ApiError(400, 'invalid', 'Too long.');
+      sent.push([position, change]);
+    });
     saver.add(1, { answer: 'too long', flagged: true });
     saver.add(2, { answer: 'b' });
     await vi.advanceTimersByTimeAsync(10);
     expect([sent, refused, closed, states.at(-1)]).toEqual([[[2, { answer: 'b' }]], [[1, 'Too long.']], [], 'saved']);
-    expect([saver.refusedAt, [...saver.unsent.keys()], store.getItem('a')]).toEqual([[1], [1], expect.stringContaining('too long')]);
+    expect([saver.refusedAt, [...saver.unsent.keys()], store.getItem('a')]).toEqual([
+      [1],
+      [1],
+      expect.stringContaining('too long')
+    ]);
     saver.add(1, { answer: 'short' });
     await vi.advanceTimersByTimeAsync(10);
-    expect([sent.at(-1), refused.at(-1), saver.refusedAt, store.getItem('a')]).toEqual([[1, { answer: 'short', flagged: true }], [1, null], [], null]);
+    expect([sent.at(-1), refused.at(-1), saver.refusedAt, store.getItem('a')]).toEqual([
+      [1, { answer: 'short', flagged: true }],
+      [1, null],
+      [],
+      null
+    ]);
   });
 
   test('somebody who is signed out loses nothing: the answers go out after signing in again', async () => {
@@ -100,6 +143,9 @@ describe('Saver', () => {
     const send = vi.fn().mockResolvedValue(undefined);
     make(send, store);
     await vi.advanceTimersByTimeAsync(10);
-    expect(send.mock.calls).toEqual([[1, { answer: 'a' }], [2, { answer: 'b' }]]);
+    expect(send.mock.calls).toEqual([
+      [1, { answer: 'a' }],
+      [2, { answer: 'b' }]
+    ]);
   });
 });

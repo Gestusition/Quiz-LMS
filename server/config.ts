@@ -9,7 +9,10 @@ if (production && !env.DATABASE_URL) throw new Error('DATABASE_URL is missing.')
 const weak = ['', 'quiz', 'postgres', 'password', 'admin'];
 if (production && env.DATABASE_URL && URL.canParse(env.DATABASE_URL)) {
   const { password, hostname } = new URL(env.DATABASE_URL);
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(hostname) && weak.includes(decodeURIComponent(password))) throw new Error('The password of the database is one that everybody knows. Run ./setup.sh, which makes a safe one.');
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(hostname) && weak.includes(decodeURIComponent(password)))
+    throw new Error(
+      'The password of the database is one that everybody knows. Run ./setup.sh, which makes a safe one.'
+    );
 }
 
 export const config = {

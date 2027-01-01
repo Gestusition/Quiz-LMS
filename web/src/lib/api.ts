@@ -2,7 +2,12 @@ import { QueryClient } from '@tanstack/react-query';
 import { sebHeaders } from './seb';
 
 export class ApiError extends Error {
-  constructor(readonly status: number, readonly code: string, message: string, readonly fields: Record<string, string> = {}) {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly fields: Record<string, string> = {}
+  ) {
     super(message);
   }
 }
@@ -17,7 +22,9 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
   try {
     response = await fetch(`/api${path}`, {
       // A page that closes may still finish small requests. Browsers refuse large ones of this kind.
-      method, signal: signal ?? (form ? undefined : AbortSignal.timeout(TIMEOUT_MS)), keepalive: method === 'PUT' && typeof text === 'string' && text.length < 15_000,
+      method,
+      signal: signal ?? (form ? undefined : AbortSignal.timeout(TIMEOUT_MS)),
+      keepalive: method === 'PUT' && typeof text === 'string' && text.length < 15_000,
       headers: { ...(body !== undefined && !form && { 'Content-Type': 'application/json' }), ...sebHeaders() },
       body: text
     });
@@ -28,7 +35,12 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
   const data = await response.json().catch(() => undefined);
   if (response.ok) return data as T;
   const problem = data?.error;
-  throw new ApiError(response.status, problem?.code ?? 'server', problem?.message ?? 'Something went wrong. Please try again.', problem?.fields);
+  throw new ApiError(
+    response.status,
+    problem?.code ?? 'server',
+    problem?.message ?? 'Something went wrong. Please try again.',
+    problem?.fields
+  );
 }
 
 export const api = {
@@ -54,4 +66,5 @@ export const client = new QueryClient({
 export const refresh = (...paths: string[]) =>
   client.invalidateQueries({ predicate: ({ queryKey }) => paths.some(path => String(queryKey[0]).startsWith(path)) });
 
-export const messageOf = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+export const messageOf = (error: unknown) =>
+  error instanceof Error ? error.message : 'Something went wrong. Please try again.';

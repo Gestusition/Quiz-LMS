@@ -30,8 +30,10 @@ interface Context<P, Q, B, U> {
 
 /** A request handler that checks access and input, and answers with what the function returns. */
 export function route<
-  P extends ZodType | undefined = undefined, Q extends ZodType | undefined = undefined,
-  B extends ZodType | undefined = undefined, const A extends Access = 'signed-in'
+  P extends ZodType | undefined = undefined,
+  Q extends ZodType | undefined = undefined,
+  B extends ZodType | undefined = undefined,
+  const A extends Access = 'signed-in'
 >(
   options: Options<P, Q, B> & { access?: A },
   run: (context: Context<P, Q, B, A extends 'public' ? CurrentUser | undefined : CurrentUser>) => unknown,
@@ -48,12 +50,14 @@ export function route<
       const roles = Array.isArray(access) ? access : [access];
       if (access !== 'signed-in' && !roles.includes(user.role)) throw forbidden();
     }
-    limit?.take(user ? `${user.id}` : req.ip ?? '');
+    limit?.take(user ? `${user.id}` : (req.ip ?? ''));
     const result = await run({
       params: params ? params.parse(req.params) : {},
       query: query ? query.parse(req.query) : {},
       body: body ? body.parse(req.body ?? {}) : undefined,
-      user, req, res
+      user,
+      req,
+      res
     } as never);
     if (then === 'next') return next();
     if (res.headersSent) return;
@@ -64,11 +68,20 @@ export function route<
 }
 
 /** What a handler checks. The description of the API is made from this, so it cannot fall behind. */
-export interface About { access: Access; params?: ZodType; query?: ZodType; body?: ZodType; status: number; rate?: [burst: number, perMinute: number] }
+export interface About {
+  access: Access;
+  params?: ZodType;
+  query?: ZodType;
+  body?: ZodType;
+  status: number;
+  rate?: [burst: number, perMinute: number];
+}
 
 export const idParam = z.object({ id: z.coerce.number().int().positive() });
 export const text = (max: number) => z.string().trim().max(max, `Use at most ${max} characters.`);
 export const required = (max: number, message = 'Please fill this in.') => text(max).min(1, message);
 /** A moment with its time zone. A time without one would mean something else on every computer. */
-export const moment = z.iso.datetime({ offset: true, error: 'Give the time together with its time zone.' }).transform(value => new Date(value));
+export const moment = z.iso
+  .datetime({ offset: true, error: 'Give the time together with its time zone.' })
+  .transform(value => new Date(value));
 export const day = z.iso.date('Give a date such as 2027-01-08.');

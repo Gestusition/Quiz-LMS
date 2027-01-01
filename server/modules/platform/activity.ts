@@ -26,30 +26,50 @@ const listActivity = async (query: z.infer<typeof listQuery>) => {
   const { timeZone } = await getSettings();
   const rows = await db
     .select({
-      id: activity.id, action: activity.action, target: activity.target, targetId: activity.targetId,
-      before: activity.before, after: activity.after, at: activity.createdAt, actorId: activity.actorId, actor: users.name, picture: users.picture
+      id: activity.id,
+      action: activity.action,
+      target: activity.target,
+      targetId: activity.targetId,
+      before: activity.before,
+      after: activity.after,
+      at: activity.createdAt,
+      actorId: activity.actorId,
+      actor: users.name,
+      picture: users.picture
     })
-    .from(activity).leftJoin(users, eq(users.id, activity.actorId))
-    .where(and(
-      query.q ? ilike(activity.action, `%${query.q.replace(/[\\%_]/g, '\\$&')}%`) : undefined,
-      query.target ? eq(activity.target, query.target) : query.actorId ? undefined : notInArray(activity.target, DAILY),
-      query.targetId ? eq(activity.targetId, query.targetId) : undefined,
-      query.actorId ? eq(activity.actorId, query.actorId) : undefined,
-      query.on ? sql`(${activity.createdAt} at time zone ${timeZone})::date = ${query.on}::date` : undefined,
-      query.before ? lt(activity.id, query.before) : undefined
-    ))
-    .orderBy(desc(activity.id)).limit(size + 1);
+    .from(activity)
+    .leftJoin(users, eq(users.id, activity.actorId))
+    .where(
+      and(
+        query.q ? ilike(activity.action, `%${query.q.replace(/[\\%_]/g, '\\$&')}%`) : undefined,
+        query.target
+          ? eq(activity.target, query.target)
+          : query.actorId
+            ? undefined
+            : notInArray(activity.target, DAILY),
+        query.targetId ? eq(activity.targetId, query.targetId) : undefined,
+        query.actorId ? eq(activity.actorId, query.actorId) : undefined,
+        query.on ? sql`(${activity.createdAt} at time zone ${timeZone})::date = ${query.on}::date` : undefined,
+        query.before ? lt(activity.id, query.before) : undefined
+      )
+    )
+    .orderBy(desc(activity.id))
+    .limit(size + 1);
   return { items: rows.slice(0, size), more: rows.length > size };
 };
 export type ActivityPage = Awaited<ReturnType<typeof listActivity>>;
 
-export const activityRoutes = Router()
-  .get('/activity', route({ access: 'admin', query: listQuery }, ({ query }) => listActivity(query)));
+export const activityRoutes = Router().get(
+  '/activity',
+  route({ access: 'admin', query: listQuery }, ({ query }) => listActivity(query))
+);
 
 /** Nobody needs to know for ever who changed what. */
 export async function tidyLog() {
   const before = (days: number) => new Date(Date.now() - days * 86_400_000);
   await db.delete(activity).where(lt(activity.createdAt, before(config.logDays)));
-  await db.delete(activity).where(and(inArray(activity.target, DAILY), lt(activity.createdAt, before(Math.min(90, config.logDays)))));
+  await db
+    .delete(activity)
+    .where(and(inArray(activity.target, DAILY), lt(activity.createdAt, before(Math.min(90, config.logDays)))));
   await db.delete(imports).where(lt(imports.createdAt, before(config.logDays)));
 }

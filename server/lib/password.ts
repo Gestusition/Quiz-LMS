@@ -19,8 +19,9 @@ export const checkPassword = (password: string, person: { name: string; number: 
   if (password.length < 10) throw refuse('Use at least 10 characters.');
   if (password.length > 200) throw refuse('Use at most 200 characters.');
   if (COMMON.test(password)) throw refuse('This password is too easy to guess.');
-  const own = [person.number, person.email?.split('@')[0], ...person.name.split(/\s+/)]
-    .filter((word): word is string => Boolean(word && word.length > 3));
+  const own = [person.number, person.email?.split('@')[0], ...person.name.split(/\s+/)].filter((word): word is string =>
+    Boolean(word && word.length > 3)
+  );
   const rest = own.reduce((text, word) => text.replaceAll(word.toLowerCase(), ''), password.toLowerCase());
   if (rest.length < 6) throw refuse('Do not build the password from your name, number or email.');
 };

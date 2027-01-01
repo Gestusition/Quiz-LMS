@@ -6,11 +6,21 @@ import { route, required, text } from '../../lib/route';
 import { record } from './record';
 
 const isZone = (zone: string) => {
-  try { return Boolean(new Intl.DateTimeFormat('en', { timeZone: zone })); } catch { return false; }
+  try {
+    return Boolean(new Intl.DateTimeFormat('en', { timeZone: zone }));
+  } catch {
+    return false;
+  }
 };
 
-export const letterSteps = z.array(z.object({ letter: required(6), from: z.number().min(0).max(100) })).min(1).max(20)
-  .refine(list => new Set(list.map(step => step.from)).size === list.length, 'Two letters start at the same percentage.')
+export const letterSteps = z
+  .array(z.object({ letter: required(6), from: z.number().min(0).max(100) }))
+  .min(1)
+  .max(20)
+  .refine(
+    list => new Set(list.map(step => step.from)).size === list.length,
+    'Two letters start at the same percentage.'
+  )
   .refine(list => list.some(step => step.from === 0), 'One letter has to start at zero.');
 
 const shape = z.object({
@@ -24,12 +34,26 @@ const shape = z.object({
 export type Settings = z.infer<typeof shape>;
 
 const DEFAULTS: Settings = {
-  schoolName: 'Quiz LMS', timeZone: 'Europe/Istanbul', maintenance: { on: false, message: '' },
-  letters: [['AA', 90], ['BA', 85], ['BB', 80], ['CB', 75], ['CC', 70], ['DC', 65], ['DD', 60], ['FD', 50], ['FF', 0]].map(([letter, from]) => ({ letter, from })) as Settings['letters']
+  schoolName: 'Quiz LMS',
+  timeZone: 'Europe/Istanbul',
+  maintenance: { on: false, message: '' },
+  letters: [
+    ['AA', 90],
+    ['BA', 85],
+    ['BB', 80],
+    ['CB', 75],
+    ['CC', 70],
+    ['DC', 65],
+    ['DD', 60],
+    ['FD', 50],
+    ['FF', 0]
+  ].map(([letter, from]) => ({ letter, from })) as Settings['letters']
 };
 
 let cached: { value: Settings; until: number } | null = null;
-export const forgetSettings = () => { cached = null; };
+export const forgetSettings = () => {
+  cached = null;
+};
 
 /** Read on every request, so it is kept for a few seconds. */
 export async function getSettings(): Promise<Settings> {
@@ -41,15 +65,24 @@ export async function getSettings(): Promise<Settings> {
 }
 
 export const settingsRoutes = Router()
-  .get('/settings', route({ access: 'admin' }, () => getSettings()))
-  .patch('/settings', route({ access: 'admin', body: shape.partial() }, async ({ body, user }) => {
-    const before = await getSettings();
-    await db.transaction(async tx => {
-      for (const [key, value] of Object.entries(body)) {
-        await tx.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } });
-      }
-      await record(tx, user.id, 'changed the settings', 'settings', null, before, { ...before, ...body });
-    });
-    forgetSettings();
-    return getSettings();
-  }));
+  .get(
+    '/settings',
+    route({ access: 'admin' }, () => getSettings())
+  )
+  .patch(
+    '/settings',
+    route({ access: 'admin', body: shape.partial() }, async ({ body, user }) => {
+      const before = await getSettings();
+      await db.transaction(async tx => {
+        for (const [key, value] of Object.entries(body)) {
+          await tx
+            .insert(settings)
+            .values({ key, value })
+            .onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } });
+        }
+        await record(tx, user.id, 'changed the settings', 'settings', null, before, { ...before, ...body });
+      });
+      forgetSettings();
+      return getSettings();
+    })
+  );

@@ -26,23 +26,44 @@ test('every part is in the list and has a public face', () => {
 
 test('a part uses another one only through its index, and only in one direction', async () => {
   const wrong: string[] = [];
-  for (const file of files) for (const { type, target } of await importsOf(file)) {
-    const [from, to] = [partOf(file), partOf(target)];
-    if (from === to) { if (target === to) wrong.push(`${file} uses the index of its own part`); continue; }
-    if (target !== to) wrong.push(`${file} reaches into ${target}`);
-    // Types are gone when the program runs, so they may point anywhere.
-    if (!type && ORDER.indexOf(to) >= ORDER.indexOf(from)) wrong.push(`${file} may not use ${to}`);
-  }
+  for (const file of files)
+    for (const { type, target } of await importsOf(file)) {
+      const [from, to] = [partOf(file), partOf(target)];
+      if (from === to) {
+        if (target === to) wrong.push(`${file} uses the index of its own part`);
+        continue;
+      }
+      if (target !== to) wrong.push(`${file} reaches into ${target}`);
+      // Types are gone when the program runs, so they may point anywhere.
+      if (!type && ORDER.indexOf(to) >= ORDER.indexOf(from)) wrong.push(`${file} may not use ${to}`);
+    }
   expect(wrong).toEqual([]);
 });
 
 test('no two files need each other', async () => {
-  const needs = new Map(await Promise.all(files.map(async file => [file, (await importsOf(file)).filter(row => !row.type).map(({ target }) => existsSync(path.join(MODULES, `${target}.ts`)) ? `${target}.ts` : `${target}/index.ts`)] as const)));
+  const needs = new Map(
+    await Promise.all(
+      files.map(
+        async file =>
+          [
+            file,
+            (await importsOf(file))
+              .filter(row => !row.type)
+              .map(({ target }) =>
+                existsSync(path.join(MODULES, `${target}.ts`)) ? `${target}.ts` : `${target}/index.ts`
+              )
+          ] as const
+      )
+    )
+  );
   const done = new Set<string>();
   const visit = (file: string, trail: string[]): string[] | null => {
     if (trail.includes(file)) return [...trail.slice(trail.indexOf(file)), file];
     if (done.has(file)) return null;
-    for (const next of needs.get(file) ?? []) { const circle = visit(next, [...trail, file]); if (circle) return circle; }
+    for (const next of needs.get(file) ?? []) {
+      const circle = visit(next, [...trail, file]);
+      if (circle) return circle;
+    }
     done.add(file);
     return null;
   };
@@ -52,7 +73,11 @@ test('no two files need each other', async () => {
 test('the tables of a part are in one file, and everybody imports them from the index', async () => {
   const wrong = [];
   for (const file of new Bun.Glob('**/*.ts').scanSync(import.meta.dir)) {
-    if (!file.startsWith('db/') && /from '[^']*db\/schema\//.test(await Bun.file(path.join(import.meta.dir, file)).text())) wrong.push(file);
+    if (
+      !file.startsWith('db/') &&
+      /from '[^']*db\/schema\//.test(await Bun.file(path.join(import.meta.dir, file)).text())
+    )
+      wrong.push(file);
   }
   expect(wrong).toEqual([]);
 });

@@ -3,7 +3,10 @@ import { course, person, signedIn, term } from '../../test/harness';
 import { db } from '../../db';
 import { courseMembers, work } from '../../db/schema';
 
-interface Row { key: string; level: string }
+interface Row {
+  key: string;
+  level: string;
+}
 test('the overview names what is wrong right now, and forgets it when it is repaired', async () => {
   const [admin, teacher] = await Promise.all([signedIn('admin'), signedIn('teacher')]);
   const keys = async () => (await admin.get('/overview')).body.findings.map((row: Row) => row.key) as string[];
