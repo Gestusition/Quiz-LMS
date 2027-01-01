@@ -166,7 +166,10 @@ export function ActivityLog() {
                             <b className="font-medium">{`${row.actor ?? 'Somebody who left'} `}</b>
                           )}
                           {to && !row.action.startsWith('deleted') ? (
-                            <Link to={to} className="text-soft hover:text-foreground hover:underline">
+                            <Link
+                              to={to}
+                              className="text-soft underline decoration-thumb underline-offset-4 hover:text-foreground hover:underline"
+                            >
                               {sentence(row)}
                             </Link>
                           ) : (

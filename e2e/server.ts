@@ -1,4 +1,5 @@
 import { Client } from 'pg';
+import { startModel } from './model';
 
 /** Empties the database for the browser tests, fills it with the demo and starts the server. */
 const url = new URL(process.env.DATABASE_URL!);
@@ -15,3 +16,4 @@ await client.end();
 const demo = Bun.spawnSync(['bun', 'server/demo.ts'], { stdout: 'inherit', stderr: 'inherit' });
 if (demo.exitCode) process.exit(demo.exitCode);
 await import('../server/index');
+startModel(4174);

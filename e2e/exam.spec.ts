@@ -1,27 +1,8 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, startQuiz, STUDENT, TEACHER, test } from './school';
 
-const PASSWORD = 'demo school 2027';
-async function signedIn(
-  browser: Browser,
-  login: string,
-  options: Parameters<Browser['newContext']>[0] = {}
-): Promise<Page> {
-  const context = await browser.newContext(options);
-  const page = await context.newPage();
-  const problems: string[] = [];
-  page.on('pageerror', error => problems.push(error.message));
-  page.on('close', () => expect(problems).toEqual([]));
-  await page.goto('/');
-  await page.getByLabel('Student number or email').fill(login);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('navigation', { name: 'Menu' })).toBeVisible();
-  return page;
-}
-
-test('a teacher makes a quiz, a student takes it, and the grade comes back', async ({ browser }) => {
+test('a teacher makes a quiz, a student takes it, and the grade comes back', async ({ as }) => {
   const title = `Browser quiz ${Date.now() % 1e6}`;
-  const teacher = await signedIn(browser, 'deniz.karaca');
+  const teacher = (await as(TEACHER)).page;
   await teacher.goto('/courses/1?tab=work');
   await teacher.getByRole('button', { name: 'Quiz, worksheet or reading' }).click();
   await teacher.getByRole('dialog').getByLabel('Title').fill(title);
@@ -30,6 +11,8 @@ test('a teacher makes a quiz, a student takes it, and the grade comes back', asy
   const work = new URL(teacher.url()).pathname;
 
   await teacher.getByRole('link', { name: 'Write a question' }).first().click();
+  // The page before has a field for a question as well.
+  await teacher.waitForURL(/questions\/new/);
   await teacher.getByLabel('Question', { exact: true }).fill('What is $1/2 + 1/4$?');
   await teacher.getByLabel('Kind of question').click();
   await teacher.getByRole('option', { name: 'Number' }).click();
@@ -37,6 +20,8 @@ test('a teacher makes a quiz, a student takes it, and the grade comes back', asy
   await teacher.getByRole('button', { name: 'Add to the quiz' }).click();
   await teacher.waitForURL(/\?question/);
   await teacher.getByRole('link', { name: 'Write a question' }).first().click();
+  // The page before has a field for a question as well.
+  await teacher.waitForURL(/questions\/new/);
   await teacher.getByLabel('Question', { exact: true }).fill('Why can nobody divide by zero?');
   await teacher.getByLabel('Kind of question').click();
   await teacher.getByRole('option', { name: 'Essay' }).click();
@@ -48,7 +33,7 @@ test('a teacher makes a quiz, a student takes it, and the grade comes back', asy
   await teacher.getByRole('button', { name: 'Publish' }).click();
   await expect(teacher.getByText('Published. Students see it now.')).toBeVisible();
 
-  const student = await signedIn(browser, '20260114');
+  const student = (await as(STUDENT)).page;
   await student.goto(work);
   await student.getByRole('button', { name: /^(Start|Go on)$/ }).click();
   await student.waitForURL(/\/exam\//);
@@ -85,15 +70,11 @@ test('a teacher makes a quiz, a student takes it, and the grade comes back', asy
   await expect(teacher.getByText('Everything here is graded.')).toBeVisible();
   await student.reload();
   await expect(student.getByText('Well put.')).toBeVisible();
-  await teacher.close();
-  await student.close();
 });
 
-test('the exam keeps answers that are given without a connection', async ({ browser }) => {
-  const student = await signedIn(browser, '20260114');
-  await student.goto('/work/3');
-  await student.getByRole('button', { name: /^(Start|Go on)$/ }).click();
-  await student.waitForURL(/\/exam\//);
+test('the exam keeps answers that are given without a connection', async ({ as }) => {
+  const student = (await as(STUDENT)).page;
+  await startQuiz(student, 3);
   const first = student
     .getByRole('radio')
     .or(student.getByRole('checkbox'))
@@ -132,18 +113,17 @@ test('the exam keeps answers that are given without a connection', async ({ brow
   await sent;
 });
 
-test('the window for search finds a week by keyboard, and the menu works on a phone', async ({ browser }) => {
-  const teacher = await signedIn(browser, 'deniz.karaca');
+test('the window for search finds a week by keyboard, and the menu works on a phone', async ({ as }) => {
+  const teacher = (await as(TEACHER)).page;
+  await teacher.goto('/');
+  await teacher.getByRole('navigation', { name: 'Menu' }).waitFor();
   await teacher.keyboard.press('Control+k');
   await teacher.getByRole('combobox', { name: 'Search' }).fill('root finding');
-  await expect(teacher.getByRole('option', { name: /Root finding.*week 13/ })).toBeVisible();
+  await expect(teacher.getByRole('option', { name: /Root finding.*week 13/ }).first()).toBeVisible();
   await teacher.keyboard.press('Enter');
   await expect(teacher).toHaveURL(/\/(work|weeks)\/\d+/);
-  const phone = await signedIn(browser, '20260114', {
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true
-  });
+  const { page: phone } = await as(STUDENT, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await phone.goto('/');
   for (const name of ['Calendar', 'Grades', 'Courses', 'Inbox']) {
     const link = phone.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: new RegExp(name) });
     await link.click();
