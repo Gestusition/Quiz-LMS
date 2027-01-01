@@ -97,6 +97,19 @@ test('the exam keeps answers that are given without a connection', async ({ brow
   await expect(student.getByText(/not saved yet|no connection/i).first()).toBeVisible({ timeout: 15_000 });
   await student.context().setOffline(false);
   await expect(student.getByText('Saved')).toBeVisible({ timeout: 20_000 });
+
+  // Somebody else ends the session in the middle of the exam. The answer waits in the browser and goes out afterwards.
+  const text = student.getByRole('textbox', { name: 'Your answer', exact: true });
+  while (!(await text.isVisible())) { if (!(await next.isVisible())) return; await next.click(); }
+  await student.context().clearCookies();
+  await text.fill('kept in the browser');
+  await expect(student.getByRole('heading', { name: 'Sign in' })).toBeVisible({ timeout: 15_000 });
+  await student.getByLabel('Student number or email').fill('20260114');
+  await student.getByLabel('Password', { exact: true }).fill('demo school 2027');
+  const sent = student.waitForResponse(response => response.request().method() === 'PUT' && response.request().postData()?.includes('kept in the browser') === true && response.ok());
+  await student.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await student.getByRole('link', { name: 'Go on' }).click();
+  await sent;
 });
 
 test('the window for search finds a week by keyboard, and the menu works on a phone', async ({ browser }) => {

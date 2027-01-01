@@ -69,6 +69,8 @@ function Running({ attempt }: { attempt: Attempt }) {
   const offset = useMemo(() => Date.parse(attempt.now) - Date.now(), [attempt.now]);
   const [endsAt, setEndsAt] = useState(attempt.endsAt ? Date.parse(attempt.endsAt) : null);
   const [state, setState] = useState<SaveState>('saved');
+  /** Answers that the server does not take, with the reason. */
+  const [refused, setRefused] = useState<Record<number, string>>({});
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [list, setList] = useState(false);
@@ -87,7 +89,8 @@ function Running({ attempt }: { attempt: Attempt }) {
   const saver = useMemo(() => new Saver({
     key: `exam-${id}`, store: localStorage,
     send: async (position, change) => { const saved = await api.put<{ savedAt: string | null; endsAt: string | null }>(`/attempts/${id}/items/${position}`, change); setSavedAt(clock(saved.savedAt ?? new Date())); setEndsAt(saved.endsAt ? Date.parse(saved.endsAt) : null); },
-    onState: setState, onRefused: error => void leave(error.message)
+    onState: setState, onRefused: (position, message) => setRefused(({ [position]: _old, ...others }) => message === null ? others : { ...others, [position]: message }),
+    onClosed: error => void leave(error.status === 401 ? 'You are signed out. Your answers are kept in this browser. Sign in and open the quiz again to send them.' : error.message)
   }), [id, leave]);
   useEffect(() => () => saver.stop(), [saver]);
 
@@ -108,11 +111,13 @@ function Running({ attempt }: { attempt: Attempt }) {
   const flag = () => { setGiven(old => ({ ...old, [at]: { ...own, flagged: !own.flagged } })); saver.add(at, { flagged: !own.flagged }); };
   const go = useCallback((to: number) => { if (to < 1 || to > items.length) return; void saver.flush(); setAt(to); setList(false); view.current?.scrollTo({ top: 0 }); }, [items.length, saver]);
 
-  const handIn = useCallback(async (message: string) => {
+  const handIn = useCallback(async (message: string, timeIsOver = false) => {
     setBusy(true);
     try {
       await saver.flush();
-      if (saver.unsent.size) throw new Error('Some answers are not sent yet, because there is no connection. They are kept here. Please try again in a moment.');
+      const [bad] = saver.refusedAt;
+      if (bad && !timeIsOver) { setAt(bad); setAsking(false); throw new Error(`The answer to question ${bad} is not saved yet. Change it first.`); }
+      if (saver.unsent.size > saver.refusedAt.length) throw new Error('Some answers are not sent yet, because there is no connection. They are kept here. Please try again in a moment.');
       await api.post(`/attempts/${id}/hand-in`);
       await leave(message);
     } catch (error) {
@@ -121,7 +126,7 @@ function Running({ attempt }: { attempt: Attempt }) {
     }
   }, [id, leave, saver]);
   // The server takes answers for a few more seconds, so the last one still arrives.
-  const onEnd = useCallback(() => void handIn('The time is over. Your answers have been handed in.'), [handIn]);
+  const onEnd = useCallback(() => void handIn('The time is over. Your answers have been handed in.', true), [handIn]);
 
   useEffect(() => {
     const ping = async () => {
@@ -197,7 +202,7 @@ function Running({ attempt }: { attempt: Attempt }) {
                     <li key={other.position}>
                       <button onClick={() => go(other.position)} aria-current={other.position === at ? 'true' : undefined} className={cn('relative flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring', other.position === at ? 'font-medium' : !text && 'text-muted-foreground hover:text-foreground')}>
                         {other.position === at && <motion.span layoutId="question" transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }} className="absolute inset-0 -z-10 rounded-md bg-accent" />}
-                        <Ring state={text ? 'sent' : 'todo'} label={text ? 'Answered' : 'Empty'} className="md:size-3.5" />Question {other.position}{own.flagged && <Flag aria-label="Marked" className="size-3.5 fill-warn text-warn" />}
+                        <Ring state={refused[other.position] ? 'bad' : text ? 'sent' : 'todo'} label={refused[other.position] ? 'Not saved' : text ? 'Answered' : 'Empty'} className="md:size-3.5" />Question {other.position}{own.flagged && <Flag aria-label="Marked" className="size-3.5 fill-warn text-warn" />}
                         <span className="ml-auto max-w-[70px] truncate text-xs font-normal text-muted-foreground">{text}</span>
                       </button>
                     </li>
@@ -223,7 +228,7 @@ function Running({ attempt }: { attempt: Attempt }) {
                 {phone && <p className="mb-2 flex text-[14px] text-muted-foreground"><span>Question {at} of {items.length}</span><span className="ml-auto">{points(item.points)} {item.points === 1 ? 'point' : 'points'}</span></p>}
                 <Prose className="text-[18px] leading-[27px] font-medium tracking-[-0.01em] text-foreground md:text-[19px] md:leading-[29px]">{item.prompt}</Prose>
                 {item.figure && <Figure figure={item.figure} className="mt-5" />}
-                <div className="mt-5"><AnswerInput content={item.content} answer={own.answer} onChange={answer} /></div>
+                <div className="mt-5"><AnswerInput content={item.content} answer={own.answer} onChange={answer} />{refused[at] && <p role="alert" className="mt-2 text-destructive">This answer is not saved: {refused[at]}</p>}</div>
                 {item.hint && <details className="mt-5 text-soft"><summary className="w-fit cursor-pointer text-muted-foreground hover:text-foreground">Show a hint</summary><Prose className="mt-2">{item.hint}</Prose></details>}
               </motion.div>
             </AnimatePresence>

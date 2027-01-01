@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, integer, pgEnum, pgTable, smallint, text, uniqueIndex, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, pgEnum, pgTable, primaryKey, smallint, text, uniqueIndex, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { id, at, created, updated, lower } from './columns';
 import { work } from './assessment';
 import { courses } from './courses';
@@ -48,6 +48,13 @@ export const sessions = pgTable('sessions', {
   lastSeenAt: created(),
   expiresAt: at().notNull()
 }, t => [index('sessions_user').on(t.userId)]);
+
+/** Browsers where somebody has signed in before. Wrong tries of strangers do not slow these down. */
+export const knownDevices = pgTable('known_devices', {
+  tokenHash: text().notNull(),
+  userId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
+  seenAt: created()
+}, t => [primaryKey({ columns: [t.tokenHash, t.userId] }), index('known_devices_user').on(t.userId)]);
 
 export const signInCodes = pgTable('sign_in_codes', {
   id: id(),

@@ -41,6 +41,8 @@ interface Answer { status: number; body: any; headers: Headers }
 /** Talks to the real server over http and keeps its cookie, as a browser does. */
 export class Browser {
   cookie = '';
+  /** What says that somebody has signed in with this browser before. Only tests about it send it. */
+  device = '';
   constructor(private readonly address = `10.0.0.${Math.ceil(Math.random() * 250)}`) {}
 
   async send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}, signal?: AbortSignal): Promise<Answer> {
@@ -53,8 +55,10 @@ export class Browser {
       },
       body: body === undefined ? undefined : form ? body : JSON.stringify(body)
     });
-    const set = response.headers.get('set-cookie');
-    if (set) this.cookie = /=;|Expires=Thu, 01 Jan 1970/.test(set) ? '' : set.split(';')[0]!;
+    for (const set of response.headers.getSetCookie()) {
+      if (set.startsWith('quiz_device=')) this.device = set.split(';')[0]!;
+      else this.cookie = /=;|Expires=Thu, 01 Jan 1970/.test(set) ? '' : set.split(';')[0]!;
+    }
     const raw = await response.text();
     let parsed: unknown = raw;
     try { parsed = raw ? JSON.parse(raw) : undefined; } catch { /* a file */ }

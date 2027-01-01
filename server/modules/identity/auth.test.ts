@@ -60,7 +60,44 @@ describe('sign-in', () => {
     expect(answers.every(answer => answer.status === 204)).toBe(true);
   });
 
-  test('guessing stops after ten tries, but only for the address that guesses', async () => {
+  test('a browser that is known gets in while somebody guesses from the same network, and a code works everywhere', async () => {
+    const own = await signedIn('student');
+    await own.post('/auth/sign-out');
+    const home = new Browser('10.6.6.6');
+    home.cookie = own.device;
+    const guesser = new Browser('10.6.6.6');
+    for (let i = 0; i < 12; i++) await guesser.post('/auth/sign-in', { login: own.user.number, password: `no ${i}` });
+    const wait = await new Browser('10.6.6.6').post('/auth/sign-in', { login: own.user.number, password: PASSWORD });
+    expect([wait.status, wait.body.error.message]).toEqual([429, expect.stringMatching(/Try again in (1\d|20) seconds/)]);
+    expect((await home.post('/auth/sign-in', { login: own.user.number, password: PASSWORD })).status).toBe(204);
+    const admin = await signedIn('admin');
+    const { code } = (await admin.post(`/people/${own.user.id}/code`)).body;
+    expect((await new Browser('10.6.6.6').post('/auth/code', { login: own.user.number, code })).status).toBe(204);
+    expect((await admin.get('/overview')).body.findings.map((row: { key: string }) => row.key)).toContain(`guessed:${own.user.id}`);
+    // A known browser cannot guess for ever either.
+    const thief = new Browser('10.5.5.5');
+    thief.cookie = own.device;
+    const tries = [];
+    for (let i = 0; i < 11; i++) tries.push((await thief.post('/auth/sign-in', { login: own.user.number, password: `no ${i}` })).status);
+    expect(tries.at(-1)).toBe(429);
+  });
+
+  test('two hundred wrong tries of others keep nobody in the school waiting', async () => {
+    const user = await person('student');
+    for (let round = 0; round < 20; round++) await Promise.all(Array.from({ length: 10 }, (_, i) => new Browser('10.4.4.4').post('/auth/sign-in', { login: `nobody-${round}-${i}`, password: 'no' })));
+    expect((await new Browser('10.4.4.4').post('/auth/sign-in', { login: user.number, password: PASSWORD })).status).toBe(204);
+  });
+
+  test('a session gets longer while somebody uses it', async () => {
+    const browser = await signedIn('student');
+    await db.update(sessions).set({ expiresAt: new Date(Date.now() + 86_400_000), lastSeenAt: new Date(Date.now() - 120_000) }).where(eq(sessions.userId, browser.user.id));
+    const answer = await browser.get('/courses');
+    expect(answer.headers.get('set-cookie')).toContain('quiz_session=');
+    const [row] = await db.select().from(sessions).where(eq(sessions.userId, browser.user.id));
+    expect(row!.expiresAt.getTime()).toBeGreaterThan(Date.now() + 13 * 86_400_000);
+  });
+
+  test('guessing slows down after ten tries, but only for the address that guesses', async () => {
     const user = await person('student');
     const guesser = new Browser('10.8.8.8');
     for (let i = 0; i < 10; i++) expect((await guesser.post('/auth/sign-in', { login: user.number, password: `no ${i}` })).status).toBe(401);

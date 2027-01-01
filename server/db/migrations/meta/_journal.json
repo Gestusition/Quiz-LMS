@@ -57,6 +57,13 @@
       "when": 1798832988467,
       "tag": "0007_review_and_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798834073124,
+      "tag": "0008_known_devices",
+      "breakpoints": true
     }
   ]
 }

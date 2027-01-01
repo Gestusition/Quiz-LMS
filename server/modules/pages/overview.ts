@@ -1,9 +1,10 @@
-import { and, asc, count, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../../db';
 import { attempts, attemptItems, classes, courseMembers, courses, gradeGroups, presence, quizQuestions, sessionsHeld, settings, signInCodes, submissions, terms, threads, users, work } from '../../db/schema';
 import { route } from '../../lib/route';
+import { guessedAccounts } from '../identity';
 import { getSettings } from '../platform';
 
 /** Something in the data that will surprise somebody. The checks read the data as it is now, so a repaired one is gone by itself. */
@@ -15,7 +16,7 @@ const plural = (number: number, one: string, more = `${one}s`) => `${number} ${n
 async function findings(): Promise<Finding[]> {
   const members = (role: 'student' | 'teacher') => sql`(select count(*) from ${courseMembers} m where m.course_id = ${courses}.id and m.role = ${role} and m.left_at is null)`.mapWith(Number);
   const [term] = await db.select().from(terms).where(eq(terms.current, true));
-  const [now, drafts, empty, weights, people, old, [{ admins } = { admins: 0 }]] = await Promise.all([
+  const [now, drafts, empty, weights, people, old, [{ admins } = { admins: 0 }], guessed] = await Promise.all([
     db.select({ id: courses.id, title: courses.title, published: courses.published, capacity: courses.capacity, students: members('student'), teachers: members('teacher') })
       .from(courses).innerJoin(terms, eq(terms.id, courses.termId)).where(eq(terms.current, true)).orderBy(asc(courses.title)),
     db.select({ id: work.id, title: work.title, course: courses.title }).from(work).innerJoin(courses, eq(courses.id, work.courseId))
@@ -31,7 +32,8 @@ async function findings(): Promise<Finding[]> {
     db.select({ id: work.id, title: work.title, course: courses.title, waiting: count() }).from(attemptItems)
       .innerJoin(attempts, eq(attempts.id, attemptItems.attemptId)).innerJoin(work, eq(work.id, attempts.workId)).innerJoin(courses, eq(courses.id, work.courseId))
       .where(and(isNull(attemptItems.given), sql`${attempts.submittedAt} < now() - interval '14 days'`)).groupBy(work.id, courses.title),
-    db.select({ admins: count() }).from(users).where(and(eq(users.role, 'admin'), eq(users.active, true)))
+    db.select({ admins: count() }).from(users).where(and(eq(users.role, 'admin'), eq(users.active, true))),
+    guessedAccounts().length ? db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, guessedAccounts())) : []
   ]);
   const list: (Finding | false | undefined)[] = [
     !term && { key: 'term:none', level: 'wrong', title: 'No term is running', detail: 'Courses do not show up in the menu until one is.', to: '/school' },
@@ -46,6 +48,7 @@ async function findings(): Promise<Finding[]> {
     ...drafts.map(row => ({ key: `work:draft:${row.id}`, level: 'look' as const, title: `${row.title} is still a draft`, detail: `It should open around now in ${row.course}.`, to: `/work/${row.id}` })),
     ...weights.map(row => ({ key: `weights:${row.id}`, level: 'wrong' as const, title: `The weights of ${row.title} make ${row.total}%`, detail: 'The average counts them as they are.', to: `/courses/${row.id}?tab=grades` })),
     ...old.map(row => ({ key: `grade:old:${row.id}`, level: 'look' as const, title: `${row.title} waits for grades`, detail: `${plural(row.waiting, 'answer')} in ${row.course}, for more than two weeks.`, to: `/work/${row.id}/results` })),
+    ...guessed.map(person => ({ key: `guessed:${person.id}`, level: 'look' as const, title: `Somebody tries passwords for ${person.name}`, detail: 'More than ten were wrong today. A sign-in code always works, in case the person is kept waiting.', to: `/people/${person.id}` })),
     people[0]!.noway > 0 && { key: 'people:noway', level: 'look', title: `${plural(people[0]!.noway, 'person', 'people')} cannot sign in`, detail: 'They have neither a password nor a code.', to: '/people?state=noway' },
     people[0]!.homeless > 0 && { key: 'people:class', level: 'look', title: `${plural(people[0]!.homeless, 'student')} without a class`, detail: 'A class can be added to a course in one step.', to: '/people?role=student' },
     admins === 1 && { key: 'admins:one', level: 'look', title: 'There is only one admin', detail: 'If that person loses the password, nobody can help.', to: '/people?role=admin' }

@@ -10,7 +10,7 @@ import { idParam, moment, required, route, text } from '../../lib/route';
 import { newCode } from '../../lib/tokens';
 import { record, ownPicture, pictureKey } from '../platform';
 import { helpGiven } from './help';
-import type { CurrentUser } from './session';
+import { forgetDevices, type CurrentUser } from './session';
 
 const CODE_MINUTES = 60;
 
@@ -255,6 +255,7 @@ export const peopleRoutes = Router()
   }))
   .delete('/people/:id/devices', route({ access: 'admin', params: idParam }, async ({ params, user }) => {
     await db.delete(sessions).where(eq(sessions.userId, params.id));
+    await forgetDevices(db, params.id);
     await record(db, user.id, 'signed a person out everywhere', 'person', params.id);
   }))
   .get('/me', route({}, async ({ user }) => {
