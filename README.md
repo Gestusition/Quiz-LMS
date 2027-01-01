@@ -127,7 +127,7 @@ bun run dev                 # http://localhost:3000, and every change shows up a
 |---|---|
 | `bun run dev` | The server and the pages while you work on them |
 | `bun run start` | Builds the pages and runs everything as a school would |
-| `bun run demo` | Fills an empty database with 4 courses, 24 students, 3 teachers and an admin |
+| `bun run demo` | Fills an empty database with 4 courses, 25 students, 3 teachers and an admin |
 | `bun run format` | Puts every file into the same form. CI asks for it |
 | `bun run typecheck` | Checks the types of the server and the pages |
 | `bun run db:generate` | Writes a migration after a table has changed |
@@ -221,7 +221,7 @@ Passwords cannot be taken over. The command prints a code for each admin, and ad
 | Kind | What the student does | How it is graded |
 |---|---|---|
 | Multiple choice | Picks one of up to 12 answers | Right or wrong |
-| Several right answers | Picks all that are right | Right or wrong as a whole |
+| Several right answers | Picks all that are right | A share for each right pick. A wrong pick takes one away |
 | True or false | Picks one | Right or wrong |
 | Short text | Writes a word or two | Compared with every accepted answer, with or without capital letters |
 | Number | Writes a number, with a comma or a point | Within the allowed distance |
@@ -270,7 +270,7 @@ New people get no password. An admin makes sign-in codes for them, and they choo
 | See answers and grades | Their own, when they are out | In their courses | In all |
 | Be seen while writing an exam | Yes | | |
 | Ask the assistant | | In their courses | In all |
-| Read private messages | Their own | Their own | Their own |
+| Read private messages | Their own | In their courses | In all |
 | People, terms, settings, log, backups | | | Yes |
 
 The server checks this with every request. The pages only leave out what would be refused anyway.
