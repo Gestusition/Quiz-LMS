@@ -148,16 +148,14 @@ test('a teacher can only connect services that are known, and not machines in th
 test('it reads the course, shows questions with their sources, and saves nothing by itself', async () => {
   await connect();
   const { teacher, id } = await setUp();
-  await db
-    .insert(weeks)
-    .values({
-      courseId: id,
-      number: 1,
-      title: 'Roots',
-      body: "Newton's method squares the error near a simple root.",
-      startsOn: '2026-10-05',
-      endsOn: '2026-10-09'
-    });
+  await db.insert(weeks).values({
+    courseId: id,
+    number: 1,
+    title: 'Roots',
+    body: "Newton's method squares the error near a simple root.",
+    startsOn: '2026-10-05',
+    endsOn: '2026-10-09'
+  });
   script = [
     { call: { name: 'search_course', input: { query: 'Newton error' } } },
     {
@@ -238,17 +236,15 @@ test('results go to the model without names, and only for courses that the teach
   const [quiz] = await db.insert(work).values({ courseId: id, kind: 'quiz', title: 'Midterm', points: 10 }).returning();
   const { quizzes } = await import('../../db/schema');
   await db.insert(quizzes).values({ workId: quiz!.id });
-  await db
-    .insert(attempts)
-    .values({
-      workId: quiz!.id,
-      userId: student.id,
-      number: 1,
-      startedAt: new Date(),
-      submittedAt: new Date(),
-      maxScore: 10,
-      score: 7
-    });
+  await db.insert(attempts).values({
+    workId: quiz!.id,
+    userId: student.id,
+    number: 1,
+    startedAt: new Date(),
+    submittedAt: new Date(),
+    maxScore: 10,
+    score: 7
+  });
   script = [{ call: { name: 'quiz_results', input: { workId: quiz!.id } } }, { text: 'Fine.' }];
   await say(teacher, { courseId: id, text: 'How was it?' });
   const result = heard[1]!.body.messages.at(-1).content as string;

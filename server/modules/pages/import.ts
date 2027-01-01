@@ -523,17 +523,15 @@ async function runImport(user: CurrentUser, input: Input): Promise<ImportResult>
         throw new TakeBack(rows);
       const tally = (does: Line['does']) => rows.filter(row => row.does === does).length;
       const numbers = { added: tally('add'), changed: tally('change'), same: tally('same') };
-      await tx
-        .insert(imports)
-        .values({
-          userId: user.id,
-          courseId: input.courseId,
-          kind: input.kind,
-          fileName: input.fileName,
-          ...numbers,
-          left: wrongRows,
-          done: !wrongRows.length
-        });
+      await tx.insert(imports).values({
+        userId: user.id,
+        courseId: input.courseId,
+        kind: input.kind,
+        fileName: input.fileName,
+        ...numbers,
+        left: wrongRows,
+        done: !wrongRows.length
+      });
       if (input.from !== null) await tx.update(imports).set({ left: [], done: true }).where(eq(imports.id, input.from));
       await record(tx, user.id, `read in ${NOUN[input.kind]}`, 'import', input.courseId, undefined, {
         file: input.fileName || 'pasted',

@@ -337,21 +337,19 @@ async function copyCourse(user: CurrentUser, id: number, termId: number) {
         .returning();
       const items = await tx.select().from(materials).where(eq(materials.weekId, week.id));
       if (items.length) {
-        await tx
-          .insert(materials)
-          .values(
-            items.map(({ kind, title, detail, url, fileId, position, opensAt, closesAt }) => ({
-              weekId: next!.id,
-              kind,
-              title,
-              detail,
-              url,
-              fileId,
-              position,
-              opensAt: moved(opensAt, days),
-              closesAt: moved(closesAt, days)
-            }))
-          );
+        await tx.insert(materials).values(
+          items.map(({ kind, title, detail, url, fileId, position, opensAt, closesAt }) => ({
+            weekId: next!.id,
+            kind,
+            title,
+            detail,
+            url,
+            fileId,
+            position,
+            opensAt: moved(opensAt, days),
+            closesAt: moved(closesAt, days)
+          }))
+        );
       }
     }
     await record(tx, user.id, 'copied a course', 'course', copy!.id, undefined, {

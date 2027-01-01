@@ -217,16 +217,14 @@ export const questionRoutes = Router()
             const last = Math.max(0, ...there.map(row => row.position));
             const pointsOf = new Map(ids.map((id, index) => [id, body.questions[index]!.points]));
             if (fresh.length)
-              await tx
-                .insert(quizQuestions)
-                .values(
-                  fresh.map((questionId, index) => ({
-                    workId: item.id,
-                    questionId,
-                    points: pointsOf.get(questionId)!,
-                    position: last + index + 1
-                  }))
-                );
+              await tx.insert(quizQuestions).values(
+                fresh.map((questionId, index) => ({
+                  workId: item.id,
+                  questionId,
+                  points: pointsOf.get(questionId)!,
+                  position: last + index + 1
+                }))
+              );
             await tx
               .update(work)
               .set({
@@ -269,15 +267,13 @@ export const questionRoutes = Router()
       async ({ params, body, user }) => {
         await courseFor(user, params.id, 'teach');
         const found = await Promise.all([...new Set(body.ids)].map(id => questionFor(user, id, 'read')));
-        await db
-          .insert(questions)
-          .values(
-            found.map(({ id: _id, createdAt: _c, updatedAt: _u, archivedAt: _a, reach: _r, ...source }) => ({
-              ...source,
-              courseId: params.id,
-              createdBy: user.id
-            }))
-          );
+        await db.insert(questions).values(
+          found.map(({ id: _id, createdAt: _c, updatedAt: _u, archivedAt: _a, reach: _r, ...source }) => ({
+            ...source,
+            courseId: params.id,
+            createdBy: user.id
+          }))
+        );
         return { added: found.length };
       }
     )

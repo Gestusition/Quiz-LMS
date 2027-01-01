@@ -203,17 +203,15 @@ export async function runTool(scene: Scene, name: string, raw: string): Promise<
         return {
           answer: items.length
             ? JSON.stringify(
-                items
-                  .slice(0, 60)
-                  .map(({ id, kind, prompt, topic, level, right, answers }) => ({
-                    id,
-                    kind,
-                    prompt: prompt.slice(0, 300),
-                    topic,
-                    level,
-                    right,
-                    answers
-                  }))
+                items.slice(0, 60).map(({ id, kind, prompt, topic, level, right, answers }) => ({
+                  id,
+                  kind,
+                  prompt: prompt.slice(0, 300),
+                  topic,
+                  level,
+                  right,
+                  answers
+                }))
               )
             : 'The bank has no such question.'
         };

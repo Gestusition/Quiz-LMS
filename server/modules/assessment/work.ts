@@ -590,16 +590,14 @@ export const workRoutes = Router()
           if (found.length !== ids.length) throw badRequest('A question belongs to another course.');
           await tx.delete(quizQuestions).where(eq(quizQuestions.workId, params.id));
           if (ids.length)
-            await tx
-              .insert(quizQuestions)
-              .values(
-                body.questions.map(({ id, points }, index) => ({
-                  workId: params.id,
-                  questionId: id,
-                  points,
-                  position: index + 1
-                }))
-              );
+            await tx.insert(quizQuestions).values(
+              body.questions.map(({ id, points }, index) => ({
+                workId: params.id,
+                questionId: id,
+                points,
+                position: index + 1
+              }))
+            );
           await tx
             .update(work)
             .set({ points: round(body.questions.reduce((sum, question) => sum + question.points, 0)) })

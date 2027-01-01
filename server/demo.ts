@@ -428,18 +428,16 @@ async function main() {
       [databases, ['Joins', 'Keys and indexes', 'Normal forms']],
       [statistics, ['Distributions', 'Sampling', 'Confidence intervals', 'Tests']]
     ] as const) {
-      await tx
-        .insert(weeks)
-        .values(
-          titles.map((title, index) => ({
-            courseId: course.id,
-            number: index + 1,
-            title,
-            startsOn: day(at((index - 2) * 7)),
-            endsOn: day(at((index - 2) * 7 + 4)),
-            opensAt: at((index - 2) * 7)
-          }))
-        );
+      await tx.insert(weeks).values(
+        titles.map((title, index) => ({
+          courseId: course.id,
+          number: index + 1,
+          title,
+          startsOn: day(at((index - 2) * 7)),
+          endsOn: day(at((index - 2) * 7 + 4)),
+          opensAt: at((index - 2) * 7)
+        }))
+      );
     }
     const thisWeek = plan[13]!;
     const links = await tx
@@ -496,16 +494,14 @@ async function main() {
       if (values.kind === 'quiz') {
         await tx.insert(quizzes).values({ workId: item.id, ...extra.quiz });
         if (extra.list?.length)
-          await tx
-            .insert(quizQuestions)
-            .values(
-              extra.list.map((question, index) => ({
-                workId: item.id,
-                questionId: question.id,
-                points: question.points,
-                position: index + 1
-              }))
-            );
+          await tx.insert(quizQuestions).values(
+            extra.list.map((question, index) => ({
+              workId: item.id,
+              questionId: question.id,
+              points: question.points,
+              position: index + 1
+            }))
+          );
       }
       if (values.kind === 'worksheet')
         await tx.insert(worksheets).values({ workId: item.id, latePenalty: 1, ...extra.worksheet });
@@ -626,22 +622,20 @@ async function main() {
     });
     for (const [index, student] of students.slice(0, 20).entries()) {
       const graded = index < 15;
-      await tx
-        .insert(submissions)
-        .values({
-          workId: sheet.id,
-          userId: student.id,
-          text: 'My steps:\n\n1. $x_1 = 1.5$\n2. $x_2 = 1.4167$\n3. The slope is 2, so the error gets two times smaller in every step.',
-          submittedAt: at(-3, 15 + (index % 6)),
-          ...(graded && {
-            given: index ? round(6 + random() * 4) : 8.5,
-            comment: index
-              ? 'Good work.'
-              : 'Clean work, Elif. One idea to fix before the final: slope 2 means that the number of right digits **doubles**. Halving would be slope 1, like bisection.',
-            gradedBy: deniz!.id,
-            gradedAt: at(-1, 10)
-          })
-        });
+      await tx.insert(submissions).values({
+        workId: sheet.id,
+        userId: student.id,
+        text: 'My steps:\n\n1. $x_1 = 1.5$\n2. $x_2 = 1.4167$\n3. The slope is 2, so the error gets two times smaller in every step.',
+        submittedAt: at(-3, 15 + (index % 6)),
+        ...(graded && {
+          given: index ? round(6 + random() * 4) : 8.5,
+          comment: index
+            ? 'Good work.'
+            : 'Clean work, Elif. One idea to fix before the final: slope 2 means that the number of right digits **doubles**. Halving would be slope 1, like bisection.',
+          gradedBy: deniz!.id,
+          gradedAt: at(-1, 10)
+        })
+      });
     }
 
     const closesAt = new Date(Math.max(now.getTime() + 3 * 3_600_000, at(today - 1, 17).getTime()));

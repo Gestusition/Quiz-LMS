@@ -388,17 +388,15 @@ async function addBlock(id: number, body: z.infer<typeof blockBody>, actor: Curr
       );
     if (body.kind === 'review' && person.role !== 'student') throw badRequest('Only students take quizzes.');
     if (old) throw conflict(body.kind === 'review' ? 'These quizzes are checked already.' : 'This is blocked already.');
-    await tx
-      .insert(blocks)
-      .values({
-        userId: id,
-        kind: body.kind,
-        courseId,
-        workId,
-        reason: body.reason,
-        endsAt: body.endsAt,
-        createdBy: actor.id
-      });
+    await tx.insert(blocks).values({
+      userId: id,
+      kind: body.kind,
+      courseId,
+      workId,
+      reason: body.reason,
+      endsAt: body.endsAt,
+      createdBy: actor.id
+    });
     if (body.kind === 'account') await tx.delete(sessions).where(eq(sessions.userId, id));
     await record(
       tx,

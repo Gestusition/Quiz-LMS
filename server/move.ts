@@ -418,13 +418,11 @@ export async function moveOld(folder: string, uploads: string | null) {
         count('people');
         if (role === 'admin' && made!.active) {
           const code = newCode();
-          await tx
-            .insert(signInCodes)
-            .values({
-              userId: made!.id,
-              codeHash: await hashSecret(code),
-              expiresAt: new Date(Date.now() + 7 * 86_400_000)
-            });
+          await tx.insert(signInCodes).values({
+            userId: made!.id,
+            codeHash: await hashSecret(code),
+            expiresAt: new Date(Date.now() + 7 * 86_400_000)
+          });
           codes.push({ name: made!.name, number, code });
         }
       }
@@ -544,19 +542,17 @@ export async function moveOld(folder: string, uploads: string | null) {
         if (!file && !/^https?:\/\//.test(url)) return;
         const position = (placed.get(weekId) ?? 0) + 1;
         placed.set(weekId, position);
-        await tx
-          .insert(materials)
-          .values({
-            weekId,
-            kind: file ? 'file' : 'link',
-            title: text(row.title, 160) || 'Material',
-            detail: '',
-            url: file ? null : url,
-            fileId: file?.id ?? null,
-            opensAt: moment(row.visibleFrom),
-            closesAt: moment(row.visibleUntil),
-            position
-          });
+        await tx.insert(materials).values({
+          weekId,
+          kind: file ? 'file' : 'link',
+          title: text(row.title, 160) || 'Material',
+          detail: '',
+          url: file ? null : url,
+          fileId: file?.id ?? null,
+          opensAt: moment(row.visibleFrom),
+          closesAt: moment(row.visibleUntil),
+          position
+        });
         count('materials');
       };
       for (const row of old.read('content', 'week_resources')) {
@@ -734,16 +730,14 @@ export async function moveOld(folder: string, uploads: string | null) {
         if (row.requiresSeb === 1)
           notes.push(`"${item!.title}" needed Safe Exam Browser. Enter its key again in the settings of the quiz.`);
         if (list.length)
-          await tx
-            .insert(quizQuestions)
-            .values(
-              list.map(({ question, points }, index) => ({
-                workId: item!.id,
-                questionId: question.id,
-                points,
-                position: index + 1
-              }))
-            );
+          await tx.insert(quizQuestions).values(
+            list.map(({ question, points }, index) => ({
+              workId: item!.id,
+              questionId: question.id,
+              points,
+              position: index + 1
+            }))
+          );
         count('quizzes');
         for (const attempt of attempted) {
           const userId = who(attempt.userId);
@@ -948,17 +942,15 @@ export async function moveOld(folder: string, uploads: string | null) {
           notes.push(`A block of ${text(row.reason, 60) || 'somebody'} had no place any more and was left out.`);
           continue;
         }
-        await tx
-          .insert(blocks)
-          .values({
-            userId: one.id,
-            kind,
-            courseId: kind === 'account' ? null : (courseId ?? null),
-            workId: kind === 'quizzes' || kind === 'worksheets' || kind === 'review' ? (only?.id ?? null) : null,
-            reason: text(row.reason, 300) || 'Moved from version 1',
-            endsAt,
-            createdBy: who(row.createdBy)
-          });
+        await tx.insert(blocks).values({
+          userId: one.id,
+          kind,
+          courseId: kind === 'account' ? null : (courseId ?? null),
+          workId: kind === 'quizzes' || kind === 'worksheets' || kind === 'review' ? (only?.id ?? null) : null,
+          reason: text(row.reason, 300) || 'Moved from version 1',
+          endsAt,
+          createdBy: who(row.createdBy)
+        });
         count('blocks');
       }
 
@@ -981,16 +973,14 @@ export async function moveOld(folder: string, uploads: string | null) {
             lastAt: at(all.at(-1)!)
           })
           .returning();
-        await tx
-          .insert(posts)
-          .values(
-            all.map(item => ({
-              threadId: thread!.id,
-              authorId: who(item.createdBy),
-              body: lines(item.body) || '-',
-              createdAt: at(item)
-            }))
-          );
+        await tx.insert(posts).values(
+          all.map(item => ({
+            threadId: thread!.id,
+            authorId: who(item.createdBy),
+            body: lines(item.body) || '-',
+            createdAt: at(item)
+          }))
+        );
         count('messages');
       };
       const replies = groupBy(old.read('content', 'course_thread_replies'), 'threadId');

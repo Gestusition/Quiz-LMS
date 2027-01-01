@@ -45,12 +45,12 @@ test('a pasted table is checked, a wrong cell is repaired in place, and then it 
     document.body.dispatchEvent(event);
   });
   expect(await screen.findByText('Please fill this in.', {}, { timeout: 2000 })).toBeTruthy();
-  const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Read in' });
-  expect(save.disabled).toBe(true);
+  const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Read in without the 1 wrong' });
+  expect(save.disabled).toBe(false);
   fireEvent.change(screen.getByLabelText('Row 2, Name'), { target: { value: 'Bora' } });
-  await waitFor(() => expect(save.disabled).toBe(false), { timeout: 2000 });
+  await waitFor(() => expect(save.textContent).toBe('Read in'), { timeout: 2000 });
   fireEvent.click(save);
-  await waitFor(() => expect(sent.at(-1)?.check).toBe(false));
+  await waitFor(() => expect(sent.at(-1)).toMatchObject({ check: false, skipWrong: false }));
   expect(sent.at(-1)!.rows).toEqual([
     { number: '1', name: 'Ada' },
     { number: '2', name: 'Bora' }
