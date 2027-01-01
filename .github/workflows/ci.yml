@@ -46,6 +46,17 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
+      - run: bun run web:build
       - run: bun run test:server
       - name: The migrations match the schema
         run: bun run db:generate && test -z "$(git status --porcelain server/db/migrations)"
+
+  interface:
+    name: Interface
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run web:test
+      - run: bun run web:build

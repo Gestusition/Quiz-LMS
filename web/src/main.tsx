@@ -1,0 +1,68 @@
+import './index.css';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { StrictMode, useEffect } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { Shell } from './components/app/shell';
+import { Empty, Failed } from './components/app/state';
+import { Page } from './components/app/page';
+import { Toaster } from './components/ui/sonner';
+import { TooltipProvider } from './components/ui/tooltip';
+import { ApiError, client } from './lib/api';
+import { restart, useSession } from './lib/session';
+import { CalendarPageView } from './pages/calendar';
+import { CoursePage, Courses } from './pages/courses';
+import { Exam } from './pages/exam';
+import { Grades } from './pages/grades';
+import { MyWork } from './pages/my-work';
+import { Result } from './pages/result';
+import { ChoosePassword, Setup, SignIn } from './pages/sign-in';
+import { WeekPage } from './pages/week';
+import { WorkPage } from './pages/work';
+
+/** When the session ends somewhere else, every page goes back to the sign-in. */
+function useSignedOut() {
+  useEffect(() => client.getQueryCache().subscribe(({ type, query }) => {
+    const { error } = query.state;
+    if (type === 'updated' && error instanceof ApiError && ['signed_out', 'needs_password', 'maintenance', 'blocked', 'inactive'].includes(error.code) && query.queryKey[0] !== '/session') {
+      if (error.code !== 'blocked' || !String(query.queryKey[0]).startsWith('/courses/')) void restart();
+    }
+  }), []);
+}
+
+function App() {
+  const { data, error, refetch } = useSession();
+  useSignedOut();
+  if (error) return <div className="grid h-dvh place-items-center"><Failed error={error} retry={refetch} /></div>;
+  if (!data) return null;
+  if (!data.user) return data.needsSetup ? <Setup /> : <SignIn />;
+  if (data.user.needsPassword) return <ChoosePassword />;
+  return (
+    <Routes>
+      <Route path="/exam/:id" element={<Exam />} />
+      <Route element={<Shell />}>
+        <Route path="/" element={data.user.role === 'student' ? <MyWork /> : <Courses />} />
+        <Route path="/calendar" element={<CalendarPageView />} />
+        <Route path="/grades" element={<Grades />} />
+        <Route path="/courses" element={<Courses />} />
+        <Route path="/courses/:id" element={<CoursePage />} />
+        <Route path="/weeks/:id" element={<WeekPage />} />
+        <Route path="/work/:id" element={<WorkPage />} />
+        <Route path="/attempts/:id" element={<Result />} />
+        <Route path="/sign-in" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Page title="Not found" back="/"><Empty title="This page does not exist">Use the menu to go on.</Empty></Page>} />
+      </Route>
+    </Routes>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <QueryClientProvider client={client}>
+      <TooltipProvider delayDuration={300}>
+        <BrowserRouter><App /></BrowserRouter>
+        <Toaster />
+      </TooltipProvider>
+    </QueryClientProvider>
+  </StrictMode>
+);
