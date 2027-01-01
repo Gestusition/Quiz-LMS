@@ -1,27 +1,11 @@
-import type { Chat as CHT, ChatList as CHL } from '../../../server/ai/chat';
-import type { KeyState as KS } from '../../../server/ai/keys';
-import type { SourceList as SL } from '../../../server/ai/sources';
-import type { Found as FO } from '../../../server/modules/search';
+import type { Chat as CHT, ChatList as CHL, KeyState as KS, SourceList as SL } from '../../../server/modules/assistant';
+import type { Found as FO, CalendarPage as CP, MyWork as MW, Overview as OV, TeacherToday as TT } from '../../../server/modules/pages';
 import type { Json } from '../../../server/lib/json';
-import type { Attempt as A } from '../../../server/modules/attempts';
-import type { Course as C, CourseList as CL, Week as W } from '../../../server/modules/courses';
-import type { CalendarPage as CP, MyWork as MW } from '../../../server/modules/my';
-import type { CurrentUser } from '../../../server/modules/session';
-import type { Work as WK, WorkItem as WI, WorkState } from '../../../server/modules/work';
-import type { ActivityPage as AP } from '../../../server/modules/activity';
-import type { Inbox as IN, Thread as TH } from '../../../server/modules/inbox';
-import type { Overview as OV } from '../../../server/modules/overview';
-import type { PeoplePage as PP, Person as PE, SignInCodes as SI } from '../../../server/modules/people';
-import type { Settings as ST } from '../../../server/modules/settings';
-import type { Attendance as AT } from '../../../server/modules/attendance';
-import type { Live as LV } from '../../../server/modules/attempts';
-import type { Gradebook as GB } from '../../../server/modules/grades';
-import type { Answers as AN, Results as RS, Sheets as SH, Waiting as WT } from '../../../server/modules/grading';
-import type { TeacherToday as TT } from '../../../server/modules/my';
-import type { Question as Q, QuestionList as QL } from '../../../server/modules/questions';
-import type { SharedWithMe as SM, Shares as SS } from '../../../server/modules/shares';
-import type { School as SC } from '../../../server/modules/school';
-import type { TeacherWork as TW } from '../../../server/modules/work';
+import type { Attempt as A, Work as WK, WorkItem as WI, WorkState, Live as LV, Gradebook as GB, Answers as AN, Results as RS, Sheets as SH, Waiting as WT, Question as Q, QuestionList as QL, TeacherWork as TW } from '../../../server/modules/assessment';
+import type { Course as C, CourseList as CL, Week as W, Attendance as AT, SharedWithMe as SM, Shares as SS } from '../../../server/modules/courses';
+import type { CurrentUser, PeoplePage as PP, Person as PE, SignInCodes as SI } from '../../../server/modules/identity';
+import type { ActivityPage as AP, Settings as ST, School as SC } from '../../../server/modules/platform';
+import type { Inbox as IN, Thread as TH } from '../../../server/modules/messages';
 
 /** What the server answers, taken from the functions that make the answers. Nothing is written down twice. */
 export type Attempt = Json<A>;

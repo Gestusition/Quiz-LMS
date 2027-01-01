@@ -1,9 +1,9 @@
 import { createApp } from './app';
 import { config } from './config';
 import { migrateDb, pool } from './db';
-import { closeExpired } from './modules/attempts';
-import { needsSetup, setupKey } from './modules/auth';
-import { sweepPictures } from './modules/pictures';
+import { closeExpired } from './modules/assessment';
+import { needsSetup, setupKey } from './modules/identity';
+import { sweepPictures } from './modules/platform';
 
 await migrateDb();
 

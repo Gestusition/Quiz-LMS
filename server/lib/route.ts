@@ -1,6 +1,6 @@
 import type { Request, RequestHandler, Response } from 'express';
 import { z, type ZodType } from 'zod';
-import type { CurrentUser } from '../modules/session';
+import type { CurrentUser } from '../modules/identity';
 import { AppError, forbidden } from './errors';
 
 type Role = CurrentUser['role'];

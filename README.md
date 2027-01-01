@@ -92,9 +92,23 @@ Passwords cannot be taken over. The command prints a code for each admin, and ad
 | Folder | What is in it |
 |---|---|
 | `web/` | The pages: React, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, Motion |
-| `server/` | The server: Bun, Express, Drizzle ORM, zod. One file for each part of the school in `modules/`, the assistant in `ai/` |
+| `server/` | The server: Bun, Express, Drizzle ORM, zod. One program with a folder for each part in `modules/` |
 | `shared/` | What both need, such as the shape of a question |
 | `e2e/` | Tests in a real browser |
+
+The server is a modular monolith. A part uses another one only through its `index.ts`, and only those above it:
+
+| Part | What belongs to it |
+|---|---|
+| `platform` | Settings, faculties and terms, the log, stored files and pictures |
+| `identity` | Sessions, signing in, people, blocks |
+| `courses` | Courses, weeks, files, members, sharing, attendance |
+| `assessment` | Questions, quizzes, worksheets, attempts, points, grades |
+| `messages` | News, questions, private messages |
+| `assistant` | Language models, sources, tools, talks |
+| `pages` | What one page needs from several parts, such as the overview and the search |
+
+`server/boundaries.test.ts` fails when somebody breaks this rule. The tables are split the same way in `server/db/schema/`.
 
 The data is in PostgreSQL. The types of the pages come from the functions of the server, so the two cannot
 drift apart. Admins find a description of every address under Settings, API, and as OpenAPI at `/api/openapi.json`.
