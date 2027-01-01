@@ -12,6 +12,12 @@ import { cn } from '@/lib/utils';
 export interface Place { courseId?: number; weekId?: number }
 export const PlaceContext = createContext<(place: Place) => void>(() => undefined);
 export const TabsContext = createContext<(hidden: boolean) => void>(() => undefined);
+export const CrowdedContext = createContext<(crowded: boolean) => void>(() => undefined);
+/** For pages with a list of their own next to the content: the menu starts small there. */
+export function useCrowded() {
+  const set = useContext(CrowdedContext);
+  useEffect(() => { set(true); return () => set(false); }, [set]);
+}
 
 export interface Crumb { label: React.ReactNode; to?: string; icon?: React.ReactNode }
 
@@ -25,7 +31,8 @@ interface PageProps {
   note?: React.ReactNode;
   actions?: React.ReactNode;
   toolbar?: React.ReactNode;
-  panel?: { title: string; content: React.ReactNode; footer?: React.ReactNode };
+  /** With `close`, the panel was opened for a moment, such as for filters. It shows even if the details are hidden. */
+  panel?: { title: string; content: React.ReactNode; footer?: React.ReactNode; close?: () => void };
   /** Stands below the content on a phone, where the thumb is. */
   dock?: React.ReactNode;
   place?: Place;
@@ -52,8 +59,9 @@ export function Page({ title, crumbs, back, note, actions, toolbar, panel, dock,
   useEffect(() => { document.title = `${title} | Quiz LMS`; }, [title]);
   useEffect(() => { hideTabs(Boolean(dock)); return () => hideTabs(false); }, [hideTabs, dock]);
 
-  const open = Boolean(panel) && !narrow && wanted;
-  const panelButton = panel && (narrow || !wanted) && (
+  const close = panel?.close;
+  const open = Boolean(panel) && !narrow && (wanted || Boolean(close));
+  const panelButton = panel && !close && (narrow || !wanted) && (
     <Button variant="ghost" size="icon" aria-label={`Show ${panel.title.toLowerCase()}`} onClick={() => narrow ? setSheet(true) : setWanted(true)}>{phone ? <Info /> : <PanelRight />}</Button>
   );
   const body = plain ? children : <ScrollArea className="min-h-0 flex-1">{children}</ScrollArea>;
@@ -106,20 +114,20 @@ export function Page({ title, crumbs, back, note, actions, toolbar, panel, dock,
           <div className="flex h-full w-[252px] flex-col pt-2 pr-3.5 pl-1.5">
             <div className="flex h-12 shrink-0 items-center border-b border-dashed border-input">
               <h2 className="relative flex h-full items-center font-medium">{panel.title}<i className="absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-brand" /></h2>
-              <Button variant="ghost" size="icon" className="-mr-1 ml-auto" aria-label={`Hide ${panel.title.toLowerCase()}`} onClick={() => setWanted(false)}><PanelRight /></Button>
+              <Button variant="ghost" size="icon" className="-mr-1 ml-auto" aria-label={`Hide ${panel.title.toLowerCase()}`} onClick={() => close ? close() : setWanted(false)}>{close ? <X /> : <PanelRight />}</Button>
             </div>
-            <ScrollArea className="-mr-3 min-h-0 flex-1 pr-3"><div className="py-3.5">{panel.content}</div></ScrollArea>
+            <ScrollArea className="-mr-3 min-h-0 flex-1 pr-3"><div key={panel.title} className="animate-in py-3.5 duration-200 ease-panel fade-in-0 slide-in-from-right-2 motion-reduce:animate-none">{panel.content}</div></ScrollArea>
             {panel.footer && <div className="shrink-0 pt-2 pb-4">{panel.footer}</div>}
           </div>
         </aside>
       )}
       {panel && narrow && (
-        <Sheet open={sheet} onOpenChange={setSheet}>
+        <Sheet open={sheet || Boolean(close)} onOpenChange={next => { setSheet(next); if (!next) close?.(); }}>
           <SheetContent side={phone ? 'bottom' : 'right'} showCloseButton={false} aria-describedby={undefined} className="gap-0 data-[side=bottom]:max-h-[86dvh] data-[side=bottom]:rounded-t-[18px] data-[side=right]:w-[320px]">
             {phone && <i aria-hidden className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-thumb" />}
             <div className="flex h-[52px] shrink-0 items-center pr-2.5 pl-5">
               <SheetTitle className="text-[18px] font-semibold">{panel.title}</SheetTitle>
-              <Button variant="ghost" size="icon" className="ml-auto" aria-label="Close" onClick={() => setSheet(false)}><X /></Button>
+              <Button variant="ghost" size="icon" className="ml-auto" aria-label="Close" onClick={() => { setSheet(false); close?.(); }}><X /></Button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{panel.content}</div>
             {panel.footer && !dock && <div className="shrink-0 border-t px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">{panel.footer}</div>}

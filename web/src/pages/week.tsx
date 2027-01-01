@@ -12,9 +12,10 @@ import { api, client, refresh } from '@/lib/api';
 import { due, span } from '@/lib/time';
 import type { Course, Week, WorkItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { WeekEdit } from './week-edit';
 
 export const size = (bytes: number) => bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`;
-const iconFor = (material: Week['materials'][number]): LucideIcon => {
+export const iconFor = (material: Week['materials'][number]): LucideIcon => {
   if (material.kind === 'link') return /youtu|vimeo/.test(material.url ?? '') ? Film : Globe;
   return material.mime?.startsWith('image/') ? Image : /presentation|powerpoint/.test(material.mime ?? '') ? Presentation : material.mime === 'application/pdf' ? FileText : BookOpenText;
 };
@@ -33,6 +34,8 @@ export function WeekPage() {
   });
   if (error) return <Page title="Week" back="/courses"><Failed error={error} retry={refetch} /></Page>;
   if (!week) return <Page title="Week" back="/courses"><Loading /></Page>;
+
+  if (week.teaches) return <WeekEdit key={id} week={week} />;
 
   const items = work?.items.filter(item => item.weekId === id) ?? [];
   const index = course?.weeks.findIndex(other => other.id === id) ?? -1;

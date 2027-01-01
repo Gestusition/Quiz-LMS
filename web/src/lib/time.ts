@@ -72,3 +72,7 @@ export function span(from: string, to: string) {
   const [start, end] = [readDay(from), readDay(to)];
   return start.getMonth() === end.getMonth() ? `${start.getDate()} to ${shortDay(end)}` : `${shortDay(start)} to ${shortDay(end)}`;
 }
+
+/** For the date and time fields of the browser, which know no time zone. They show and take the local time. */
+export const toField = (value: string | null) => value ? `${writeDay(new Date(value))}T${clock(value)}` : '';
+export const fromField = (value: string) => value ? new Date(value).toISOString() : null;

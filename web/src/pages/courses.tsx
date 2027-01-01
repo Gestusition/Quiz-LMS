@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ChevronDown, Star } from 'lucide-react';
+import { ChevronDown, Library, Plus, Star } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { DotArt } from '@/components/app/dot-art';
@@ -11,16 +11,22 @@ import { Empty, Failed, Loading } from '@/components/app/state';
 import { KIND, points, RING, STATE } from '@/components/app/work-row';
 import { Button } from '@/components/ui/button';
 import { api, client, refresh } from '@/lib/api';
-import { due, span } from '@/lib/time';
+import { due, readDay, shortDay, span } from '@/lib/time';
 import type { Course, CourseList, WorkItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { useUser } from '@/lib/session';
+import { toast } from 'sonner';
+import { Input } from '@/components/ui/input';
+import { AttendanceTab, CourseSettings, GradebookTab, NewCourse, NewWeek, TeachPeople, TeachWork } from './course-teach';
 
 export function Courses() {
   const { data, error, refetch } = useQuery<CourseList>({ queryKey: ['/courses'] });
+  const user = useUser();
+  const [making, setMaking] = useState(false);
   const terms = [...new Map(data?.map(course => [course.termId, course.term])).entries()];
   return (
-    <Page title="Courses" actions={<AccountButton />}>
-      {error ? <Failed error={error} retry={refetch} /> : !data ? <Loading /> : !data.length ? <Empty title="No courses yet">Your teacher or the school adds you.</Empty> : terms.map(([id, name]) => (
+    <Page title="Courses" actions={<>{user.role !== 'student' && <Button variant="secondary" onClick={() => setMaking(true)}><Plus />Course</Button>}<AccountButton /></>}>
+      {error ? <Failed error={error} retry={refetch} /> : !data ? <Loading /> : !data.length ? <Empty title="No courses yet" action={user.role !== 'student' && <Button onClick={() => setMaking(true)}>Make the first one</Button>}>{user.role === 'student' ? 'Your teacher or the school adds you.' : 'A course holds weeks, quizzes, worksheets, students and grades.'}</Empty> : terms.map(([id, name]) => (
         <section key={id} className="px-5 pb-4">
           <h2 className="border-t border-input pt-3 pb-1 font-medium">{name}</h2>
           {data.filter(course => course.termId === id).map(course => (
@@ -32,11 +38,12 @@ export function Courses() {
           ))}
         </section>
       ))}
+      <NewCourse open={making} onClose={() => setMaking(false)} />
     </Page>
   );
 }
 
-type Tab = 'weeks' | 'work' | 'grades' | 'people';
+type Tab = 'weeks' | 'work' | 'grades' | 'people' | 'attendance' | 'settings';
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const lectureTimes = (course: Course) => [...new Set(course.meetings.map(meeting => `${DAY_NAMES[meeting.weekday]} ${meeting.startsAt.slice(0, 5)}`))].join(', ') || 'Not set';
 
@@ -45,6 +52,7 @@ interface Grades { percent: number | null; letter: string | null; groups: { id: 
 function Weeks({ course }: { course: Course }) {
   const [all, setAll] = useState(false);
   const { data: work } = useQuery<{ items: WorkItem[] }>({ queryKey: [`/courses/${course.id}/work`] });
+  // Teachers plan forward, so their last week stands below. Students look for the current one.
   const weeks = [...course.weeks].reverse();
   // Weeks long past fold away, and the current one stays near the top.
   const old = weeks.filter((week, index) => index > 7 && weekState(week) === 'ok');
@@ -56,7 +64,7 @@ function Weeks({ course }: { course: Course }) {
         const state = weekState(week);
         const items = work?.items.filter(item => item.weekId === week.id) ?? [];
         const open = items.find(item => item.canStart);
-        const grades = items.filter(item => item.given !== null).map(item => points(item.given!));
+        const grades = items.filter(item => item.given != null).map(item => points(item.given!));
         const content = (
           <>
             <Ring state={state} />
@@ -126,31 +134,55 @@ export function CoursePage() {
   const starButton = <Button variant="ghost" size="icon" aria-label={course.starred ? 'Remove the star' : 'Add a star'} aria-pressed={course.starred} onClick={() => star.mutate(!course.starred)}><Star className={cn(course.starred && 'animate-pop fill-warn text-warn')} /></Button>;
   return (
     <Page title={course.title} crumbs={[{ label: course.title, icon: <CourseIcon course={course} /> }]} actions={starButton} back="/courses" place={{ courseId: id }}>
-      <div className="relative h-[150px] overflow-hidden border-b bg-muted md:h-[212px]">
-        <DotArt art={course.art} className="absolute top-[-6%] right-[-30%] h-[165%] w-[100%] [mask-image:linear-gradient(90deg,transparent_6%,#000_46%)] md:top-[2%] md:right-[-9%] md:h-[185%] md:w-[62%]" />
-        <div className="absolute bottom-4 left-5 md:bottom-7 md:left-8"><p className="text-[14px] text-soft md:mb-1 md:text-ui">{course.code}, {course.term.name}</p><h2 className="text-[28px] leading-9 font-medium tracking-[-0.03em] md:text-[32px] md:leading-10">{course.title}</h2></div>
-      </div>
+      {tab === 'weeks' && <div className="relative h-[150px] overflow-hidden border-b bg-muted md:h-[212px]">
+          <DotArt art={course.art} className="absolute top-[-6%] right-[-30%] h-[165%] w-[100%] [mask-image:linear-gradient(90deg,transparent_6%,#000_46%)] md:top-[2%] md:right-[-9%] md:h-[185%] md:w-[62%]" />
+          <div className="absolute bottom-4 left-5 md:bottom-7 md:left-8"><p className="text-[14px] text-soft md:mb-1 md:text-ui">{course.code}, {course.term.name}</p><h2 className="text-[28px] leading-9 font-medium tracking-[-0.03em] md:text-[32px] md:leading-10">{course.title}</h2></div>
+        </div>}
       <div className="px-5 md:px-8">
         <div className="flex h-[52px] items-center md:h-12">
-          <Pills label="Parts of the course" value={tab} onChange={value => setSearch(value === 'weeks' ? {} : { tab: value }, { replace: true })} className="-ml-3 md:-ml-2.5" items={[{ value: 'weeks', label: 'Weeks' }, { value: 'work', label: 'Work' }, ...(course.teaches ? [] : [{ value: 'grades' as const, label: 'Grades' }]), { value: 'people', label: 'People' }]} />
+          <Pills label="Parts of the course" value={tab} onChange={value => setSearch(value === 'weeks' ? {} : { tab: value }, { replace: true })} className="-ml-3 md:-ml-2.5" items={[{ value: 'weeks', label: 'Weeks' }, { value: 'work', label: 'Work' }, { value: 'grades', label: 'Grades' }, { value: 'people', label: 'People' }, { value: 'attendance', label: 'Attendance' }, ...(course.teaches ? [{ value: 'settings' as const, label: 'Settings' }] : [])]} />
+          {course.teaches && <Button variant="ghost" asChild className="ml-1 max-md:hidden"><Link to={`/courses/${id}/questions`}><Library />Questions</Link></Button>}
           {current && <span className="ml-auto hidden text-muted-foreground md:block">Week {current.number} of {course.weeks.length}</span>}
         </div>
-        <dl className="mb-3 grid grid-cols-2 border-y border-input md:grid-cols-4">
+        {!course.teaches && <CheckIn id={id} />}
+        {tab === 'weeks' && <dl className="mb-3 grid grid-cols-2 border-y border-input md:grid-cols-4">
           {([['Teacher', course.teachers.length ? <><Avatar name={course.teachers[0]!.name} className="size-5 text-[8px]" /><span className="truncate">{course.teachers.map(teacher => teacher.name).join(', ')}</span></> : 'Not set'], ['Lectures', lectureTimes(course)], ['Office hours', course.officeHours || 'Ask your teacher'],
             course.teaches ? ['Students', course.students] : ['Your grade', grades?.percent === null || !grades ? 'Nothing graded yet' : `${points(grades.percent)}, ${grades.letter} so far`]] as [string, React.ReactNode][]).map(([name, value], index) => (
             <div key={name} className={cn('min-w-0 py-3 pr-3', index % 2 && 'border-l pl-4', index > 1 && 'max-md:border-t', index > 0 && 'md:border-l md:pl-5')}><dt className="text-muted-foreground">{name}</dt><dd className="mt-0.5 flex min-w-0 items-center gap-2 font-medium">{value}</dd></div>
           ))}
-        </dl>
+        </dl>}
         <div className="pb-8">
+          {course.teaches && tab === 'weeks' && <div className="flex"><NewWeek course={course} /><Button variant="ghost" asChild className="ml-auto md:hidden"><Link to={`/courses/${id}/questions`}><Library />Questions</Link></Button></div>}
           {tab === 'weeks' && <Weeks course={course} />}
-          {tab === 'work' && <WorkTab id={id} />}
-          {tab === 'grades' && <GradesTab grades={grades} />}
-          {tab === 'people' && <People course={course} />}
+          {tab === 'work' && (course.teaches ? <TeachWork course={course} /> : <WorkTab id={id} />)}
+          {tab === 'grades' && (course.teaches ? <GradebookTab course={course} /> : <GradesTab grades={grades} />)}
+          {tab === 'people' && (course.teaches ? <TeachPeople course={course} /> : <People course={course} />)}
+          {tab === 'attendance' && (course.teaches ? <AttendanceTab course={course} /> : <MyAttendance course={course} />)}
+          {tab === 'settings' && course.teaches && <CourseSettings key={course.id} course={course} />}
         </div>
       </div>
     </Page>
   );
 }
+interface Mine { percent: number | null; open: boolean; sessions: { id: number; heldOn: string; topic: string; status: 'present' | 'late' | 'excused' | 'absent' | null }[] }
+const MARKS = { present: ['ok', 'There'], late: ['half', 'Late'], excused: ['todo', 'Excused'], absent: ['bad', 'Absent'] } as const;
+
+/** Typing the code that the teacher shows in class. Stands on top of the course while a code is open. */
+function CheckIn({ id }: { id: number }) {
+  const [code, setCode] = useState('');
+  const { data } = useQuery<Mine>({ queryKey: [`/courses/${id}/my-attendance`], refetchInterval: 30_000 });
+  const send = useMutation({ mutationFn: () => api.post(`/courses/${id}/check-in`, { code }), onSuccess: () => { void refresh(`/courses/${id}/my-attendance`); setCode(''); toast.success('You are marked as here.'); }, onError: error => toast.error(error.message) });
+  if (!data?.open) return null;
+  return <form onSubmit={event => { event.preventDefault(); send.mutate(); }} className="mb-3 flex items-center gap-2 rounded-lg bg-brand-soft p-3"><label htmlFor="check-in" className="min-w-0 flex-1 font-medium">In class? Type the code on the screen.</label><Input id="check-in" value={code} onChange={event => setCode(event.target.value)} maxLength={4} autoComplete="off" autoCapitalize="characters" className="w-24 text-center font-mono tracking-[0.2em] uppercase" /><Button type="submit" className="md:h-9" disabled={code.length < 4 || send.isPending}>I am here</Button></form>;
+}
+
+function MyAttendance({ course }: { course: Course }) {
+  const { data } = useQuery<Mine>({ queryKey: [`/courses/${course.id}/my-attendance`] });
+  if (!data) return <Loading className="px-0" />;
+  if (!data.sessions.length) return <Empty title="No lists yet">Your teacher starts a list in class.</Empty>;
+  return <>{data.percent !== null && <p className="mb-2 flex items-baseline gap-2"><span className="text-[30px] leading-9 font-semibold tracking-[-0.03em]">{data.percent}%</span><span className="text-muted-foreground">of the lectures</span></p>}<ul>{data.sessions.map(row => <li key={row.id} className="flex h-12 items-center gap-3 border-b md:h-10"><Ring state={row.status ? MARKS[row.status][0] : 'soon'} label="" /><span className="font-medium">{shortDay(readDay(row.heldOn))}</span><span className="truncate text-muted-foreground">{row.topic}</span><span className="ml-auto text-soft">{row.status ? MARKS[row.status][1] : 'Not marked'}</span></li>)}</ul></>;
+}
+
 function WorkTab({ id }: { id: number }) {
   const { data } = useQuery<{ items: WorkItem[] }>({ queryKey: [`/courses/${id}/work`] });
   return <WorkList items={data?.items} empty="No work yet" />;

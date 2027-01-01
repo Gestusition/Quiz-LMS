@@ -55,7 +55,10 @@ export function shareRight(content: QuestionContent, answer: AnswerValue): numbe
     }
     case 'order': return list ? content.items.filter((item, index) => list[index] === item.id).length / content.items.length : 0;
     case 'table': return part(Object.entries(content.blanks));
-    case 'parts': return part(content.parts.map(({ id, blank }) => [id, blank]));
+    case 'parts': {
+      const total = content.parts.reduce((sum, { weight }) => sum + (weight ?? 1), 0);
+      return cells ? content.parts.reduce((sum, { id, blank, weight }) => sum + (fits(cells[id], blank) ? weight ?? 1 : 0), 0) / total : 0;
+    }
     case 'essay': return null;
   }
 }

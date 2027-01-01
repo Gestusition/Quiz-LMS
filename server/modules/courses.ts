@@ -3,13 +3,14 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db, type Conn, type Tx } from '../db';
 import { courseMembers, courses, departments, files, materials, materialsDone, meetings, terms, users, weeks } from '../db/schema';
-import { badRequest, notFound } from '../lib/errors';
+import { badRequest, conflict, notFound } from '../lib/errors';
 import { day, idParam, moment, required, route, text } from '../lib/route';
 import { courseFor } from './access';
 import { record } from './activity';
 import { keepFile, removeStored, upload } from './files';
 import { like } from './people';
 import type { CurrentUser } from './session';
+import { letterSteps } from './settings';
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:00)?$/, 'Give a time such as 13:30.');
 const meetingBody = z.object({
@@ -21,14 +22,15 @@ const look = {
   color: z.enum(['teal', 'orange', 'violet', 'green', 'blue', 'pink', 'amber', 'slate']),
   art: z.enum(['roots', 'surface', 'tree', 'tables'])
 };
+const code = required(20).toUpperCase().regex(/^[\p{L}\d][\p{L}\d ._-]*$/u, 'Use letters, numbers, dots, hyphens or underscores.');
 const courseBody = z.object({
-  code: required(20), title: required(120), termId: z.number().int(), departmentId: z.number().int().nullable().default(null),
+  code, title: required(120), termId: z.number().int(), departmentId: z.number().int().nullable().default(null),
   icon: look.icon.default('book-open'), color: look.color.default('teal'), art: look.art.default('surface'),
-  officeHours: text(120).default(''), meetings: z.array(meetingBody).max(14).default([])
+  officeHours: text(120).default(''), credits: z.number().int().min(0).max(60).default(3), capacity: z.number().int().min(1).max(5000).nullable().default(null), meetings: z.array(meetingBody).max(14).default([])
 });
 const coursePatch = z.object({
-  code: required(20), title: required(120), departmentId: z.number().int().nullable(), ...look,
-  officeHours: text(120), published: z.boolean(), meetings: z.array(meetingBody).max(14)
+  code, title: required(120), departmentId: z.number().int().nullable(), ...look,
+  officeHours: text(120), credits: z.number().int().min(0).max(60), capacity: z.number().int().min(1).max(5000).nullable(), letters: letterSteps.nullable(), published: z.boolean(), meetings: z.array(meetingBody).max(14)
 }).partial();
 
 const weekBody = z.object({
@@ -67,7 +69,7 @@ async function getCourse(user: CurrentUser, id: number) {
   const course = await courseFor(user, id, 'view');
   const [term, teachers, times, weekRows, [students]] = await Promise.all([
     db.select().from(terms).where(eq(terms.id, course.termId)),
-    db.select({ id: users.id, name: users.name, email: users.email }).from(courseMembers).innerJoin(users, eq(users.id, courseMembers.userId))
+    db.select({ id: users.id, name: sql<string>`trim(${users.title} || ' ' || ${users.name})`, email: users.email }).from(courseMembers).innerJoin(users, eq(users.id, courseMembers.userId))
       .where(and(eq(courseMembers.courseId, id), eq(courseMembers.role, 'teacher'), isNull(courseMembers.leftAt))).orderBy(asc(users.name)),
     db.select().from(meetings).where(eq(meetings.courseId, id)).orderBy(asc(meetings.weekday), asc(meetings.startsAt)),
     db.select({
@@ -120,6 +122,15 @@ export async function enrol(conn: Conn, courseId: number, userIds: number[], rol
   if (!ids.length) return 0;
   const found = await conn.select({ id: users.id }).from(users).where(and(inArray(users.id, ids), eq(users.role, role)));
   if (found.length !== ids.length) throw badRequest(`Only ${role}s can be added here.`);
+  if (role === 'student') {
+    // The lock keeps two people who add students at the same time from going over the limit together.
+    const [course] = await conn.select({ capacity: courses.capacity }).from(courses).where(eq(courses.id, courseId)).for('update');
+    if (course?.capacity) {
+      const now = await conn.select({ id: courseMembers.userId }).from(courseMembers).where(and(eq(courseMembers.courseId, courseId), eq(courseMembers.role, 'student'), isNull(courseMembers.leftAt)));
+      const total = new Set([...now.map(row => row.id), ...ids]).size;
+      if (total > course.capacity) throw conflict(`This course takes ${course.capacity} students, and with these it would have ${total}.`);
+    }
+  }
   const added = await conn.insert(courseMembers).values(ids.map(userId => ({ courseId, userId, role })))
     .onConflictDoUpdate({ target: [courseMembers.courseId, courseMembers.userId], set: { leftAt: null, role }, setWhere: sql`${courseMembers.leftAt} is not null` })
     .returning();
@@ -140,7 +151,7 @@ async function copyCourse(user: CurrentUser, id: number, termId: number) {
     const days = Math.round((Date.parse(to.startsOn) - Date.parse(from!.startsOn)) / 604_800_000) * 7;
     const [copy] = await tx.insert(courses).values({
       code: source.code, title: source.title, termId, departmentId: source.departmentId, icon: source.icon, color: source.color, art: source.art,
-      officeHours: source.officeHours
+      officeHours: source.officeHours, credits: source.credits, capacity: source.capacity, letters: source.letters
     }).returning();
     const times = await tx.select().from(meetings).where(eq(meetings.courseId, id));
     await setMeetings(tx, copy!.id, times.map(({ kind, weekday, startsAt, endsAt, room }) => ({ kind, weekday, startsAt, endsAt, room })));
@@ -172,8 +183,7 @@ const teachesMaterial = async (user: CurrentUser, id: number, need: 'view' | 'te
   return material;
 };
 
-const describe = ({ code, title, officeHours, published, departmentId, icon, color, art }: typeof courses.$inferSelect) =>
-  ({ code, title, officeHours, published, departmentId, icon, color, art });
+const describe = ({ id: _id, createdAt: _c, updatedAt: _u, termId: _t, ...values }: typeof courses.$inferSelect) => values;
 
 export const courseRoutes = Router()
   .get('/courses', route({ query: z.object({ q: text(100).default(''), termId: z.coerce.number().int().optional() }) }, ({ user, query }) => listCourses(user, query)))

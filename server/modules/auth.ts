@@ -3,12 +3,13 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db';
 import { sessions, signInCodes, users } from '../db/schema';
-import { AppError, badRequest, conflict } from '../lib/errors';
+import { AppError, conflict } from '../lib/errors';
 import { FailureLimiter } from '../lib/limiter';
 import { checkPassword, hashSecret, verifySecret } from '../lib/password';
 import { route, required } from '../lib/route';
 import { cleanCode, newCode } from '../lib/tokens';
 import { record } from './activity';
+import { number } from './people';
 import { endSession, shutOut, startSession } from './session';
 import { getSettings } from './settings';
 
@@ -105,11 +106,10 @@ export const authRoutes = Router()
 
   .post('/auth/setup', route({
     access: 'public',
-    body: z.object({ key: z.string().max(40), name: required(120), number: required(60), password: z.string().max(500) })
+    body: z.object({ key: z.string().max(40), name: required(120), number, password: z.string().max(500) })
   }, async ({ body, req, res }) => {
     await limited(req.ip ?? '', 'setup', async () => cleanCode(body.key) === setupKey || null, 'The setup key is wrong. The server prints it when it starts.');
     const person = { name: body.name, number: body.number, email: null };
-    if (/\s/.test(body.number)) throw badRequest('Leave out spaces.', { number: 'Leave out spaces.' });
     checkPassword(body.password, person);
     const passwordHash = await hashSecret(body.password);
     await db.transaction(async tx => {

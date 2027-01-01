@@ -28,6 +28,7 @@ export const materialKindEnum = pgEnum('material_kind', ['file', 'link']);
 export const workKindEnum = pgEnum('work_kind', ['quiz', 'worksheet', 'reading']);
 export const levelEnum = pgEnum('question_level', ['easy', 'medium', 'hard']);
 export const resultsEnum = pgEnum('results_when', ['at_once', 'after_close', 'by_hand']);
+export const presenceEnum = pgEnum('presence_status', ['present', 'late', 'excused', 'absent']);
 export const artEnum = pgEnum('course_art', ['roots', 'surface', 'tree', 'tables']);
 
 /* School */
@@ -71,6 +72,8 @@ export const users = pgTable('users', {
   id: id(),
   role: roleEnum().notNull(),
   name: text().notNull(),
+  /** Such as Prof. or Research assistant. */
+  title: text().notNull().default(''),
   /** Student number or staff name. People sign in with this or with their email. */
   number: text().notNull(),
   email: text(),
@@ -141,11 +144,19 @@ export const courses = pgTable('courses', {
   color: text().notNull().default('teal'),
   art: artEnum().notNull().default('surface'),
   officeHours: text().notNull().default(''),
+  /** How much the course counts in the average of all courses. */
+  credits: smallint().notNull().default(3),
+  /** Most students that the course takes. Null means no limit. */
+  capacity: smallint(),
+  /** Letter grades of this course. Null takes those of the school. */
+  letters: json<{ letter: string; from: number }[]>(),
   published: boolean().notNull().default(false),
   createdAt: created(),
   updatedAt: updated()
 }, t => [
   uniqueIndex('courses_code').on(t.termId, lower(t.code)),
+  check('courses_credits', sql`${t.credits} between 0 and 60`),
+  check('courses_capacity', sql`${t.capacity} > 0`),
   index('courses_department').on(t.departmentId)
 ]);
 
@@ -393,6 +404,29 @@ export const readingsDone = pgTable('readings_done', {
   userId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
   doneAt: created()
 }, t => [primaryKey({ columns: [t.workId, t.userId] })]);
+
+/* Attendance */
+
+export const sessionsHeld = pgTable('sessions_held', {
+  id: id(),
+  courseId: integer().notNull().references(() => courses.id, { onDelete: 'cascade' }),
+  heldOn: date().notNull(),
+  topic: text().notNull().default(''),
+  /** Students who type this code in time mark themselves as present. */
+  code: text(),
+  codeUntil: at(),
+  createdBy: integer().references(() => users.id, { onDelete: 'set null' }),
+  createdAt: created()
+}, t => [index('sessions_held_course').on(t.courseId, t.heldOn)]);
+
+export const presence = pgTable('presence', {
+  sessionId: integer().notNull().references(() => sessionsHeld.id, { onDelete: 'cascade' }),
+  userId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
+  status: presenceEnum().notNull(),
+  /** True when the student typed the code. */
+  bySelf: boolean().notNull().default(false),
+  markedAt: created()
+}, t => [primaryKey({ columns: [t.sessionId, t.userId] }), index('presence_user').on(t.userId)]);
 
 /* System */
 

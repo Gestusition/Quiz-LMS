@@ -63,6 +63,8 @@ test('order, table and parts give a share of the points', () => {
   expect(grade(table, { '0:y': '1', '1:x': '1,5', '1:y': 'no' }, 3)).toBe(2);
   const parts = make({ kind: 'parts', parts: [{ id: 'p', label: 'a', blank: { kind: 'number', value: 2 } }, { id: 'q', label: 'b', blank: { kind: 'text', accept: ['x'] } }] });
   expect(grade(parts, { p: '2', q: '' }, 1)).toBe(0.5);
+  const weighted = make({ kind: 'parts', parts: [{ id: 'p', label: 'a', weight: 3, blank: { kind: 'number', value: 2 } }, { id: 'q', label: 'b', blank: { kind: 'text', accept: ['x'] } }] });
+  expect(grade(weighted, { p: '2', q: 'no' }, 4)).toBe(3);
 });
 
 test('a wrong guess costs points, an empty answer does not', () => {
@@ -86,6 +88,7 @@ test('questions that cannot be answered are refused', () => {
   const bad = [
     { kind: 'choice', right: 'z', options: [{ id: 'a', text: '1' }, { id: 'b', text: '2' }] },
     { kind: 'choice', right: 'a', options: [{ id: 'a', text: '1' }, { id: 'a', text: '2' }] },
+    { kind: 'choice', right: 'a', options: [{ id: 'a', text: 'same' }, { id: 'b', text: ' same ' }] },
     { kind: 'table', columns: [{ id: 'x', label: 'x' }], rows: 1, blanks: {} },
     { kind: 'table', columns: [{ id: 'x', label: 'x' }], rows: 1, blanks: { '5:x': { kind: 'number', value: 1 } } }
   ];

@@ -165,3 +165,19 @@ describe('copying a course', () => {
     expect((await teacher.post(`${path}/copy`, { termId: next.id })).status).toBe(409);
   });
 });
+
+test('a course takes no more students than it has places, also when two people add at once', async () => {
+  const { teacher, path } = await setUp();
+  await teacher.patch(path, { capacity: 3 });
+  const more = await Promise.all(Array.from({ length: 4 }, () => person('student')));
+  const both = await Promise.all([[0, 1], [2, 3]].map(pair => teacher.post(`${path}/people`, { userIds: pair.map(index => more[index]!.id) })));
+  expect(both.map(answer => answer.status).sort()).toEqual([201, 409]);
+  expect((await teacher.get(path)).body.students).toBe(3);
+});
+
+test('a course can have letter grades of its own', async () => {
+  const { teacher, path } = await setUp();
+  expect((await teacher.patch(path, { letters: [{ letter: 'Pass', from: 50 }] })).status).toBe(400);
+  expect((await teacher.patch(path, { letters: [{ letter: 'Pass', from: 50 }, { letter: 'Fail', from: 0 }] })).status).toBe(200);
+  expect((await teacher.get(`${path}/gradebook`)).body.letters[0].letter).toBe('Pass');
+});

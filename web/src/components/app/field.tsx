@@ -17,6 +17,12 @@ export function Field({ label, hint, error, aside, className, children }: {
   );
 }
 
+/** On a phone the row of tabs scrolls, and the chosen one should not hide behind the edge. */
+const showTab = (tab: HTMLButtonElement | null) => {
+  const row = tab?.parentElement;
+  if (row && row.scrollWidth > row.clientWidth) row.scrollTo({ left: tab!.offsetLeft - row.offsetLeft - (row.clientWidth - tab!.offsetWidth) / 2 });
+};
+
 /** Small tabs that choose what a list shows. */
 export function Pills<T extends string>({ value, onChange, items, label, className }: {
   value: T; onChange: (value: T) => void; items: { value: T; label: React.ReactNode; count?: number }[]; label: string; className?: string;
@@ -25,7 +31,7 @@ export function Pills<T extends string>({ value, onChange, items, label, classNa
     <div role="tablist" aria-label={label} className={cn('flex gap-1 overflow-x-auto [scrollbar-width:none]', className)}>
       {items.map(item => (
         <button
-          key={item.value} role="tab" aria-selected={item.value === value} onClick={() => onChange(item.value)}
+          key={item.value} ref={item.value === value ? showTab : undefined} role="tab" aria-selected={item.value === value} onClick={() => onChange(item.value)}
           className={cn(
             'flex h-9 shrink-0 items-center gap-1.5 rounded-md px-3.5 text-[14px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:px-2.5 md:text-[12.5px]',
             item.value === value ? 'bg-accent' : 'text-muted-foreground hover:text-foreground'

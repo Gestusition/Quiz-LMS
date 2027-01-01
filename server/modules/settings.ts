@@ -9,14 +9,17 @@ const isZone = (zone: string) => {
   try { return Boolean(new Intl.DateTimeFormat('en', { timeZone: zone })); } catch { return false; }
 };
 
+export const letterSteps = z.array(z.object({ letter: required(6), from: z.number().min(0).max(100) })).min(1).max(20)
+  .refine(list => new Set(list.map(step => step.from)).size === list.length, 'Two letters start at the same percentage.')
+  .refine(list => list.some(step => step.from === 0), 'One letter has to start at zero.');
+
 const shape = z.object({
   schoolName: required(120),
   /** Lecture times and dates without a time are in this zone. */
   timeZone: z.string().refine(isZone, 'This time zone is not known.'),
   maintenance: z.object({ on: z.boolean(), message: text(300) }),
   /** Letter grades by the lowest percentage that earns them. */
-  letters: z.array(z.object({ letter: required(6), from: z.number().min(0).max(100) })).min(1).max(20)
-    .refine(list => new Set(list.map(step => step.from)).size === list.length, 'Two letters start at the same percentage.')
+  letters: letterSteps
 });
 export type Settings = z.infer<typeof shape>;
 

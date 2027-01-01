@@ -9,7 +9,8 @@ const numeric = z.number().refine(Number.isFinite, 'Give a number.');
 const tolerance = z.number().min(0).default(0);
 
 const option = z.object({ id: key, text: line(1000), /** For the teacher: what somebody who picks this got wrong. */ note: z.string().trim().max(200).default('') });
-const options = z.array(option).min(2, 'Give at least two answers.').max(12).refine(unique, 'Every answer needs an id of its own.');
+const options = z.array(option).min(2, 'Give at least two answers.').max(12).refine(unique, 'Every answer needs an id of its own.')
+  .refine(list => new Set(list.map(item => item.text)).size === list.length, 'Two answers are the same.');
 
 /** A blank for a number or for a text, in a table or in a question with parts. */
 const blank = z.discriminatedUnion('kind', [
@@ -47,7 +48,8 @@ export const questionContent = z.discriminatedUnion('kind', [
     }), { path: ['blanks'], error: 'A cell lies outside the table.' }),
   z.object({
     kind: z.literal('parts'),
-    parts: z.array(z.object({ id: key, label: line(300), blank })).min(1).max(12).refine(unique)
+    /** The weight says how much of the points a part is worth, compared with the others. */
+    parts: z.array(z.object({ id: key, label: line(300), blank, weight: z.number().positive().max(100).default(1) })).min(1).max(12).refine(unique)
   }),
   z.object({
     kind: z.literal('essay'),

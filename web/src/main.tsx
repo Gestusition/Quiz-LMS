@@ -16,7 +16,11 @@ import { Exam } from './pages/exam';
 import { Grades } from './pages/grades';
 import { MyWork } from './pages/my-work';
 import { Result } from './pages/result';
+import { GradePage } from './pages/grade';
+import { LivePage, ResultsPage } from './pages/live';
+import { NewQuestion, QuestionBank, QuestionPage } from './pages/questions';
 import { ChoosePassword, Setup, SignIn } from './pages/sign-in';
+import { Today, ToGrade } from './pages/today';
 import { WeekPage } from './pages/week';
 import { WorkPage } from './pages/work';
 
@@ -41,7 +45,7 @@ function App() {
     <Routes>
       <Route path="/exam/:id" element={<Exam />} />
       <Route element={<Shell />}>
-        <Route path="/" element={data.user.role === 'student' ? <MyWork /> : <Courses />} />
+        <Route path="/" element={data.user.role === 'student' ? <MyWork /> : data.user.role === 'teacher' ? <Today /> : <Courses />} />
         <Route path="/calendar" element={<CalendarPageView />} />
         <Route path="/grades" element={<Grades />} />
         <Route path="/courses" element={<Courses />} />
@@ -49,6 +53,17 @@ function App() {
         <Route path="/weeks/:id" element={<WeekPage />} />
         <Route path="/work/:id" element={<WorkPage />} />
         <Route path="/attempts/:id" element={<Result />} />
+        {data.user.role !== 'student' && (
+          <>
+            <Route path="/to-grade" element={<ToGrade />} />
+            <Route path="/grade/:id" element={<GradePage />} />
+            <Route path="/work/:id/live" element={<LivePage />} />
+            <Route path="/work/:id/results" element={<ResultsPage />} />
+            <Route path="/courses/:id/questions" element={<QuestionBank />} />
+            <Route path="/courses/:id/questions/new" element={<NewQuestion />} />
+            <Route path="/questions/:id" element={<QuestionPage />} />
+          </>
+        )}
         <Route path="/sign-in" element={<Navigate to="/" replace />} />
         <Route path="*" element={<Page title="Not found" back="/"><Empty title="This page does not exist">Use the menu to go on.</Empty></Page>} />
       </Route>
