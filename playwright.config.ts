@@ -18,6 +18,10 @@ export default defineConfig({
     trace: 'retain-on-failure',
     ...(process.env.CHROMIUM && { launchOptions: { executablePath: process.env.CHROMIUM } })
   },
+  projects: [
+    { name: 'school', testIgnore: /whole-school/ },
+    { name: 'whole school', testMatch: /whole-school/, dependencies: ['school'] }
+  ],
   webServer: {
     command: 'bun e2e/server.ts',
     url: `http://localhost:${PORT}/api/health`,

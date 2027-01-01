@@ -380,14 +380,18 @@ where to report a hole.
 bun run typecheck
 bun run test:server         # needs the database
 bun run test:web
-bun run build && bunx playwright install chromium && bun run test:browser
+bunx playwright install chromium
+bun run build && bun run test:browser
 ```
 
 | Tests | What they look at |
 |---|---|
 | Server | Every part against a real database: rights, grading of each kind of question, exams at their end, backups, limits |
 | Pages | Saving without a connection, filters, tables, the assistant |
-| Browser | A whole quiz from making it to its grade, and an exam that loses its connection and its session |
+| Browser | What people do, from their side: signing in with a password or a code, every page for each role, all kinds of questions, an exam that loses its connection and its session, grading, sharing, attendance, messages, tables, blocks, erasing, terms, maintenance and the assistant. Each page is also checked with axe, light and dark, on a desk and on a phone |
+
+`bunx playwright test --ui` shows the browser tests while they run, and `-g "assistant"` runs only some. They fill a
+database of their own, whose name ends in `e2e`.
 
 CI runs all of them, the last ones in Chromium, Firefox and WebKit. It also builds the Docker image, starts it with https, makes a
 backup and puts it back.

@@ -1,0 +1,99 @@
+import { expect, only, test, TEACHER } from './school';
+
+test('a week is written, and students see it', async ({ as, newCourse, newStudent }) => {
+  const { page, api } = await as(TEACHER);
+  const course = await newCourse({ page, api });
+  await page.goto(`/courses/${course.id}`);
+  await page.getByRole('button', { name: 'Add a week' }).click();
+  await page.waitForURL(/\/weeks\/\d+/);
+  const title = only('Splines');
+  await page.getByLabel('Title', { exact: true }).fill(title);
+  await page.getByLabel('In one sentence').fill('Smooth curves through many points');
+  const text = page.getByLabel('Text', { exact: true });
+  if (!(await text.isVisible())) await page.getByRole('button', { name: 'Edit the text' }).click();
+  await text.fill('## What it is\n\nPieces that fit: $S_i(x_i) = S_{i-1}(x_i)$');
+  await expect(page.getByText('Saved').first()).toBeVisible();
+  const student = await as((await newStudent(course.id)).login);
+  await student.page.goto(`/courses/${course.id}`);
+  // Until the teacher shows it, students read only its title.
+  await expect(async () => {
+    await student.page.reload();
+    await expect(student.page.getByText(title).first()).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await expect(student.page.getByRole('link', { name: title })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show now' }).click();
+  const week = student.page.getByRole('link', { name: title }).last();
+  await expect(async () => {
+    await student.page.reload();
+    await expect(week).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await week.click();
+  await expect(student.page.getByRole('heading', { name: 'What it is' })).toBeVisible();
+  await expect(student.page.locator('.katex').first()).toBeVisible();
+});
+
+test('students check in with the code from the screen', async ({ as, newCourse, newStudent }) => {
+  const teacher = await as(TEACHER);
+  const course = await newCourse(teacher);
+  const student = await as((await newStudent(course.id)).login);
+  await teacher.page.goto(`/courses/${course.id}?tab=attendance`);
+  await teacher.page.getByRole('button', { name: "Today's lecture" }).click();
+  await teacher.page.getByRole('button', { name: 'Code' }).first().click();
+  const code = await teacher.page
+    .getByText(/^[A-Z0-9]{4}$/)
+    .first()
+    .innerText();
+  await student.page.goto(`/courses/${course.id}?tab=attendance`);
+  await student.page.getByLabel(/Type the code/).fill(code);
+  await student.page.getByRole('button', { name: 'I am here' }).click();
+  await expect(student.page.getByText('You are marked as here.')).toBeVisible();
+});
+
+test('a question of a student is answered, and then the talk is closed', async ({ as, newCourse, newStudent }) => {
+  const teacher = await as(TEACHER);
+  const course = await newCourse(teacher);
+  const student = await as((await newStudent(course.id)).login);
+  const title = only('Why');
+  const { id } = await student.api.post('/threads', {
+    kind: 'question',
+    courseId: course.id,
+    title,
+    body: 'Does it stop?'
+  });
+  await teacher.page.goto('/inbox');
+  await teacher.page.getByRole('link', { name: title }).first().click();
+  await teacher.page.waitForURL(new RegExp(`/inbox/${id}$`));
+  await expect(teacher.page.getByText('Does it stop?').last()).toBeVisible();
+  await teacher.page.getByRole('textbox').last().fill('When the slope is zero.');
+  await teacher.page
+    .getByRole('button', { name: /Send|Answer/ })
+    .last()
+    .click();
+  await student.page.goto(`/inbox/${id}`);
+  await expect(student.page.getByText('When the slope is zero.').last()).toBeVisible();
+  await teacher.api.patch(`/threads/${id}`, { open: false });
+  await student.page.reload();
+  await expect(student.page.getByText('When the slope is zero.').last()).toBeVisible();
+  await expect(student.page.getByRole('button', { name: 'Send' })).toHaveCount(0);
+});
+
+test('courses of an earlier term stand on their own and can still be read', async ({ as, newStudent }) => {
+  const admin = await as('pelin.oz');
+  const teacher = await as(TEACHER);
+  const name = only('Spring 2026');
+  const term = await admin.api.post('/terms', { name, startsOn: '2026-02-09', endsOn: '2026-05-29' });
+  const course = await teacher.api.post('/courses/1/copy', { termId: term.id });
+  await teacher.api.patch(`/courses/${course.id}`, { published: true });
+  const { login } = await newStudent(course.id);
+  const { page } = await as(login);
+  await page.goto('/');
+  await page.getByRole('link', { name: /All courses/ }).click();
+  await expect(page.getByText(name)).toHaveCount(0);
+  await page.getByText('Earlier terms').click();
+  await expect(page.getByText(name)).toBeVisible();
+  await page
+    .getByRole('link', { name: /Numerical Methods/ })
+    .last()
+    .click();
+  await expect(page.getByText('Root finding').first()).toBeVisible();
+});

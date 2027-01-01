@@ -110,6 +110,8 @@ export async function readInput(owner: number | null, body: KeyInput, user: Curr
 export async function saveKey(owner: number | null, access: ModelAccess) {
   const values = { ...access, secret: encrypt(access.secret), hint: access.secret.slice(-4), updatedAt: new Date() };
   await db.transaction(async tx => {
+    // Two admins who save at the same moment would leave two keys behind.
+    await tx.execute(sql`select pg_advisory_xact_lock(7423, ${owner ?? 0})`);
     await tx.delete(modelKeys).where(whose(owner));
     await tx.insert(modelKeys).values({ ...values, userId: owner });
   });

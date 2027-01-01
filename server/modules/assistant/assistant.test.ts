@@ -132,6 +132,13 @@ test('a key is tried before it is saved, is kept encrypted, and never comes back
   ).toBe(400);
 });
 
+test('two admins who save a key at the same moment leave one', async () => {
+  const admins = await Promise.all([signedIn('admin'), signedIn('admin')]);
+  const answers = await Promise.all([...admins, ...admins].map(admin => admin.put('/assistant/keys/school', KEY)));
+  expect(answers.map(({ status }) => status)).toEqual([200, 200, 200, 200]);
+  expect(await db.select().from(modelKeys)).toHaveLength(1);
+});
+
 test('a teacher can only connect services that are known, and not machines in the network', async () => {
   const teacher = await signedIn('teacher');
   for (const endpoint of [
