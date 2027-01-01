@@ -114,7 +114,7 @@ function Sidebar({ place, courses }: { place: Place; courses: CourseList }) {
   const user = useUser();
   const { pathname } = useLocation();
   const narrow = useMedia('(max-width: 1023px)');
-  const [closed, setClosed] = useStored('menu-closed', false);
+  const [closed, setClosed] = useStored<boolean>('menu-closed', false);
   const small = closed || narrow;
   const current = courses.filter(course => course.current && course.role);
   const toggle = !narrow && (

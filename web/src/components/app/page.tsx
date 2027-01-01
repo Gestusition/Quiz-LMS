@@ -36,14 +36,14 @@ interface PageProps {
 /** Whether the details stand next to the page. On a narrow screen they open in a sheet instead. */
 export function usePanelOpen() {
   const narrow = useMedia('(max-width: 1023px)');
-  const [wanted] = useStored('panel', true);
+  const [wanted] = useStored<boolean>('panel', true);
   return wanted && !narrow;
 }
 
 export function Page({ title, crumbs, back, note, actions, toolbar, panel, dock, place, plain, children }: PageProps) {
   const phone = usePhone();
   const narrow = useMedia('(max-width: 1023px)');
-  const [wanted, setWanted] = useStored('panel', true);
+  const [wanted, setWanted] = useStored<boolean>('panel', true);
   const [sheet, setSheet] = useState(false);
   const setPlace = useContext(PlaceContext);
   const hideTabs = useContext(TabsContext);
