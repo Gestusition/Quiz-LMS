@@ -524,7 +524,7 @@ export function WorkPage() {
   if (!work || !work.mine)
     return (
       <Page title="Work" back="/">
-        <Loading />
+        <Loading shape="text" />
       </Page>
     );
   if (work.kind === 'worksheet') return <Worksheet key={id} work={work} mine={work.mine} />;

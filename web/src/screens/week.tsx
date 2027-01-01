@@ -78,7 +78,7 @@ export function WeekPage() {
   if (!week)
     return (
       <Page title="Week" back="/courses">
-        <Loading />
+        <Loading shape="text" />
       </Page>
     );
 

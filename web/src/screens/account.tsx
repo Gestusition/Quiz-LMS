@@ -91,7 +91,7 @@ export function Account() {
   if (!me)
     return (
       <Page title="Your account" back="/">
-        <Loading />
+        <Loading shape="form" />
       </Page>
     );
   return (

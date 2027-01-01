@@ -74,8 +74,8 @@ export function Courses() {
           value={view}
           onChange={next => setParams(next === 'now' ? {} : { view: next }, { replace: true })}
           items={[
-            { value: 'now', label: 'This term', count: of('now').length },
-            { value: 'earlier', label: 'Earlier terms', count: of('earlier').length },
+            { value: 'now', label: 'This term', count: data && of('now').length },
+            { value: 'earlier', label: 'Earlier terms', count: data && of('earlier').length },
             ...(of('next').length ? [{ value: 'next' as const, label: 'Next term', count: of('next').length }] : [])
           ]}
         />
@@ -84,7 +84,7 @@ export function Courses() {
       {error ? (
         <Failed error={error} retry={refetch} />
       ) : !data ? (
-        <Loading />
+        <Loading shape="cards" />
       ) : !data.length ? (
         <Empty
           title="No courses yet"
@@ -298,7 +298,7 @@ const soFar = (items: WorkItem[]) => {
 };
 
 function GradesTab({ grades }: { grades?: Grades }) {
-  if (!grades) return <Loading className="px-0" />;
+  if (!grades) return <Loading shape="boxes" className="px-0 pt-1" />;
   const groups = (
     grades.groups.length
       ? [
@@ -440,7 +440,7 @@ export function CoursePage() {
   if (!course)
     return (
       <Page title="Course" back="/courses" place={{ courseId: id }}>
-        <Loading />
+        <Loading shape="course" />
       </Page>
     );
   const current = course.weeks.find(week => weekState(week) === 'half');
@@ -668,7 +668,7 @@ function CheckIn({ id }: { id: number }) {
 
 function MyAttendance({ course }: { course: Course }) {
   const { data } = useQuery<Mine>({ queryKey: [`/courses/${course.id}/my-attendance`] });
-  if (!data) return <Loading className="px-0" />;
+  if (!data) return <Loading shape="boxes" className="px-0 pt-1" />;
   if (!data.sessions.length) return <Empty title="No lists yet">Your teacher starts a list in class.</Empty>;
   return (
     <div className="grid items-start gap-4 pt-1 lg:grid-cols-[280px_minmax(0,1fr)]">

@@ -545,7 +545,7 @@ export function QuestionPage() {
   if (!question)
     return (
       <Page title="Question" back="/courses">
-        <Loading />
+        <Loading shape="form" />
       </Page>
     );
   if (!own)

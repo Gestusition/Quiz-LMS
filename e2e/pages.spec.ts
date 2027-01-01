@@ -74,3 +74,26 @@ test('nobody gets to the pages of others', async ({ as }) => {
     await expect(page.getByText('This page does not exist')).toBeVisible();
   }
 });
+
+test('a slow connection shows the shape of what comes, from the first moment on', async ({ as }) => {
+  const { page } = await as(STUDENT);
+  // What the server sends, before any script has run.
+  expect(await (await page.request.get('/courses')).text()).toContain('aria-label="Loading"');
+  let open = () => {};
+  const gate = new Promise<void>(done => (open = done));
+  await page.route(/\/api\/(courses|session)$/, async route => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto('/courses');
+  await expect(page.getByRole('status', { name: 'Loading' })).toBeVisible();
+  open();
+  await expect(page.getByRole('main').getByRole('link', { name: /Numerical Methods/ })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Loading' })).toHaveCount(0);
+});
+
+test('somebody who is not signed in does not see the frame of the school', async ({ page }) => {
+  expect(await (await page.request.get('/')).text()).not.toContain('aria-label="Loading"');
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+});
