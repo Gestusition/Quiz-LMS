@@ -2,7 +2,7 @@ import { and, eq, gt, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import type { Request, RequestHandler, Response } from 'express';
 import { config } from '../../config';
 import { db, type Conn } from '../../db';
-import { blocks, knownDevices, sessions, users } from '../../db/schema';
+import { blocks, knownDevices, sessions, signInCodes, users } from '../../db/schema';
 import { AppError } from '../../lib/errors';
 import { hashToken, newToken } from '../../lib/tokens';
 import { getSettings } from '../platform';
@@ -136,3 +136,10 @@ export const forgetDevices = (conn: Conn, userId: number, keep?: Request) => {
   const token = keep && cookieOf(keep, DEVICE);
   return conn.delete(knownDevices).where(and(eq(knownDevices.userId, userId), token ? ne(knownDevices.tokenHash, hashToken(token)) : undefined));
 };
+
+/** Sessions, codes and known browsers that are of no use any more. */
+export const tidyPeople = () => Promise.all([
+  db.delete(sessions).where(lt(sessions.expiresAt, new Date())),
+  db.delete(signInCodes).where(lt(signInCodes.expiresAt, new Date(Date.now() - 30 * 86_400_000))),
+  db.delete(knownDevices).where(lt(knownDevices.seenAt, new Date(Date.now() - DEVICE_DAYS * 86_400_000)))
+]);

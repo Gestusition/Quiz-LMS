@@ -1,6 +1,7 @@
 import { course, signedIn, Browser } from '../../test/harness';
 import { expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
+import { config } from '../../config';
 import { db } from '../../db';
 import { pictures } from '../../db/schema';
 import { sweepPictures } from './pictures';
@@ -49,4 +50,26 @@ test('pictures that stand nowhere are removed, and the others stay', async () =>
   const left = (await db.select({ key: pictures.key }).from(pictures).where(eq(pictures.uploadedBy, teacher.user.id))).map(row => row.key);
   expect(left.sort()).toEqual([inText!, inOption!, inCover!].sort());
   expect(left).not.toContain(nowhere);
+});
+
+test('nobody can fill the disk: each person has a share, and uploads stop before it is full', async () => {
+  const [student, other, teacher] = [await signedIn('student'), await signedIn('student'), await signedIn('teacher')];
+  const { id: courseId } = await course({ teacher: teacher.user, students: [student.user, other.user] });
+  const { id } = (await teacher.post(`/courses/${courseId}/work`, { kind: 'worksheet', title: 'Sheet' })).body;
+  await teacher.post(`/work/${id}/publish`);
+  const send = (who: typeof student, bytes: number) => { const form = new FormData(); form.append('files', new File([new Uint8Array(bytes)], 'a.pdf')); return who.post(`/work/${id}/submission/files`, form); };
+  const { studentStorage, minFreeBytes } = config;
+  try {
+    config.studentStorage = 100_000;
+    expect((await send(student, 60_000)).status).toBe(201);
+    const refused = await send(student, 60_000);
+    expect([refused.status, refused.body.error.code]).toEqual([413, 'quota']);
+    expect((await send(other, 60_000)).status).toBe(201);
+    // Room comes back with every file that is removed.
+    const { files } = (await student.get(`/work/${id}`)).body.submission;
+    await student.delete(`/work/${id}/submission/files/${files[0].id}`);
+    expect((await send(student, 60_000)).status).toBe(201);
+    config.minFreeBytes = Number.MAX_SAFE_INTEGER;
+    expect((await send(other, 10)).status).toBe(507);
+  } finally { Object.assign(config, { studentStorage, minFreeBytes }); }
 });

@@ -108,7 +108,6 @@ test('the exam keeps answers that are given without a connection', async ({ brow
   await student.getByLabel('Password', { exact: true }).fill('demo school 2027');
   const sent = student.waitForResponse(response => response.request().method() === 'PUT' && response.request().postData()?.includes('kept in the browser') === true && response.ok());
   await student.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await student.getByRole('link', { name: 'Go on' }).click();
   await sent;
 });
 

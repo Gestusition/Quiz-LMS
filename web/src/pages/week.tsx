@@ -14,7 +14,7 @@ import type { Course, Week, WorkItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { WeekEdit } from './week-edit';
 
-export const size = (bytes: number) => bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`;
+export const size = (bytes: number) => bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : bytes < 1e9 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e9).toFixed(bytes < 1e10 ? 1 : 0)} GB`;
 export const iconFor = (material: Week['materials'][number]): LucideIcon => {
   if (material.kind === 'link') return /youtu|vimeo/.test(material.url ?? '') ? Film : Globe;
   return material.mime?.startsWith('image/') ? Image : /presentation|powerpoint/.test(material.mime ?? '') ? Presentation : material.mime === 'application/pdf' ? FileText : BookOpenText;

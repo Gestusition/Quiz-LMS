@@ -10,7 +10,7 @@ import { db } from '../../db';
 import { attemptItems, courses, pictures, posts, questions, submissions, users, weeks, work } from '../../db/schema';
 import { AppError, badRequest, notFound } from '../../lib/errors';
 import { route } from '../../lib/route';
-import { removeStored } from './storage';
+import { checkRoom, removeStored } from './storage';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const PER_HOUR = 120;
@@ -33,9 +33,10 @@ export async function ownPicture(key: string, userId: number) {
 const receive = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1 } }).single('picture');
 
 /** Counts before it reads, so that nobody fills the disk. */
-const mayAdd: RequestHandler = route({}, async ({ user }) => {
+const mayAdd: RequestHandler = route({}, async ({ user, req }) => {
   const [row] = await db.select({ count: count() }).from(pictures).where(and(eq(pictures.uploadedBy, user.id), gt(pictures.createdAt, new Date(Date.now() - 3_600_000))));
   if (row!.count >= PER_HOUR) throw new AppError(429, 'too_many', 'You have added many pictures. Try again in an hour.');
+  await checkRoom(user, Number(req.headers['content-length']) || 0);
 }, 'next');
 
 /** Every column that can hold the address or the key of a picture. */

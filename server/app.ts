@@ -7,7 +7,7 @@ import { assistantRoutes } from './modules/assistant';
 import { db } from './db';
 import { AppError, errorHandler, forbidden } from './lib/errors';
 import { RateLimit } from './lib/throttle';
-import { activityRoutes, pictureRoutes, schoolRoutes, settingsRoutes } from './modules/platform';
+import { activityRoutes, backupRoutes, pictureRoutes, schoolRoutes, settingsRoutes } from './modules/platform';
 import { authRoutes, peopleRoutes, pickerRoutes, loadUser } from './modules/identity';
 import { attendanceRoutes, courseRoutes, fileRoutes, shareRoutes } from './modules/courses';
 import { importRoutes, myRoutes, overviewRoutes, searchRoutes } from './modules/pages';
@@ -63,14 +63,17 @@ const website = () => {
 };
 
 export function createApp() {
+  let healthy = 0;
   const api: Router = Router()
     .use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); })
+    // Asked by everybody, so the answer is kept for a moment.
     .get('/health', async (_req, res) => {
-      await db.execute(sql`select 1`).catch(() => { throw new AppError(503, 'database', 'The database does not answer.'); });
+      if (Date.now() - healthy > 2_000) await db.execute(sql`select 1`);
+      healthy = Date.now();
       res.json({ ok: true });
     })
     .use(sameOrigin, loadUser, steady, express.json({ limit: '2mb' }))
-    .use(authRoutes, settingsRoutes, activityRoutes, peopleRoutes, pickerRoutes, schoolRoutes, courseRoutes, fileRoutes)
+    .use(authRoutes, settingsRoutes, backupRoutes, activityRoutes, peopleRoutes, pickerRoutes, schoolRoutes, courseRoutes, fileRoutes)
     .use(questionRoutes, shareRoutes, templateRoutes, workRoutes, attemptRoutes, submissionRoutes, gradingRoutes, gradeRoutes, myRoutes, attendanceRoutes, inboxRoutes, importRoutes, overviewRoutes, pictureRoutes, assistantRoutes, searchRoutes, docsRoutes(() => api))
     .use(() => { throw new AppError(404, 'not_found', 'This address does not exist.'); });
 

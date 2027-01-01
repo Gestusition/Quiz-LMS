@@ -18,6 +18,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { usePhone } from '@/hooks/use-media';
 import { api, messageOf, refresh } from '@/lib/api';
+import { restart } from '@/lib/session';
 import { Saver, type SaveState } from '@/lib/saver';
 import { clock, countdown } from '@/lib/time';
 import type { Attempt, AttemptItem } from '@/lib/types';
@@ -90,7 +91,12 @@ function Running({ attempt }: { attempt: Attempt }) {
     key: `exam-${id}`, store: localStorage,
     send: async (position, change) => { const saved = await api.put<{ savedAt: string | null; endsAt: string | null }>(`/attempts/${id}/items/${position}`, change); setSavedAt(clock(saved.savedAt ?? new Date())); setEndsAt(saved.endsAt ? Date.parse(saved.endsAt) : null); },
     onState: setState, onRefused: (position, message) => setRefused(({ [position]: _old, ...others }) => message === null ? others : { ...others, [position]: message }),
-    onClosed: error => void leave(error.status === 401 ? 'You are signed out. Your answers are kept in this browser. Sign in and open the quiz again to send them.' : error.message)
+    onClosed: error => {
+      if (error.status !== 401) return void leave(error.message);
+      // The address stays the same, so the exam goes on right after signing in.
+      toast('You are signed out. Your answers are kept in this browser and go out as soon as you sign in again.', { duration: 20_000 });
+      void restart();
+    }
   }), [id, leave]);
   useEffect(() => () => saver.stop(), [saver]);
 
