@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { Toggle } from '@/components/app/controls';
 import { Field } from '@/components/app/field';
@@ -45,6 +46,7 @@ export function SettingsPage() {
           <Toggle label="Quiz LMS is closed" checked={form.maintenance.on} onChange={on => setForm({ ...form, maintenance: { ...form.maintenance, on } })} />
           <Field label="What people read" className="mt-3">{props => <Textarea {...props} value={form.maintenance.message} maxLength={300} onChange={event => setForm({ ...form, maintenance: { ...form.maintenance, message: event.target.value } })} placeholder="We are back at 18:00." />}</Field>
         </Part>
+        <Part title="API" text="For programs that read from Quiz LMS or write into it."><Button variant="secondary" asChild><Link to="/developers">See all addresses</Link></Button></Part>
       </div>
     </Page>
   );

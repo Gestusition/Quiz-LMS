@@ -4,7 +4,7 @@ import type { CurrentUser } from '../modules/session';
 import { AppError, forbidden } from './errors';
 
 type Role = CurrentUser['role'];
-type Access = 'public' | 'signed-in' | Role | Role[];
+export type Access = 'public' | 'signed-in' | Role | Role[];
 type Out<S, Fallback> = S extends ZodType ? z.output<S> : Fallback;
 
 interface Options<P, Q, B> {
@@ -36,7 +36,7 @@ export function route<
   then: 'answer' | 'next' = 'answer'
 ): RequestHandler {
   const { access = 'signed-in', params, query, body, status = 200 } = options;
-  return async (req, res, next) => {
+  const handler: RequestHandler = async (req, res, next) => {
     const user = req.user;
     if (access !== 'public') {
       if (!user) throw new AppError(401, 'signed_out', 'Please sign in.');
@@ -55,7 +55,11 @@ export function route<
     if (result === undefined) res.status(204).end();
     else res.status(status).json(result);
   };
+  return Object.assign(handler, { about: { access, params, query, body, status } satisfies About });
 }
+
+/** What a handler checks. The description of the API is made from this, so it cannot fall behind. */
+export interface About { access: Access; params?: ZodType; query?: ZodType; body?: ZodType; status: number }
 
 export const idParam = z.object({ id: z.coerce.number().int().positive() });
 export const text = (max: number) => z.string().trim().max(max, `Use at most ${max} characters.`);

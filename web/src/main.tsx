@@ -14,6 +14,7 @@ import { Account } from './pages/account';
 import { ActivityLog } from './pages/activity';
 import { CalendarPageView } from './pages/calendar';
 import { CoursePage, Courses } from './pages/courses';
+import { Developers } from './pages/developers';
 import { Exam } from './pages/exam';
 import { Grades } from './pages/grades';
 import { MyWork } from './pages/my-work';
@@ -73,6 +74,7 @@ function App() {
             <Route path="/courses/:id/questions" element={<QuestionBank />} />
             <Route path="/courses/:id/questions/new" element={<NewQuestion />} />
             <Route path="/questions/:id" element={<QuestionPage />} />
+            <Route path="/developers" element={<Developers />} />
             <Route path="/import" element={<ImportPage />} />
           </>
         )}

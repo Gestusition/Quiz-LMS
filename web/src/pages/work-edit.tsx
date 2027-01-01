@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import type { QuestionKind } from '../../../shared/questions';
+import { CopyItems } from '@/components/app/copy-menu';
 import { Choice, DraftState, NumberInput, Quiet, Toggle, WhenInput } from '@/components/app/controls';
 import { Field } from '@/components/app/field';
 import { CourseIcon, Ring } from '@/components/app/glyphs';
@@ -17,7 +18,7 @@ import { QUESTION_KIND } from '@/components/exam/question-form';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { PictureTextarea } from '@/components/app/picture';
@@ -44,13 +45,14 @@ function WorkActions({ work }: { work: Work }) {
   const navigate = useNavigate();
   const [asking, setAsking] = useState(false);
   const publish = useMutation({ mutationFn: () => api.post<Work>(`/work/${work.id}/publish`), onSuccess: next => { keep(next); toast.success(next.opensAt && Date.parse(next.opensAt) > Date.now() ? `Published. Students can start ${due(next.opensAt)}.` : 'Published. Students see it now.'); }, onError: fail });
+  const copy = useMutation({ mutationFn: (courseId: number) => api.post<Work>(`/work/${work.id}/copy`, { courseId }), onSuccess: async next => { await refresh(`/courses/${next.courseId}`); toast.success('Copied as a draft.'); void navigate(`/work/${next.id}`); }, onError: fail });
   const hide = useMutation({ mutationFn: () => api.post<Work>(`/work/${work.id}/hide`), onSuccess: next => { keep(next); toast('Hidden. Only teachers see it.'); }, onError: fail });
   const remove = useMutation({ mutationFn: () => api.delete(`/work/${work.id}`), onSuccess: () => { void refresh(`/courses/${work.courseId}`, '/my/'); void navigate(work.weekId ? `/weeks/${work.weekId}` : `/courses/${work.courseId}?tab=work`, { replace: true }); }, onError: error => { setAsking(false); fail(error); } });
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="More"><Ellipsis /></Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">{work.publishedAt && <DropdownMenuItem onSelect={() => hide.mutate()}>Hide from students</DropdownMenuItem>}<DropdownMenuItem variant="destructive" onSelect={() => setAsking(true)}>Delete</DropdownMenuItem></DropdownMenuContent>
+        <DropdownMenuContent align="end" className="w-56"><CopyItems courseId={work.courseId} onCopy={courseId => copy.mutate(courseId)} /><DropdownMenuSeparator />{work.publishedAt && <DropdownMenuItem onSelect={() => hide.mutate()}>Hide from students</DropdownMenuItem>}<DropdownMenuItem variant="destructive" onSelect={() => setAsking(true)}>Delete</DropdownMenuItem></DropdownMenuContent>
       </DropdownMenu>
       {!work.publishedAt && <Button disabled={publish.isPending} onClick={() => publish.mutate()}>Publish</Button>}
       <AlertDialog open={asking} onOpenChange={setAsking}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete “{work.title}”?</AlertDialogTitle><AlertDialogDescription>This cannot be undone. The questions stay in the bank.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel variant="secondary">Keep it</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => remove.mutate()}>Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
