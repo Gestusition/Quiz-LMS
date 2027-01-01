@@ -95,6 +95,19 @@ Default seeded demo users:
 - teacher: `teacher@example.com` / `Teacher123!`
 - student: `STU-0003` / `Student123!`
 
+## The new version, in progress
+
+Quiz LMS is being rewritten: PostgreSQL with Drizzle, TypeScript, and a new interface in React. The new
+server lives in `server/` and does not replace the one described below until it can do everything
+that one can.
+
+```bash
+docker compose up -d      # PostgreSQL
+bun install
+bun run server:dev        # creates the tables and prints a key for the first admin
+bun run test:server       # every test file makes a database of its own and removes it
+```
+
 ## Prerequisites
 
 - Git for cloning the repository.

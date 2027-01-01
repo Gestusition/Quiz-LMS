@@ -28,3 +28,24 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run verify:ai
+
+  new-server:
+    name: New server
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: quiz
+          POSTGRES_PASSWORD: quiz
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U quiz" --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run test:server
+      - name: The migrations match the schema
+        run: bun run db:generate && test -z "$(git status --porcelain server/db/migrations)"
