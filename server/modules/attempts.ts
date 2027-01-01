@@ -2,7 +2,8 @@ import { and, asc, count, desc, eq, inArray, isNull, lt, max, sql } from 'drizzl
 import { Router, type Request } from 'express';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { answerValue, isEmptyAnswer, withoutKey, type OpenContent } from '../../shared/questions';
+import { isEmptyAnswer, withoutKey, type OpenContent } from '../../shared/content';
+import { answerValue } from '../../shared/questions';
 import { db, type Tx } from '../db';
 import { attemptItems, attempts, courseMembers, extraTime, questions, quizQuestions, quizzes, users, work } from '../db/schema';
 import { AppError, conflict, forbidden, notFound } from '../lib/errors';

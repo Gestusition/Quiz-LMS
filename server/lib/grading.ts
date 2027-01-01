@@ -1,4 +1,5 @@
-import { isEmptyAnswer, type AnswerValue, type Blank, type QuestionContent } from '../../shared/questions';
+import { isEmptyAnswer } from '../../shared/content';
+import type { AnswerValue, Blank, QuestionContent } from '../../shared/questions';
 
 /**
  * Reads the whole text as one number, such as 1.5, 1,5, -3e-4, .5 or 1/3.

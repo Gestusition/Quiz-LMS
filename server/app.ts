@@ -1,3 +1,4 @@
+import path from 'node:path';
 import express, { Router, type RequestHandler } from 'express';
 import { sql } from 'drizzle-orm';
 import { config } from './config';
@@ -41,6 +42,19 @@ const sameOrigin: RequestHandler = (req, _res, next) => {
   next();
 };
 
+/** The built interface. Its files have a hash in their names, so a browser may keep them, and every other address is a page of the app. */
+const website = () => {
+  const folder = path.join(import.meta.dir, '../web/dist');
+  return Router()
+    .use('/assets', express.static(path.join(folder, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }))
+    .use(express.static(folder, { index: false, maxAge: '1h' }))
+    .get('/{*page}', (_req, res, next) => {
+      res.set('Cache-Control', 'no-cache').sendFile('index.html', { root: folder, cacheControl: false }, error => {
+        if (error && !res.headersSent) next(new AppError(503, 'not_built', 'The interface is not built yet. Run: bun run web:build'));
+      });
+    });
+};
+
 export function createApp() {
   const api = Router()
     .use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); })
@@ -58,5 +72,6 @@ export function createApp() {
     .set('trust proxy', config.trustProxy)
     .use(securityHeaders)
     .use('/api', api)
+    .use(website())
     .use(errorHandler);
 }

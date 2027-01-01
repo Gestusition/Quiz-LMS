@@ -1,0 +1,51 @@
+import { QueryClient } from '@tanstack/react-query';
+
+export class ApiError extends Error {
+  constructor(readonly status: number, readonly code: string, message: string, readonly fields: Record<string, string> = {}) {
+    super(message);
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const form = body instanceof FormData;
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method, signal, keepalive: method === 'PUT' && !form,
+      headers: body !== undefined && !form ? { 'Content-Type': 'application/json' } : undefined,
+      body: body === undefined ? undefined : form ? body : JSON.stringify(body)
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new ApiError(0, 'offline', 'There is no connection. Please try again.');
+  }
+  const data = await response.json().catch(() => undefined);
+  if (response.ok) return data as T;
+  const problem = data?.error;
+  throw new ApiError(response.status, problem?.code ?? 'server', problem?.message ?? 'Something went wrong. Please try again.', problem?.fields);
+}
+
+export const api = {
+  get: <T>(path: string, signal?: AbortSignal) => call<T>('GET', path, undefined, signal),
+  post: <T = void>(path: string, body?: unknown) => call<T>('POST', path, body),
+  put: <T = void>(path: string, body?: unknown) => call<T>('PUT', path, body),
+  patch: <T = void>(path: string, body?: unknown) => call<T>('PATCH', path, body),
+  delete: <T = void>(path: string) => call<T>('DELETE', path)
+};
+
+/** Every query key is the path that it reads, so that a change can name what it makes stale. */
+export const client = new QueryClient({
+  defaultOptions: {
+    queries: {
+      queryFn: ({ queryKey, signal }) => api.get(queryKey[0] as string, signal),
+      staleTime: 15_000,
+      retry: (count, error) => count < 2 && (!(error instanceof ApiError) || error.status === 0 || error.status >= 500)
+    }
+  }
+});
+
+/** Reads everything again whose path starts with one of these. */
+export const refresh = (...paths: string[]) =>
+  client.invalidateQueries({ predicate: ({ queryKey }) => paths.some(path => String(queryKey[0]).startsWith(path)) });
+
+export const messageOf = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Please try again.';

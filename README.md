@@ -104,9 +104,21 @@ that one can.
 ```bash
 docker compose up -d      # PostgreSQL
 bun install
-bun run server:dev        # creates the tables and prints a key for the first admin
-bun run test:server       # every test file makes a database of its own and removes it
+bun run demo              # optional: a school to look around in. Prints the accounts
+bun run server            # builds the interface and starts at http://localhost:3000
 ```
+
+Without the demo, the server prints a key for the first admin. To work on it, run `bun run server:dev`
+and `bun run web:dev` next to each other.
+
+```bash
+bun run typecheck
+bun run test:server       # every test file makes a database of its own and removes it
+bun run web:test
+```
+
+Students can use all of it already: their work, weeks, exams, worksheets, results, calendar and grades.
+The pages for teachers and admins come next.
 
 ## Prerequisites
 
