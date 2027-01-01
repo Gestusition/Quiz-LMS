@@ -9,7 +9,7 @@ import { Throttle } from '../../lib/throttle';
 import { checkPassword, hashSecret, verifySecret } from '../../lib/password';
 import { route, required, text } from '../../lib/route';
 import { cleanCode, newCode } from '../../lib/tokens';
-import { record, getSettings } from '../platform';
+import { record, recordFailedSignIn, getSettings } from '../platform';
 import { number } from './people';
 import { endSession, forgetDevices, knownDevice, rememberDevice, shutOut, startSession } from './session';
 import { askForHelp } from './help';
@@ -56,12 +56,12 @@ const limit = (throttle: Throttle, key: string, right: Limit['right'] = 'clears'
  * Runs a check between the limits. Every try counts before its answer is known, because otherwise a thousand tries at
  * the same moment would all slip through.
  */
-async function limited<T>(limits: Limit[], run: () => Promise<T | null>, wrong: string, onLimit?: () => void): Promise<T> {
+async function limited<T>(limits: Limit[], run: () => Promise<T | null>, wrong: string, onWrong?: (often: boolean) => unknown): Promise<T> {
   for (const { throttle, key } of limits) throttle.check(key);
   const reached = limits.map(({ throttle, key }) => throttle.fail(key)).some(Boolean);
   const result = await run();
   if (!result) {
-    if (reached) onLimit?.();
+    await onWrong?.(reached);
     throw new AppError(401, 'wrong', wrong);
   }
   for (const { throttle, key, right } of limits) if (right === 'clears') throttle.clear(key); else throttle.forgive(key);
@@ -78,7 +78,10 @@ export const authRoutes = Router()
     const [found, address, key] = [await findByLogin(body.login), req.ip ?? '', body.login.toLowerCase()];
     const device = found && await knownDevice(req, found.id);
     const user = await limited(device ? [limit(perDevice, `${device} ${found.id}`)] : [limit(perAddress, address, 'forgives'), limit(perAccount, found ? `${found.id}` : key, 'forgives'), limit(perPair, `${address} ${found?.id ?? key}`)],
-      async () => (await verifySecret(body.password, found?.passwordHash)) ? found! : null, 'The number or the password is wrong.', () => { if (found) guessed.set(found.id, Date.now()); });
+      async () => (await verifySecret(body.password, found?.passwordHash)) ? found! : null, 'The number or the password is wrong.', often => {
+        if (often && found) guessed.set(found.id, Date.now());
+        return recordFailedSignIn(db, found, address);
+      });
     const refusal = await shutOut(user);
     if (refusal) throw refusal;
     await startSession(db, req, res, user.id);

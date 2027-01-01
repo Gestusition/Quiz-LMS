@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowUp, Check, ChevronRight, FileText, Megaphone, NotebookPen, RefreshCw, Square } from 'lucide-react';
+import { ArrowUp, Check, ChevronRight, FileText, ListPlus, Megaphone, NotebookPen, RefreshCw, Square } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import { Choice } from './controls';
 import { CourseIcon, Key, Thinking } from './glyphs';
 import { Inline, Prose } from './prose';
+import { QuestionPlanForm } from './question-plan';
 import { points } from './work-row';
 
 const fail = (error: unknown) => { toast.error(messageOf(error)); };
@@ -61,6 +62,7 @@ function Questions({ part, last }: { part: Extract<ChatPart, { kind: 'questions'
   const add = useMutation({
     mutationFn: async (to: 'bank' | 'quiz' | 'new') => {
       const workId = to === 'quiz' ? quiz!.id : to === 'new' ? (await api.post<Work>(`/courses/${part.courseId}/work`, { kind: 'quiz', title: part.title.slice(0, 120), weekId: scene.weekId ?? null, closesAt: null })).id : null;
+      if (to === 'new' && part.minutes) await api.patch(`/work/${workId}`, { quiz: { minutes: part.minutes } });
       const { added } = await api.post<{ added: number }>(`/courses/${part.courseId}/questions/many`, { questions: kept.map(item => item.question), workId });
       return { to, workId, added };
     },
@@ -187,6 +189,7 @@ export function Talk({ wide, autoFocus }: { wide?: boolean; autoFocus?: boolean 
   const user = useUser();
   const { talk, answer, draft, setDraft, say, stop, state, mine, courseId, setChosen, fixed, setOpen } = store;
   const ideas = useIdeas();
+  const [planning, setPlanning] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   useEffect(() => { const box = scroller.current; if (box && follow.current) box.scrollTop = box.scrollHeight; }, [talk, answer]);
@@ -198,7 +201,7 @@ export function Talk({ wide, autoFocus }: { wide?: boolean; autoFocus?: boolean 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div ref={scroller} onScroll={event => { const box = event.currentTarget; follow.current = box.scrollHeight - box.scrollTop - box.clientHeight < 60; }} className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-color:var(--thumb)_transparent] [scrollbar-width:thin]', wide ? 'px-5' : 'px-4')}>
-        {!talk.length && !answer ? (
+        {planning ? <QuestionPlanForm onDone={() => setPlanning(false)} /> : !talk.length && !answer ? (
           <div className={cn('grid gap-2 pt-4 pb-4', wide && 'sm:grid-cols-3')}>{ideas.map((idea, index) => <motion.button key={idea} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ ...EASE, delay: index * 0.05 }} onClick={() => send(idea)} disabled={!courseId} className="rounded-xl bg-card px-3.5 py-3 text-left text-soft shadow-panel transition-shadow outline-none hover:text-foreground hover:shadow-[0_0_0_1px_var(--thumb)] focus-visible:ring-2 focus-visible:ring-ring">{idea}</motion.button>)}</div>
         ) : <ol aria-live="polite" aria-busy={answer !== null} className="grid grid-cols-[minmax(0,1fr)] pt-1 pb-4">{talk.map((said, index) => <Message key={said.id} said={said} last={index === talk.length - 1 && !answer} />)}{answer && <li className="min-w-0"><Parts parts={answer} running last={false} /></li>}</ol>}
       </div>
@@ -207,6 +210,7 @@ export function Talk({ wide, autoFocus }: { wide?: boolean; autoFocus?: boolean 
           <Textarea aria-label="Ask the assistant" autoFocus={autoFocus} rows={1} value={draft} placeholder={course ? `Ask about ${course.title}` : 'You do not teach a course yet'} disabled={!course} onChange={event => setDraft(event.target.value)}
             onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(); } }} className="max-h-44 min-h-9 bg-transparent px-1.5 py-1 shadow-none focus-visible:shadow-none md:px-1.5 md:text-[13.5px]" />
           <div className="mt-1 flex items-center gap-2">
+            {course && <Button variant="ghost" size="icon" aria-label="Plan questions" title="Plan questions" aria-pressed={planning} disabled={answer !== null} onClick={() => setPlanning(!planning)}><ListPlus /></Button>}
             {course && (fixed || mine.length < 2 ? <span className="flex min-w-0 items-center gap-1.5 px-1.5 text-[13px] text-muted-foreground md:text-xs"><CourseIcon course={course} className="size-3.5" /><span className="truncate">{course.title}</span></span>
               : <Choice label="Course" value={courseId} onChange={setChosen} items={mine.map(row => ({ value: row.id as number | null, label: row.title }))} className="h-9 w-auto max-w-[60%] bg-transparent px-1.5 text-[13px] text-muted-foreground shadow-none data-[size=default]:h-9 md:h-7 md:px-1.5 md:text-xs md:data-[size=default]:h-7" />)}
             <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground max-md:[&>*]:hidden">{wide && <><Key>Shift</Key><Key>Enter</Key><span>new line</span></>}</span>

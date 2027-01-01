@@ -1,11 +1,12 @@
 import { and, asc, desc, eq, gt, ilike, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { planTotal } from '../../../shared/plan';
 import type { ChatEvent, ChatPart, Passage } from '../../../shared/chat';
 import { questionBody } from '../../../shared/questions';
 import { db } from '../../db';
 import { chatMessages, chats, courses, weeks, work } from '../../db/schema';
 import { AppError, notFound } from '../../lib/errors';
-import { required } from '../../lib/route';
+import { required, text } from '../../lib/route';
 import { courseFor } from '../courses';
 import { like } from '../../lib/like';
 import type { CurrentUser } from '../identity';
@@ -22,6 +23,11 @@ export const sayBody = z.object({
   chatId: z.number().int().nullable().default(null),
   courseId: z.number().int(),
   text: required(12_000, 'Write something first.'),
+  /** How many questions of which kind, if the teacher filled in the form for it. */
+  plan: z.object({
+    topic: text(300), counts: z.partialRecord(z.enum(['choice', 'choices', 'truth', 'text', 'number', 'order', 'table', 'parts', 'essay']), z.number().int().min(0).max(20)),
+    level: z.enum(['easy', 'medium', 'hard', 'mixed']), language: text(40), minutes: z.number().int().min(1).max(600).nullable(), wishes: text(2000)
+  }).refine(plan => planTotal(plan) > 0, 'Plan at least one question.').refine(plan => planTotal(plan) <= 20, 'Plan at most 20 questions.').nullable().default(null),
   /** What is open on the page behind, so that "this quiz" means something. */
   workId: z.number().int().nullable().default(null), weekId: z.number().int().nullable().default(null),
   /** Only these documents, or the whole course. */
@@ -67,6 +73,7 @@ async function opening(user: CurrentUser, input: Say, course: { title: string; c
   return [
     RULES, `\nNow\n- Teacher: ${user.name}\n- Course: ${course.title} (${course.code})\n- Today: ${new Date().toISOString().slice(0, 10)}`,
     week && `- The teacher looks at week ${week.number}, "${week.title}" (id ${week.id}).`, item && `- The teacher looks at the ${item.kind} "${item.title}" (id ${item.id}).`,
+    input.plan && `- The teacher filled in a form for questions. Keep exactly to it, and do not ask back: ${JSON.stringify(input.plan)}`,
     input.knowledge === 'course' && '- Use only what the passages say. If they do not say enough, tell the teacher what is missing and write nothing beyond it.'
   ].filter(Boolean).join('\n');
 }
@@ -121,7 +128,7 @@ export async function say(user: CurrentUser, input: Say, send: (event: ChatEvent
     if (await refreshSources(course.id)) { parts.push({ kind: 'step', label: 'Read new files of the course' }); send({ type: 'step', label: 'Read new files of the course' }); }
 
     const seen = new Map<number, Passage>((old?.messages ?? []).flatMap(message => message.parts).flatMap(part => part.kind === 'questions' ? part.items.flatMap(item => item.sources) : part.kind === 'week' ? part.sources : []).map(passage => [passage.id, passage]));
-    const scene: Scene = { user, courseId: course.id, access, signal, seen, sourceIds: input.sourceIds };
+    const scene: Scene = { user, courseId: course.id, access, signal, seen, sourceIds: input.sourceIds, plan: input.plan, refused: 0 };
     const messages: ModelMessage[] = [{ role: 'system', content: await opening(user, input, course) }, ...history(old?.messages ?? []), { role: 'user', content: input.text }];
     const step = (label: string) => {
       const last = parts.at(-1);

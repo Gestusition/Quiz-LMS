@@ -276,6 +276,7 @@ export const courseRoutes = Router()
       await tx.select({ id: courses.id }).from(courses).where(eq(courses.id, params.id)).for('update');
       const [last] = await tx.select({ number: sql<number>`coalesce(max(${weeks.number}), 0)`.mapWith(Number) }).from(weeks).where(eq(weeks.courseId, params.id));
       const [week] = await tx.insert(weeks).values({ ...body, courseId: params.id, number: last!.number + 1 }).returning();
+      await record(tx, user.id, `added a week: ${week!.title}`, 'course', params.id);
       return { id: week!.id, number: week!.number };
     });
   }))

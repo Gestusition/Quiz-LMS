@@ -1,16 +1,18 @@
-import { and, desc, eq, ilike, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, lt, notInArray, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 import { config } from '../../config';
 import { db } from '../../db';
-import { activity, users } from '../../db/schema';
+import { activity, imports, users } from '../../db/schema';
 import { day, route } from '../../lib/route';
+import { DAILY } from './record';
 import { getSettings } from './settings';
 
-export { difference, record } from './record';
+export { difference, record, recordFailedSignIn } from './record';
 
 const listQuery = z.object({
   q: z.string().trim().max(100).optional(),
+  /** Without it come all changes, and not what goes on all day: sign-ins that failed, and the work of students. */
   target: z.string().max(40).optional(),
   targetId: z.coerce.number().int().optional(),
   actorId: z.coerce.number().int().optional(),
@@ -30,7 +32,7 @@ const listActivity = async (query: z.infer<typeof listQuery>) => {
     .from(activity).leftJoin(users, eq(users.id, activity.actorId))
     .where(and(
       query.q ? ilike(activity.action, `%${query.q.replace(/[\\%_]/g, '\\$&')}%`) : undefined,
-      query.target ? eq(activity.target, query.target) : undefined,
+      query.target ? eq(activity.target, query.target) : query.actorId ? undefined : notInArray(activity.target, DAILY),
       query.targetId ? eq(activity.targetId, query.targetId) : undefined,
       query.actorId ? eq(activity.actorId, query.actorId) : undefined,
       query.on ? sql`(${activity.createdAt} at time zone ${timeZone})::date = ${query.on}::date` : undefined,
@@ -45,4 +47,9 @@ export const activityRoutes = Router()
   .get('/activity', route({ access: 'admin', query: listQuery }, ({ query }) => listActivity(query)));
 
 /** Nobody needs to know for ever who changed what. */
-export const tidyLog = () => db.delete(activity).where(lt(activity.createdAt, new Date(Date.now() - config.logDays * 86_400_000)));
+export async function tidyLog() {
+  const before = (days: number) => new Date(Date.now() - days * 86_400_000);
+  await db.delete(activity).where(lt(activity.createdAt, before(config.logDays)));
+  await db.delete(activity).where(and(inArray(activity.target, DAILY), lt(activity.createdAt, before(Math.min(90, config.logDays)))));
+  await db.delete(imports).where(lt(imports.createdAt, before(config.logDays)));
+}

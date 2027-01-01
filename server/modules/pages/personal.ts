@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { config } from '../../config';
 import { db } from '../../db';
 import {
-  activity, attemptItems, attempts, blocks, chatMessages, chats, classes, courseMembers, courses, departments, files, gradeChanges, knownDevices, modelKeys, pictures, posts, presence, quizzes,
+  activity, attemptItems, attempts, blocks, chatMessages, chats, classes, courseMembers, courses, departments, files, gradeChanges, imports, knownDevices, modelKeys, pictures, posts, presence, quizzes,
   sessions, sessionsHeld, signInCodes, submissionFiles, submissions, threads, users, work
 } from '../../db/schema';
 import { badRequest, conflict, notFound } from '../../lib/errors';
@@ -115,7 +115,7 @@ async function erase(id: number, body: z.infer<typeof eraseBody>, actorId: numbe
 
     // The log names people in its sentences, and holds comments on their work in the values before and after.
     const about = ([target, ids]: [string, number[]]) => ids.length ? and(eq(activity.target, target), inArray(activity.targetId, ids)) : undefined;
-    await tx.update(activity).set({ before: null, after: null }).where(or(about(['person', [id]]), about(['attempt', tries.map(row => row.id)]), about(['submission', handed])));
+    await tx.update(activity).set({ before: null, after: null }).where(or(about(['person', [id]]), about(['sign-in', [id]]), about(['attempt', tries.map(row => row.id)]), about(['submission', handed])));
     for (const word of [person.name, person.email, person.number].filter((value): value is string => Boolean(value && value.length > 2))) {
       const find = (text: string) => `(^|[^[:alnum:]])${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^[:alnum:]])`;
       // Inside the values a quotation mark or a backslash is written in another way.
@@ -125,6 +125,13 @@ async function erase(id: number, body: z.infer<typeof eraseBody>, actorId: numbe
       await tx.update(activity).set({ before: null, after: null }).where(sql`${activity.action} ~ ${plain}`);
       await tx.update(activity).set({ action: sql`regexp_replace(${activity.action}, ${plain}, '\\1a deleted person', 'g')`, before: clean(activity.before), after: clean(activity.after) })
         .where(or(sql`${activity.action} ~ ${plain}`, sql`${activity.before}::text ~ ${json}`, sql`${activity.after}::text ~ ${json}`));
+    }
+
+    // Rows that were not read in hold whatever stood in the table.
+    const words = [person.name, person.email, person.number].flatMap(value => value ? [value.toLowerCase()] : []);
+    for (const old of await tx.select({ id: imports.id, left: imports.left }).from(imports).where(eq(imports.done, false))) {
+      const left = old.left.filter(row => !Object.values(row.cells).some(cell => words.includes(cell.trim().toLowerCase())));
+      if (left.length < old.left.length) await tx.update(imports).set({ left, done: !left.length }).where(eq(imports.id, old.id));
     }
 
     if (body.keep === 'points') {

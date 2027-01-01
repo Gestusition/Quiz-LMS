@@ -72,6 +72,7 @@ export const attendanceRoutes = Router()
       if (gone.length) await tx.delete(presence).where(and(eq(presence.sessionId, params.id), inArray(presence.userId, gone)));
       const set = body.marks.flatMap(({ userId, status: value, note }) => value ? [{ sessionId: params.id, userId, status: value, note: note ?? notes.get(userId) ?? '', bySelf: false }] : []);
       if (set.length) await tx.insert(presence).values(set).onConflictDoUpdate({ target: [presence.sessionId, presence.userId], set: { status: sql`excluded.status`, note: sql`excluded.note`, bySelf: false, markedAt: new Date() } });
+      await record(tx, user.id, `took attendance on ${row.heldOn}`, 'course', row.courseId, undefined, { marked: body.marks.length });
     });
   }))
   .post('/attendance/:id/code', route({ params: idParam, body: z.object({ minutes: z.number().int().min(0).max(180) }) }, async ({ params, body, user }) => {

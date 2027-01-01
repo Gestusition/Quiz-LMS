@@ -1,5 +1,5 @@
 import type { Chat as CHT, ChatList as CHL, KeyState as KS, SourceList as SL } from '../../../server/modules/assistant';
-import type { Found as FO, CalendarPage as CP, MyWork as MW, Overview as OV, TeacherToday as TT } from '../../../server/modules/pages';
+import type { Found as FO, CalendarPage as CP, MyWork as MW, Overview as OV, TeacherToday as TT, ImportDetail as ID, ImportList as IL } from '../../../server/modules/pages';
 import type { Json } from '../../../server/lib/json';
 import type { Attempt as A, Work as WK, WorkItem as WI, WorkState, Live as LV, Gradebook as GB, Answers as AN, Results as RS, Sheets as SH, Waiting as WT, Question as Q, QuestionList as QL, TeacherWork as TW } from '../../../server/modules/assessment';
 import type { Course as C, CourseList as CL, Week as W, Attendance as AT, SharedWithMe as SM, Shares as SS } from '../../../server/modules/courses';
@@ -37,6 +37,8 @@ export type TeacherWork = Json<TW>;
 export interface Picked { id: number; name: string; picture: string | null; number: string; role: string }
 export type Attendance = Json<AT>;
 export type ActivityPage = Json<AP>;
+export type ImportList = Json<IL>;
+export type ImportDetail = Json<ID>;
 export type Inbox = Json<IN>;
 export type Thread = Json<TH>;
 export type Overview = Json<OV>;

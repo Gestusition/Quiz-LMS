@@ -5,7 +5,7 @@ export type ChatPart =
   | { kind: 'text'; text: string }
   /** What the assistant did in between, such as reading the course files. */
   | { kind: 'step'; label: string }
-  | { kind: 'questions'; courseId: number; title: string; items: { question: QuestionInput; sources: Passage[] }[] }
+  | { kind: 'questions'; courseId: number; title: string; /** The time limit that the teacher planned. */ minutes?: number | null; items: { question: QuestionInput; sources: Passage[] }[] }
   | { kind: 'week'; courseId: number; weekId: number | null; title: string; summary: string; body: string; sources: Passage[] }
   | { kind: 'letter'; courseId: number; title: string; body: string }
   | { kind: 'problem'; text: string };

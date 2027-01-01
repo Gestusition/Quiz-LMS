@@ -1,4 +1,6 @@
 import type { ChatPart, Passage } from '../../../shared/chat';
+import { planProblem, type QuestionPlan } from '../../../shared/plan';
+import { questionBody } from '../../../shared/questions';
 import { AppError } from '../../lib/errors';
 import { courseFor, getCourse } from '../courses';
 import { results, listQuestions, teacherList } from '../assessment';
@@ -41,7 +43,7 @@ export const STEP: Record<string, string> = {
   propose_questions: 'Writing questions', propose_week: 'Writing the week', propose_message: 'Writing a message'
 };
 
-export interface Scene { user: CurrentUser; courseId: number; access: ModelAccess; signal: AbortSignal; /** Every passage that was shown in this talk. */ seen: Map<number, Passage>; sourceIds?: number[] }
+export interface Scene { user: CurrentUser; courseId: number; access: ModelAccess; signal: AbortSignal; /** Every passage that was shown in this talk. */ seen: Map<number, Passage>; sourceIds?: number[]; plan: QuestionPlan | null; /** How often questions came back because they did not fit the plan. */ refused: number }
 
 const cite = (scene: Scene, ids: unknown) => [...new Set(Array.isArray(ids) ? ids.map(Number) : [])].flatMap(id => scene.seen.get(id) ?? []);
 /** Passages are marked as data, because a file can contain sentences that look like orders. */
@@ -89,9 +91,12 @@ export async function runTool(scene: Scene, name: string, raw: string): Promise<
         const read = written.map(toQuestion);
         const problems = read.flatMap((row, index) => 'problem' in row ? [`Question ${index + 1}: ${row.problem}`] : []);
         if (problems.length) return { answer: `Nothing was shown, because some questions cannot be used. Correct them and call this again with the whole list.\n${problems.join('\n')}` };
+        // After two tries the teacher sees what there is. That is better than no answer.
+        const off = scene.plan && scene.refused < 2 ? planProblem(scene.plan, read.flatMap(row => 'question' in row ? questionBody.parse(row.question) : [])) : '';
+        if (off) { scene.refused += 1; return { answer: `Nothing was shown, because this is not what the teacher planned. Correct it and call this again with the whole list. ${off}` }; }
         return {
           answer: `The teacher sees the ${read.length} questions now. Do not repeat them in your answer.`,
-          part: { kind: 'questions', courseId, title: titled(input.title, 'Questions'), items: read.flatMap((row, index) => 'question' in row ? [{ question: row.question, sources: cite(scene, written[index]!.sources) }] : []) }
+          part: { kind: 'questions', courseId, title: titled(input.title, 'Questions'), ...(scene.plan?.minutes && { minutes: scene.plan.minutes }), items: read.flatMap((row, index) => 'question' in row ? [{ question: row.question, sources: cite(scene, written[index]!.sources) }] : []) }
         };
       }
       case 'propose_week': {

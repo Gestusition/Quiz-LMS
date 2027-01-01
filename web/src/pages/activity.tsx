@@ -14,7 +14,7 @@ import { clock, daysFromNow, longDay } from '@/lib/time';
 import type { ActivityPage } from '@/lib/types';
 
 type Row = ActivityPage['items'][number];
-const WHERE: Record<string, (id: number) => string> = { person: id => `/people/${id}`, course: id => `/courses/${id}`, share: id => `/courses/${id}/questions`, work: id => `/work/${id}`, question: id => `/questions/${id}`, attempt: id => `/attempts/${id}`, message: id => `/inbox/${id}` };
+const WHERE: Record<string, (id: number) => string> = { person: id => `/people/${id}`, 'sign-in': id => `/people/${id}`, student: id => `/work/${id}`, course: id => `/courses/${id}`, share: id => `/courses/${id}/questions`, work: id => `/work/${id}`, question: id => `/questions/${id}`, attempt: id => `/attempts/${id}`, message: id => `/inbox/${id}` };
 const FIELD: Record<string, string> = { departmentId: 'department', classId: 'class', extraMinutes: 'extra minutes', endsAt: 'end', startsOn: 'first day', endsOn: 'last day', courseId: 'course', officeHours: 'office hours', schoolName: 'school name', timeZone: 'time zone' };
 const nameIn = (values: unknown) => { const source = (values ?? {}) as Record<string, unknown>; const found = source.name ?? source.title ?? source.code; return typeof found === 'string' ? found : ''; };
 export const sentence = (row: Row) => [row.action, nameIn(row.after) || nameIn(row.before)].filter(Boolean).join(': ');
@@ -23,12 +23,13 @@ const show = (value: unknown): string => value === null || value === undefined |
 /** What was before and what is now, field by field. */
 export function Change({ row }: { row: Pick<Row, 'before' | 'after'> }) {
   const [before, after] = [row.before, row.after].map(side => (side ?? {}) as Record<string, unknown>);
+  if (typeof after!.tries === 'number') return <p className="mt-1 text-[13px] text-muted-foreground md:text-xs">{after!.tries === 1 ? 'Once' : `${after!.tries} times`} from {String(after!.address)}</p>;
   const keys = Object.keys(after!).length && Object.keys(before!).length ? Object.keys(after!) : [];
   if (!keys.length) return null;
   return <ul className="mt-1 text-[13px] text-muted-foreground md:text-xs">{keys.slice(0, 6).map(key => <li key={key}>{FIELD[key] ?? key}: {show(before![key])} became <span className="text-foreground">{show(after![key])}</span></li>)}{keys.length > 6 && <li>and {keys.length - 6} more</li>}</ul>;
 }
 
-const KINDS = [{ value: 'all', label: 'Everything' }, { value: 'person', label: 'People' }, { value: 'course', label: 'Courses' }, { value: 'work', label: 'Work' }, { value: 'attempt', label: 'Grades' }, { value: 'settings', label: 'Settings' }, { value: 'import', label: 'Tables' }, { value: 'share', label: 'Shared' }];
+const KINDS = [{ value: 'all', label: 'Changes' }, { value: 'person', label: 'People' }, { value: 'course', label: 'Courses' }, { value: 'work', label: 'Work' }, { value: 'attempt', label: 'Grades' }, { value: 'settings', label: 'Settings' }, { value: 'import', label: 'Tables' }, { value: 'share', label: 'Shared' }, { value: 'student', label: 'Student work' }, { value: 'sign-in', label: 'Failed sign-ins' }];
 
 export function ActivityLog() {
   const [params, setParams] = useSearchParams();
@@ -48,7 +49,7 @@ export function ActivityLog() {
         <div className="pb-8">
           {days.map(day => <section key={day}><GroupHead title={dayName(day)} />{rows.filter(row => new Date(row.at).toDateString() === day).map(row => {
             const to = row.targetId ? WHERE[row.target]?.(row.targetId) : undefined;
-            return <div key={row.id} className="mx-5 flex gap-3 border-b py-2.5 last:border-0 md:py-2"><Avatar name={row.actor ?? '?'} picture={row.picture} className="md:size-5 md:text-[8.5px]" /><div className="min-w-0 flex-1"><p><b className="font-medium">{row.actor ?? 'Somebody who left'}</b> {to && !row.action.startsWith('deleted') ? <Link to={to} className="text-soft hover:text-foreground hover:underline">{sentence(row)}</Link> : <span className="text-soft">{sentence(row)}</span>}</p><Change row={row} /></div><time dateTime={row.at} className="text-muted-foreground">{clock(row.at)}</time></div>;
+            return <div key={row.id} className="mx-5 flex gap-3 border-b py-2.5 last:border-0 md:py-2"><Avatar name={row.actor ?? '?'} picture={row.picture} className="md:size-5 md:text-[8.5px]" /><div className="min-w-0 flex-1"><p>{row.target !== 'sign-in' && <b className="font-medium">{`${row.actor ?? 'Somebody who left'} `}</b>}{to && !row.action.startsWith('deleted') ? <Link to={to} className="text-soft hover:text-foreground hover:underline">{sentence(row)}</Link> : <span className="text-soft">{sentence(row)}</span>}</p><Change row={row} /></div><time dateTime={row.at} className="text-muted-foreground">{clock(row.at)}</time></div>;
           })}</section>)}
           {hasNextPage && <div className="px-5 pt-3"><Button variant="ghost" className="-ml-4 md:-ml-3.5" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>Show older ones</Button></div>}
         </div>

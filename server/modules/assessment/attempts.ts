@@ -1,3 +1,4 @@
+import { record } from '../platform';
 import { and, asc, count, desc, eq, inArray, isNull, lt, max, sql } from 'drizzle-orm';
 import { Router, type Request } from 'express';
 import { createHash } from 'node:crypto';
@@ -59,9 +60,11 @@ async function finish(tx: Tx, attemptId: number) {
     await tx.update(attemptItems).set({ given }).where(and(eq(attemptItems.attemptId, attemptId), eq(attemptItems.position, item.position)));
   }
   const now = new Date();
-  const [item] = await tx.select({ courseId: work.courseId }).from(work).where(eq(work.id, attempt.workId));
+  const [item] = await tx.select({ courseId: work.courseId, title: work.title }).from(work).where(eq(work.id, attempt.workId));
+  const late = attempt.endsAt !== null && attempt.endsAt < now;
+  await record(tx, attempt.userId, `${late ? 'ran out of time in' : 'handed in'} ${item!.title}`, 'student', attempt.workId);
   const heldFor = await reviewFor(tx, attempt.userId, item!.courseId, attempt.workId);
-  await tx.update(attempts).set({ heldFor, submittedAt: attempt.endsAt && attempt.endsAt < now ? attempt.endsAt : now }).where(eq(attempts.id, attemptId));
+  await tx.update(attempts).set({ heldFor, submittedAt: late ? attempt.endsAt : now }).where(eq(attempts.id, attemptId));
   await addUp(tx, attemptId);
 }
 
@@ -130,6 +133,7 @@ async function start(user: CurrentUser, workId: number, req: Request) {
         content: mixed, shownOrder: content.kind === 'order' ? mixedUp(content.items.map(step => step.id)) : null, hint: question.hint, explanation: question.explanation
       };
     }));
+    await record(tx, user.id, `started ${item.title}`, 'student', workId);
     return { id: attempt!.id };
   });
 }

@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { IMPORT_COLUMNS, IMPORT_KINDS, matchColumns, readTable, type ImportKind, type ImportResult, type ImportRow } from '../../../shared/import';
 import { Choice } from '@/components/app/controls';
+import { Imports } from '@/components/app/imports';
 import { Pills } from '@/components/app/field';
 import { Facts, Page, PanelSection } from '@/components/app/page';
 import { Button } from '@/components/ui/button';
@@ -12,7 +13,7 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { api, messageOf, refresh } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import { useUser } from '@/lib/session';
-import type { CourseList, School } from '@/lib/types';
+import type { CourseList, School, ImportDetail } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 const LABEL: Record<ImportKind, string> = { people: 'People', courses: 'Courses', members: 'Course members', questions: 'Questions' };
@@ -42,6 +43,8 @@ export function ImportPage() {
   const [cells, setCells] = useState<string[][]>([]);
   const [onlyWrong, setOnlyWrong] = useState(false);
   const [over, setOver] = useState(false);
+  /** The earlier table whose left rows are on the screen. */
+  const [from, setFrom] = useState<number | null>(null);
   const { data: courses = [] } = useQuery<CourseList>({ queryKey: ['/courses'] });
   const { data: school } = useQuery<School>({ queryKey: ['/school'] });
   const term = termId ?? school?.terms.find(row => row.current)?.id ?? null;
@@ -55,7 +58,12 @@ export function ImportPage() {
     const body = match.hasHead ? table.slice(1) : table;
     if (!body.length) { toast.error('There is only a first row with names.'); return; }
     if (body.length > 5000) { toast.error('Read in at most 5000 rows at once.'); return; }
-    setFileName(name); setColumns(match.columns); setCells(body); setOnlyWrong(false);
+    setFrom(null); setFileName(name); setColumns(match.columns); setCells(body); setOnlyWrong(false);
+  };
+  const correct = (table: ImportDetail) => {
+    const keys = IMPORT_COLUMNS[table.kind as ImportKind].map(column => column.key).filter(key => table.left.some(row => row.cells[key] !== undefined || row.problems[key]));
+    setParams(old => { const next = new URLSearchParams(old); next.set('kind', table.kind); return next; }, { replace: true });
+    setCourseId(table.courseId); setFileName(table.fileName); setColumns(keys); setCells(table.left.map(row => keys.map(key => row.cells[key] ?? ''))); setOnlyWrong(false); setFrom(table.id);
   };
   const takeFile = (file: File | undefined) => {
     if (!file) return;
@@ -63,7 +71,7 @@ export function ImportPage() {
     void file.arrayBuffer().then(bytes => take(decode(bytes), file.name));
   };
   const rows = useMemo<ImportRow[]>(() => cells.map(row => Object.fromEntries(columns.flatMap((column, index) => column ? [[column, row[index] ?? '']] : []))), [cells, columns]);
-  const send = (check: boolean) => api.post<ImportResult>('/import', { kind, rows, check, role, fileName, courseId: kind === 'questions' || kind === 'members' ? courseId : null, termId: kind === 'questions' ? null : term });
+  const send = (check: boolean, skipWrong = false) => api.post<ImportResult>('/import', { skipWrong, from, kind, rows, check, role, fileName, courseId: kind === 'questions' || kind === 'members' ? courseId : null, termId: kind === 'questions' ? null : term });
   const ready = rows.length > 0 && columns.some(Boolean) && (kind !== 'questions' || courseId !== null);
   const check = useMutation({ mutationFn: () => send(true) });
   const { mutate: runCheck, reset } = check;
@@ -75,13 +83,14 @@ export function ImportPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, role, courseId, term, kind, ready]);
   const save = useMutation({
-    mutationFn: () => send(false),
+    mutationFn: (skipWrong: boolean) => send(false, skipWrong),
     onSuccess: result => {
       if (!result.written) { runCheck(); return; }
       const count = (does: string) => result.rows.filter(row => row.does === does).length;
-      toast.success(`${count('add')} new, ${count('change')} changed, ${count('same')} known already.`);
+      toast.success(`${count('add')} new, ${count('change')} changed, ${count('same')} known already.${count('wrong') ? ` ${count('wrong')} left out, see Earlier tables.` : ''}`);
+      setFrom(null);
       setCells([]); reset();
-      void refresh('/people', '/courses', '/school', '/overview', '/activity');
+      void refresh('/imports', '/people', '/courses', '/school', '/overview', '/activity');
     }, onError: error => toast.error(messageOf(error))
   });
   const result = check.data?.rows.length === rows.length ? check.data.rows : undefined;
@@ -111,7 +120,7 @@ export function ImportPage() {
     <Page
       title="Read in a table" back={fixed ? `/courses/${fixed}` : user.role === 'admin' ? '/people' : '/courses'}
       crumbs={[user.role === 'admin' && !fixed ? { label: 'People', to: '/people' } : { label: courses.find(course => course.id === fixed)?.title ?? 'Courses', to: fixed ? `/courses/${fixed}` : '/courses' }, { label: 'Read in a table' }]} place={{ courseId: fixed ?? undefined }}
-      actions={cells.length > 0 && <><Button variant="ghost" onClick={() => { setCells([]); reset(); }}>Start again</Button><Button disabled={!result || wrong > 0 || save.isPending || count('add') + count('change') === 0} onClick={() => save.mutate()}>{save.isPending ? 'Reading in' : 'Read in'}</Button></>}
+      actions={cells.length > 0 && <><Button variant="ghost" onClick={() => { setCells([]); reset(); }}>Start again</Button><Button disabled={!result || save.isPending || count('add') + count('change') === 0} onClick={() => save.mutate(wrong > 0)}>{save.isPending ? 'Reading in' : wrong > 0 ? `Read in without the ${wrong} wrong` : 'Read in'}</Button></>}
       toolbar={<Pills label="What" value={kind} onChange={next => { setParams(old => { const query = new URLSearchParams(old); query.set('kind', next); return query; }, { replace: true }); setCells([]); reset(); }} items={kinds.map(value => ({ value, label: LABEL[value] }))} />}
       panel={{
         title: 'Table', content: (
@@ -121,6 +130,7 @@ export function ImportPage() {
             {result && <div className="mt-4"><Facts items={[['Rows', rows.length], ['New', count('add')], ['Changes', count('change')], ['Known', count('same')], ['Wrong', <span key="w" className={cn(wrong > 0 && 'font-medium text-destructive')}>{wrong}</span>]]} />{wrong > 0 && <Button variant="secondary" className="mt-2" aria-pressed={onlyWrong} onClick={() => setOnlyWrong(!onlyWrong)}>{onlyWrong ? 'Show every row' : 'Show only the wrong rows'}</Button>}</div>}
             <PanelSection title="Columns"><ul>{known.map(column => <li key={column.key} className={cn('flex min-h-9 items-center gap-2 md:min-h-7', cells.length > 0 && !columns.includes(column.key) && 'text-muted-foreground')}>{column.label}{column.required && <span className="text-destructive">*</span>}<span className="ml-auto truncate text-muted-foreground">{column.example}</span></li>)}</ul>
               <Button variant="ghost" className="mt-1 -ml-4 md:-ml-3.5" onClick={() => downloadCsv(`${LABEL[kind]} example`, [known.map(column => column.label), known.map(column => column.example)])}><Download />Example</Button></PanelSection>
+            <PanelSection title="Earlier tables"><Imports onCorrect={correct} /></PanelSection>
           </>
         )
       }}

@@ -1,13 +1,13 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 import { fold } from '../../../shared/text';
 import { IMPORT_KINDS, type ImportResult, type ImportRow } from '../../../shared/import';
 import { questionBody, type QuestionContent, type QuestionInput } from '../../../shared/questions';
 import { db, type Tx } from '../../db';
-import { classes, courseMembers, courses, departments, questions, terms, users } from '../../db/schema';
-import { AppError, badRequest, forbidden } from '../../lib/errors';
-import { required, route } from '../../lib/route';
+import { classes, courseMembers, courses, departments, imports, questions, terms, users } from '../../db/schema';
+import { AppError, badRequest, forbidden, notFound } from '../../lib/errors';
+import { idParam, required, route } from '../../lib/route';
 import { courseFor, courseCode, enrol } from '../courses';
 import { record } from '../platform';
 import { personBody, type CurrentUser } from '../identity';
@@ -22,6 +22,10 @@ const body = z.object({
   /** For people without a role in their row. */
   role: z.enum(['student', 'teacher']).default('student'),
   fileName: z.string().trim().max(200).default(''),
+  /** Reads in the good rows and keeps the wrong ones for later. Without it, one wrong row stops the whole table. */
+  skipWrong: z.boolean().default(false),
+  /** An earlier table whose left rows are corrected with this one. */
+  from: z.number().int().nullable().default(null),
   /** A check does all the work and then takes it back. */
   check: z.boolean()
 });
@@ -261,19 +265,37 @@ async function readQuestions(tx: Tx, { rows, courseId }: Input, user: CurrentUse
 const NOUN = { people: 'people', courses: 'courses', members: 'course members', questions: 'questions' } as const;
 class TakeBack extends Error { constructor(readonly rows: Line[]) { super(); } }
 
-/** Everything or nothing: a table with one wrong row changes nothing. */
+const mayRead = (user: CurrentUser) => user.role === 'admin' ? undefined : eq(imports.userId, user.id);
+async function importFor(user: CurrentUser, id: number) {
+  const [row] = await db.select().from(imports).where(and(eq(imports.id, id), mayRead(user)));
+  if (!row) throw notFound('This table');
+  return row;
+}
+const listImports = (user: CurrentUser) => db.select({
+  id: imports.id, kind: imports.kind, courseId: imports.courseId, course: courses.title, fileName: imports.fileName, added: imports.added, changed: imports.changed, same: imports.same,
+  left: sql<number>`jsonb_array_length(${imports.left})`.mapWith(Number), done: imports.done, createdAt: imports.createdAt, by: users.name
+}).from(imports).leftJoin(users, eq(users.id, imports.userId)).leftJoin(courses, eq(courses.id, imports.courseId)).where(mayRead(user)).orderBy(desc(imports.id)).limit(50);
+export type ImportList = Awaited<ReturnType<typeof listImports>>;
+export type ImportDetail = Awaited<ReturnType<typeof importFor>>;
+
+/** Everything or nothing: a table with one wrong row changes nothing, unless the wrong rows may be left out. */
 async function runImport(user: CurrentUser, input: Input): Promise<ImportResult> {
   if (input.courseId !== null) await courseFor(user, input.courseId, 'teach');
   else if (input.kind === 'questions') throw badRequest('Choose a course.', { courseId: 'Choose a course.' });
   if (user.role !== 'admin' && (input.courseId === null || input.kind === 'people' || input.kind === 'courses')) throw forbidden();
+  if (input.from !== null) await importFor(user, input.from);
   try {
     return await db.transaction(async tx => {
       // Two imports at once would not see each other's rows.
       await tx.execute(sql`select pg_advisory_xact_lock(7421)`);
       const rows = await { people: readPeople, courses: readCourses, members: readMembers, questions: readQuestions }[input.kind](tx, input, user);
-      if (input.check || rows.some(row => row.does === 'wrong')) throw new TakeBack(rows);
+      const wrongRows = rows.flatMap((row, index) => row.does === 'wrong' ? [{ row: index + 1, cells: input.rows[index]!, problems: row.problems }] : []);
+      if (input.check || (wrongRows.length && !input.skipWrong) || wrongRows.length === rows.length) throw new TakeBack(rows);
       const tally = (does: Line['does']) => rows.filter(row => row.does === does).length;
-      await record(tx, user.id, `read in ${NOUN[input.kind]}`, 'import', input.courseId, undefined, { file: input.fileName || 'pasted', added: tally('add'), changed: tally('change'), same: tally('same') });
+      const numbers = { added: tally('add'), changed: tally('change'), same: tally('same') };
+      await tx.insert(imports).values({ userId: user.id, courseId: input.courseId, kind: input.kind, fileName: input.fileName, ...numbers, left: wrongRows, done: !wrongRows.length });
+      if (input.from !== null) await tx.update(imports).set({ left: [], done: true }).where(eq(imports.id, input.from));
+      await record(tx, user.id, `read in ${NOUN[input.kind]}`, 'import', input.courseId, undefined, { file: input.fileName || 'pasted', ...numbers, left: wrongRows.length });
       return { rows, written: true };
     });
   } catch (error) {
@@ -283,4 +305,11 @@ async function runImport(user: CurrentUser, input: Input): Promise<ImportResult>
 }
 
 export const importRoutes = Router()
+  .get('/imports', route({ access: ['teacher', 'admin'] }, ({ user }) => listImports(user)))
+  .get('/imports/:id', route({ access: ['teacher', 'admin'], params: idParam }, ({ params, user }) => importFor(user, params.id)))
+  /** The rows that were left out are not needed any more. */
+  .post('/imports/:id/done', route({ access: ['teacher', 'admin'], params: idParam }, async ({ params, user }) => {
+    await importFor(user, params.id);
+    await db.update(imports).set({ left: [], done: true }).where(eq(imports.id, params.id));
+  }))
   .post('/import', route({ rate: [60, 30], access: ['teacher', 'admin'], body }, ({ body: input, user }) => runImport(user, input)));

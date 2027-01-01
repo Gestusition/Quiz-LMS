@@ -165,3 +165,32 @@ test('every kind of question can be written', () => {
   expect(good({ kind: 'choice', options: ['a', 'a'], right: ['a'] })).toContain('same');
   expect(good({ kind: 'song' })).toContain('kind');
 });
+
+test('a plan for questions is kept to, also when the model does not', async () => {
+  await connect();
+  const { teacher, id } = await setUp();
+  const truth = (level: string, prompt: string) => ({ kind: 'truth', prompt, right: [true], explanation: 'It is so.', level, points: 2 });
+  const plan = { topic: 'cats', counts: { truth: 2 }, level: 'hard', language: 'Turkish', minutes: 15, wishes: '' };
+  script = [
+    { call: { name: 'propose_questions', input: { title: 'Cats', questions: [truth('hard', 'One?')] } } },
+    { call: { name: 'propose_questions', input: { title: 'Cats', questions: [truth('hard', 'One?'), truth('easy', 'Two?')] } } },
+    { call: { name: 'propose_questions', input: { title: 'Cats', questions: [truth('hard', 'One?'), truth('hard', 'Two?')] } } }, { text: 'Done' }
+  ];
+  const { parts } = await say(teacher, { courseId: id, text: 'Write 2', plan });
+  expect(parts).toHaveLength(1);
+  expect(parts[0]).toMatchObject({ kind: 'questions', minutes: 15, items: [{ question: { level: 'hard' } }, { question: { level: 'hard' } }] });
+  const answers = JSON.stringify(heard.at(-1)!.body.messages.filter((message: any) => message.role === 'tool'));
+  expect(answers).toContain('wants 2 of the kind truth, and there are 1');
+  expect(answers).toContain('has to have the level hard');
+  expect((await teacher.post('/chats/say', { courseId: id, text: 'x', plan: { ...plan, counts: { truth: 15, essay: 6 } } })).status).toBe(400);
+});
+
+test('it explains a question that is there, and only to those who teach the course', async () => {
+  await connect();
+  const { teacher, id } = await setUp();
+  const question = { prompt: 'Is $1+1=2$?', content: { kind: 'truth', right: true }, points: 1 };
+  script = [{ text: 'Because one and one make two.' }];
+  expect((await teacher.post('/assistant/explanation', { courseId: id, question })).body).toEqual({ explanation: 'Because one and one make two.' });
+  expect((await (await signedIn('teacher')).post('/assistant/explanation', { courseId: id, question })).status).toBe(404);
+  expect((await (await signedIn('student')).post('/assistant/explanation', { courseId: id, question })).status).toBe(403);
+});

@@ -1,5 +1,6 @@
+import { useAssistantBeside } from '@/lib/assistant';
 import { useMutation } from '@tanstack/react-query';
-import { AlignLeft, ArrowDownUp, ChartSpline, Check, CircleDot, Hash, ImagePlus, ListOrdered, Plus, SquareCheck, Table2, TextCursorInput, ToggleLeft, Trash2, X, type LucideIcon } from 'lucide-react';
+import { AlignLeft, ArrowDownUp, ChartSpline, Check, CircleDot, Hash, ImagePlus, ListOrdered, Plus, SquareCheck, Table2, TextCursorInput, ToggleLeft, Trash2, X, type LucideIcon, Sparkles } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { blankContent, newId } from '../../../../shared/blank';
@@ -228,6 +229,14 @@ function QuizPoints({ points, onPoints, locked, ...props }: { points: number; on
   return <NumberInput {...props} min={0.01} step={0.5} disabled={locked} value={value} onChange={setValue} onBlur={done} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />;
 }
 
+/** Lets the assistant write the explanation. It lands in the field, where the teacher reads and changes it. */
+function Explain({ courseId, question, onText }: { courseId: number; question: QuestionDraft; onText: (text: string) => void }) {
+  const assistant = useAssistantBeside();
+  const write = useMutation({ mutationFn: () => api.post<{ explanation: string }>('/assistant/explanation', { courseId, question }), onSuccess: ({ explanation }) => onText(explanation), onError: error => toast.error(messageOf(error)) });
+  if (!assistant?.staff || !assistant.state?.ready) return null;
+  return <Button variant="ghost" className="mt-1 -ml-4 md:-ml-3.5" disabled={write.isPending || !question.prompt.trim()} onClick={() => write.mutate()}><Sparkles />{write.isPending ? 'Writing' : question.explanation ? 'Write it again' : 'Write it for me'}</Button>;
+}
+
 export function QuestionForm({ courseId, question, onChange, topics, inQuiz }: { /** The points that it gives in the quiz where it stands. The bank keeps its own. */ inQuiz?: { points: number; onPoints: (points: number) => void; locked: boolean }; courseId: number; question: QuestionDraft; onChange: (patch: Partial<QuestionDraft>) => void; topics: string[] }) {
   const math = question.prompt.includes('$');
   return (
@@ -244,6 +253,7 @@ export function QuestionForm({ courseId, question, onChange, topics, inQuiz }: {
       <div className="grid gap-4 border-t pt-5 md:grid-cols-2">
         <Field label="Hint during the quiz">{props => <PictureTextarea {...props} value={question.hint} onChange={event => onChange({ hint: event.target.value })} className="min-h-16" />}</Field>
         <Field label="Explanation after the quiz">{props => <PictureTextarea {...props} value={question.explanation} onChange={event => onChange({ explanation: event.target.value })} className="min-h-16" />}</Field>
+        <div className="md:col-start-2 md:-mt-3"><Explain courseId={courseId} question={question} onText={explanation => onChange({ explanation })} /></div>
       </div>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
         <Field label="Topic" className="max-md:col-span-2">{props => <><Input {...props} list="topics" value={question.topic} onChange={event => onChange({ topic: event.target.value })} placeholder="None" /><datalist id="topics">{topics.filter(Boolean).map(topic => <option key={topic} value={topic} />)}</datalist></>}</Field>

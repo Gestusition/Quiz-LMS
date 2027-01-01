@@ -63,6 +63,7 @@ const inOrder = (times: { opensAt?: Date | null; closesAt?: Date | null }) => {
 
 export async function createWork(tx: Tx, courseId: number, { templateId: _t, ...body }: z.infer<typeof createBody>, userId: number, settings: Partial<QuizSettings> = {}) {
   const [item] = await tx.insert(work).values({ ...body, courseId, createdBy: userId, points: body.kind === 'worksheet' ? 10 : 0 }).returning();
+  await record(tx, userId, `made a ${body.kind}: ${item!.title}`, 'work', item!.id);
   if (body.kind === 'quiz') await tx.insert(quizzes).values({ ...settings, workId: item!.id });
   if (body.kind === 'worksheet') await tx.insert(worksheets).values({ workId: item!.id });
   return item!;

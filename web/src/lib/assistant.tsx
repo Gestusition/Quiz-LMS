@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import type { QuestionPlan } from '../../../shared/plan';
 import type { ChatEvent, ChatPart } from '../../../shared/chat';
 import { useStored } from '@/hooks/use-stored';
 import { api, ApiError, messageOf, refresh } from './api';
@@ -59,7 +60,7 @@ function useStore(scene: Scene) {
   // Documents belong to a course, so the choice of them ends with it.
   useEffect(() => setSourceIds([]), [courseId]);
 
-  const say = useCallback(async (text: string) => {
+  const say = useCallback(async (text: string, plan: QuestionPlan | null = null) => {
     if (!text.trim() || !courseId || running.current) return;
     const controller = running.current = new AbortController();
     setView('talk');
@@ -70,7 +71,7 @@ function useStore(scene: Scene) {
     // Letters arrive faster than a screen can draw them.
     const show = () => { frame ||= requestAnimationFrame(() => { frame = 0; setAnswer(parts); }); };
     try {
-      await listen('/chats/say', { chatId, courseId, text, workId: scene.workId ?? null, weekId: scene.weekId ?? null, sourceIds, knowledge }, controller.signal, event => {
+      await listen('/chats/say', { chatId, courseId, text, plan, workId: scene.workId ?? null, weekId: scene.weekId ?? null, sourceIds, knowledge }, controller.signal, event => {
         if (event.type === 'start') { setChatId(event.chatId); setTitle(event.title); return; }
         parts = grow(parts, event);
         show();

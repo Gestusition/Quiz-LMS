@@ -10,6 +10,7 @@ import { idParam, required, route, text } from '../../lib/route';
 import { courseFor } from '../courses';
 import { record } from '../platform';
 import { deleteChat, getChat, listChats, say, sayBody } from './chat';
+import { explain, explainBody } from './explain';
 import { dropKey, keyBody, keyState, readInput, saveKey } from './keys';
 import { tryOut } from './model';
 import { canRead, readFileText } from './read';
@@ -59,6 +60,12 @@ export const assistantRoutes = Router()
     };
     await say(user, body, send, controller.signal);
     res.end();
+  }))
+
+  .post('/assistant/explanation', route({ rate: [15, 5], access: [...staff], body: explainBody }, ({ body, user, res }) => {
+    const gone = new AbortController();
+    res.on('close', () => { if (!res.writableFinished) gone.abort(); });
+    return explain(user, body, gone.signal);
   }))
 
   .get('/courses/:id/sources', route({ access: [...staff], params: idParam }, async ({ params, user }) => {

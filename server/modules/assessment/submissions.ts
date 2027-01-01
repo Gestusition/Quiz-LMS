@@ -5,7 +5,7 @@ import { db, type Tx } from '../../db';
 import { files, submissionFiles, submissions } from '../../db/schema';
 import { badRequest, conflict, notFound } from '../../lib/errors';
 import { idParam, route, text } from '../../lib/route';
-import { keepFile, removeStored, upload } from '../platform';
+import { keepFile, removeStored, upload , record } from '../platform';
 import { refuseBlocked, type CurrentUser } from '../identity';
 import { getSubmission } from './work';
 import { workFor } from './work-access';
@@ -80,6 +80,7 @@ export const submissionRoutes = Router()
       if (!file && !row.text) throw badRequest('Add a file or write something first.');
       const now = new Date();
       await tx.update(submissions).set({ submittedAt: now, daysLate: wasReturned(row) ? row.daysLate : lateBy(item.closesAt, now) }).where(eq(submissions.id, row.id));
+      await record(tx, user.id, `handed in ${item.title}`, 'student', params.id);
     });
     return getSubmission(user.id, params.id);
   }))
