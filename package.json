@@ -5,7 +5,7 @@
   "private": true,
   "main": "server/index.ts",
   "engines": {
-    "bun": ">=1.4.0"
+    "bun": ">=1.5.0"
   },
   "scripts": {
     "start": "bun run build && bun run serve",
@@ -68,7 +68,7 @@
     "esbuild": "^0.28.0"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "4.3.5",
     "@testing-library/react": "^16.3.3",
     "@types/bun": "^1.5.0",
@@ -80,12 +80,12 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "drizzle-kit": "^0.31.11",
-    "jsdom": "^26.1.0",
+    "jsdom": "^31.3.0",
     "prettier": "3.10.3",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5.9.3",
+    "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.5.0"
 }
