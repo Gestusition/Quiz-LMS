@@ -120,7 +120,7 @@ export function ImportPage() {
             <p className="mt-4 text-muted-foreground">{TEXT[kind]}</p>
             {result && <div className="mt-4"><Facts items={[['Rows', rows.length], ['New', count('add')], ['Changes', count('change')], ['Known', count('same')], ['Wrong', <span key="w" className={cn(wrong > 0 && 'font-medium text-destructive')}>{wrong}</span>]]} />{wrong > 0 && <Button variant="secondary" className="mt-2" aria-pressed={onlyWrong} onClick={() => setOnlyWrong(!onlyWrong)}>{onlyWrong ? 'Show every row' : 'Show only the wrong rows'}</Button>}</div>}
             <PanelSection title="Columns"><ul>{known.map(column => <li key={column.key} className={cn('flex min-h-9 items-center gap-2 md:min-h-7', cells.length > 0 && !columns.includes(column.key) && 'text-muted-foreground')}>{column.label}{column.required && <span className="text-destructive">*</span>}<span className="ml-auto truncate text-muted-foreground">{column.example}</span></li>)}</ul>
-              <Button variant="ghost" className="mt-1 -ml-2.5" onClick={() => downloadCsv(`${LABEL[kind]} example`, [known.map(column => column.label), known.map(column => column.example)])}><Download />Example</Button></PanelSection>
+              <Button variant="ghost" className="mt-1 -ml-4 md:-ml-3.5" onClick={() => downloadCsv(`${LABEL[kind]} example`, [known.map(column => column.label), known.map(column => column.example)])}><Download />Example</Button></PanelSection>
           </>
         )
       }}

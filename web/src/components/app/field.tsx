@@ -33,7 +33,7 @@ export function Pills<T extends string>({ value, onChange, items, label, classNa
         <button
           key={item.value} ref={item.value === value ? showTab : undefined} role="tab" aria-selected={item.value === value} onClick={() => onChange(item.value)}
           className={cn(
-            'flex h-9 shrink-0 items-center gap-1.5 rounded-md px-3.5 text-[14px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:px-2.5 md:text-[12.5px]',
+            'flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[14px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:h-[30px] md:px-3 md:text-[12.5px]',
             item.value === value ? 'bg-accent' : 'text-muted-foreground hover:text-foreground'
           )}
         >

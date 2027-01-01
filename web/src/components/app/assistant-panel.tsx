@@ -58,7 +58,7 @@ function Documents() {
           <li key={source.id} className={cn('group flex min-h-12 items-center gap-2.5 border-b py-1.5 md:min-h-10', on && 'bg-accent/70')}><button type="button" role="checkbox" aria-checked={on} disabled={!source.passages} onClick={() => setSourceIds(on ? sourceIds.filter(id => id !== source.id) : [...sourceIds, source.id])} className="flex min-w-0 flex-1 items-center gap-2.5 px-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"><FileText aria-hidden className={cn('size-4 shrink-0', on ? 'text-foreground' : 'text-muted-foreground')} /><span className="min-w-0"><span className="block truncate">{source.title}</span>{source.problem && <span className="block text-[13px] text-destructive md:text-xs">{source.problem}</span>}</span></button>{source.own && <Button variant="ghost" size="icon" aria-label={`Remove ${source.title}`} onClick={() => remove.mutate(source.id)}><Trash2 /></Button>}</li>
         ); })}</ul>
       )}
-      {sourceIds.length > 0 && <Button variant="ghost" className="mb-4 -ml-2.5" onClick={() => setSourceIds([])}>Read everything again</Button>}
+      {sourceIds.length > 0 && <Button variant="ghost" className="mb-4 -ml-4 md:-ml-3.5" onClick={() => setSourceIds([])}>Read everything again</Button>}
     </ScrollArea>
   );
 }

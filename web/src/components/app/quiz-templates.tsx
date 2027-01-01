@@ -30,7 +30,7 @@ export function Templates({ courseId, settings, onApply }: { courseId: number; s
   return (
     <div>
       <Field label="Settings from a template">{props => <Choice id={props.id} value={same?.id ?? null} onChange={id => { const found = data.find(template => template.id === id); if (found) onApply(only(found.settings)); }} items={[...(same ? [] : [{ value: null as number | null, label: 'Own settings' }]), ...data.map(template => ({ value: template.id as number | null, label: template.name }))]} />}</Field>
-      <Button variant="ghost" className="mt-1 -ml-2.5" onClick={() => setSaving(true)}><Plus />Keep these as a template</Button>
+      <Button variant="ghost" className="mt-1 -ml-4 md:-ml-3.5" onClick={() => setSaving(true)}><Plus />Keep these as a template</Button>
       <Dialog open={saving} onOpenChange={setSaving}>
         <DialogContent className="gap-4"><DialogTitle className="text-[17px] font-semibold">Keep the settings as a template</DialogTitle><DialogDescription>Dates and questions are not part of it. Quizzes that started from a template stay as they are when it changes.</DialogDescription>
           <form className="space-y-3" onSubmit={event => { event.preventDefault(); save.mutate(); }}>

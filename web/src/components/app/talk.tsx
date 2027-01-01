@@ -87,7 +87,7 @@ function Questions({ part, last }: { part: Extract<ChatPart, { kind: 'questions'
                 <AnswerReview content={withoutKey(question.content)} answer={null} answerKey={question.content} full={null} bare />
                 {question.explanation && <Prose className="mt-2.5">{question.explanation}</Prose>}
                 <Sources list={sources} />
-                {last && !done && <Button variant="ghost" className="mt-2 -ml-2.5" disabled={answer !== null} onClick={() => void say(`Replace question ${index + 1} with another one of the same kind and level. Keep the others as they are.`)}><RefreshCw />Another one</Button>}
+                {last && !done && <Button variant="ghost" className="mt-2 -ml-4 md:-ml-3.5" disabled={answer !== null} onClick={() => void say(`Replace question ${index + 1} with another one of the same kind and level. Keep the others as they are.`)}><RefreshCw />Another one</Button>}
               </div></motion.div>
             )}</AnimatePresence>
           </li>

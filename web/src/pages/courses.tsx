@@ -84,7 +84,7 @@ function Weeks({ course }: { course: Course }) {
           ? <Link key={week.id} to={`/weeks/${week.id}`} className={cn(look, 'transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring', 'hover:bg-muted')}>{content}</Link>
           : <div key={week.id} className={look}>{content}</div>;
       })}
-      {old.length > 0 && <Button variant="ghost" className="-ml-2.5" onClick={() => setAll(!all)}><ChevronDown className={cn('transition-transform', all && 'rotate-180')} />{all ? 'Hide the first weeks' : `${old.length} earlier ${old.length === 1 ? 'week' : 'weeks'}`}</Button>}
+      {old.length > 0 && <Button variant="ghost" className="-ml-4 md:-ml-3.5" onClick={() => setAll(!all)}><ChevronDown className={cn('transition-transform', all && 'rotate-180')} />{all ? 'Hide the first weeks' : `${old.length} earlier ${old.length === 1 ? 'week' : 'weeks'}`}</Button>}
     </>
   );
 }

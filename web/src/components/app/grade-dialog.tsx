@@ -50,7 +50,7 @@ function Form({ target, now, most, onClose }: { target: Target; now: { given: nu
       <Field label="Why" hint="The student reads it too. You may leave it empty.">{props => <Input {...props} maxLength={500} value={note} onChange={event => setNote(event.target.value)} />}</Field>
       {save.error && !Object.keys(fields).length && <p role="alert" className="text-destructive">{messageOf(save.error)}</p>}
       <div className="flex items-center gap-1.5">
-        {now.attemptId !== null && <Button variant="ghost" className="-ml-2.5" asChild><Link to={`/attempts/${now.attemptId}`}>See the answers</Link></Button>}
+        {now.attemptId !== null && <Button variant="ghost" className="-ml-4 md:-ml-3.5" asChild><Link to={`/attempts/${now.attemptId}`}>See the answers</Link></Button>}
         <span className="ml-auto" />{changed && <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}>Use the calculated one</Button>}<Button type="submit" size="lg" disabled={save.isPending || value === null || (value === now.given && note === (now.note ?? ''))}>Save</Button>
       </div>
     </form>
