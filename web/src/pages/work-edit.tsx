@@ -27,6 +27,7 @@ import { api, client, messageOf, refresh } from '@/lib/api';
 import { due } from '@/lib/time';
 import type { Course, Picked, Question, QuestionList, Work } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { fold } from '../../../shared/text';
 import { QuestionEditor, ViewSwitch } from './questions';
 
 type Row = Work['questions'][number];
@@ -155,8 +156,8 @@ function FromBank({ courseId, used, open, onClose, onAdd }: { courseId: number; 
   const [query, setQuery] = useState('');
   const [ids, setIds] = useState<number[]>([]);
   const { data } = useQuery<QuestionList>({ queryKey: [`/courses/${courseId}/questions`], enabled: open });
-  const text = query.trim().toLocaleLowerCase('tr');
-  const list = (data?.items ?? []).filter(row => !used.includes(row.id) && `${row.prompt} ${row.topic}`.toLocaleLowerCase('tr').includes(text));
+  const text = fold(query);
+  const list = (data?.items ?? []).filter(row => !used.includes(row.id) && fold(`${row.prompt} ${row.topic}`).includes(text));
   return (
     <Dialog open={open} onOpenChange={next => { if (!next) onClose(); }}>
       <DialogContent className="gap-3 sm:max-w-xl"><DialogTitle className="text-[17px] font-semibold">Questions from the bank</DialogTitle><DialogDescription className="sr-only">Choose questions for this quiz.</DialogDescription>

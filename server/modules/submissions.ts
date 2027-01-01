@@ -6,7 +6,7 @@ import { files, submissionFiles, submissions } from '../db/schema';
 import { badRequest, conflict, notFound } from '../lib/errors';
 import { idParam, route, text } from '../lib/route';
 import { keepFile, removeStored, upload } from './files';
-import type { CurrentUser } from './session';
+import { refuseBlocked, type CurrentUser } from './session';
 import { getSubmission, workFor } from './work';
 
 const MAX_FILES = 20;
@@ -18,6 +18,7 @@ async function openWorksheet(user: CurrentUser, workId: number) {
   const now = new Date();
   if (item.opensAt && item.opensAt > now) throw conflict('This worksheet is not open yet.');
   if (item.closesAt && item.closesAt <= now && worksheet.latePenalty === null) throw conflict('This worksheet is closed.');
+  await refuseBlocked(db, user.id, 'worksheets', item.courseId);
   return { item, worksheet };
 }
 

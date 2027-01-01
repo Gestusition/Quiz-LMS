@@ -52,9 +52,9 @@ describe('people', () => {
     const created = await admin.post('/people', { role: 'student', name: 'Kaan Doğan', number: 'kaan', classId: room.id });
     expect(created.body).toMatchObject({ departmentId, department: 'Computer', year: 2, section: 'B' });
     await admin.post('/people', { role: 'teacher', name: 'Deniz Karaca', number: 'deniz', departmentId, classId: room.id });
-    const inDepartment = (await admin.get(`/people?departmentId=${departmentId}`)).body;
+    const inDepartment = (await admin.get(`/people?department=${departmentId}`)).body;
     expect(inDepartment.items.map((row: any) => [row.name, row.classId])).toEqual([['Deniz Karaca', null], ['Kaan Doğan', room.id]]);
-    expect((await admin.get(`/people?classId=${room.id}`)).body.total).toBe(1);
+    expect((await admin.get(`/people?class=${room.id}`)).body.total).toBe(1);
   });
 
   test('searching for a percent sign does not match everybody', async () => {
@@ -165,4 +165,47 @@ describe('school', () => {
 test('the password that a test person has is a real one', async () => {
   const user = await person('student');
   expect((await new Browser().post('/auth/sign-in', { login: user.number, password: PASSWORD })).status).toBe(204);
+});
+
+test('filters count what each choice would show, and several values of one filter add up', async () => {
+  const admin = await signedIn('admin');
+  const made = await Promise.all([person('student', { name: 'Filtertest One' }), person('student', { name: 'Filtertest Two', active: false }), person('teacher', { name: 'Filtertest Three', passwordHash: null })]);
+  const page = (await admin.get('/people?q=filtertest&role=student')).body;
+  expect([page.total, page.counts['role:student'], page.counts['role:teacher'], page.counts['state:closed'], page.counts['state:noway']]).toEqual([2, 2, 1, 1, 0]);
+  expect((await admin.get('/people?q=filtertest&state=closed~noway')).body.total).toBe(2);
+  expect((await admin.get('/people?q=one+filtertest')).body.items[0].id).toBe(made[0]!.id);
+});
+
+test('a change for many people happens for all of them or for nobody', async () => {
+  const admin = await signedIn('admin');
+  const some = await Promise.all([person('student'), person('student')]);
+  const ids = some.map(one => one.id);
+  expect((await admin.patch('/people', { ids: [...ids, 999_999], patch: { active: false } })).status).toBe(404);
+  expect((await admin.get(`/people/${ids[0]}`)).body.active).toBe(true);
+  expect((await admin.patch('/people', { ids: [...ids, admin.user.id], patch: { active: false } })).status).toBe(400);
+  expect((await admin.patch('/people', { ids, patch: { extraMinutes: 15 } })).status).toBe(204);
+  expect((await admin.get(`/people/${ids[1]}`)).body.extraMinutes).toBe(15);
+});
+
+test('a class gets its codes at once, and each code opens one account', async () => {
+  const admin = await signedIn('admin');
+  const some = await Promise.all([person('student', { passwordHash: null }), person('student', { passwordHash: null })]);
+  const { codes } = (await admin.post('/people/codes', { ids: some.map(one => one.id), days: 7 })).body;
+  expect(new Set(codes.map((row: { code: string }) => row.code)).size).toBe(2);
+  const [first, second] = codes;
+  expect((await new Browser().post('/auth/code', { login: first.number, code: second.code })).status).toBe(401);
+  expect((await new Browser().post('/auth/code', { login: first.number, code: first.code })).status).toBe(204);
+});
+
+test('everybody sees their own devices and can sign one of them out', async () => {
+  const student = await signedIn('student');
+  const phone = new Browser();
+  await phone.post('/auth/sign-in', { login: student.user.number, password: PASSWORD });
+  const { devices } = (await student.get('/me')).body;
+  expect(devices.map((device: { here: boolean }) => device.here).sort()).toEqual([false, true]);
+  const other = devices.find((device: { here: boolean }) => !device.here);
+  const stranger = await signedIn('student');
+  expect((await stranger.delete(`/me/devices/${other.id}`)).status).toBe(404);
+  await student.delete(`/me/devices/${other.id}`);
+  expect((await phone.get('/me')).status).toBe(401);
 });

@@ -22,14 +22,14 @@ const look = {
   color: z.enum(['teal', 'orange', 'violet', 'green', 'blue', 'pink', 'amber', 'slate']),
   art: z.enum(['roots', 'surface', 'tree', 'tables'])
 };
-const code = required(20).toUpperCase().regex(/^[\p{L}\d][\p{L}\d ._-]*$/u, 'Use letters, numbers, dots, hyphens or underscores.');
+export const courseCode = required(20).toUpperCase().regex(/^[\p{L}\d][\p{L}\d ._-]*$/u, 'Use letters, numbers, dots, hyphens or underscores.');
 const courseBody = z.object({
-  code, title: required(120), termId: z.number().int(), departmentId: z.number().int().nullable().default(null),
+  code: courseCode, title: required(120), termId: z.number().int(), departmentId: z.number().int().nullable().default(null),
   icon: look.icon.default('book-open'), color: look.color.default('teal'), art: look.art.default('surface'),
   officeHours: text(120).default(''), credits: z.number().int().min(0).max(60).default(3), capacity: z.number().int().min(1).max(5000).nullable().default(null), meetings: z.array(meetingBody).max(14).default([])
 });
 const coursePatch = z.object({
-  code, title: required(120), departmentId: z.number().int().nullable(), ...look,
+  code: courseCode, title: required(120), departmentId: z.number().int().nullable(), ...look,
   officeHours: text(120), credits: z.number().int().min(0).max(60), capacity: z.number().int().min(1).max(5000).nullable(), letters: letterSteps.nullable(), published: z.boolean(), meetings: z.array(meetingBody).max(14)
 }).partial();
 

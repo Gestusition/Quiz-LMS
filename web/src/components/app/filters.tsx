@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { fold } from '../../../../shared/text';
 import { cn } from '@/lib/utils';
 
 export interface FilterGroup<T> {
@@ -32,8 +33,8 @@ export function useFilters<T>(rows: T[] | undefined, groups: FilterGroup<T>[], s
   const clear = () => setParams(old => { const next = new URLSearchParams(old); for (const { key } of groups) next.delete(key); next.delete('q'); return next; }, { replace: true });
 
   const result = useMemo(() => {
-    const words = query.toLocaleLowerCase('tr').split(/\s+/).filter(Boolean);
-    const found = (rows ?? []).filter(row => { const text = words.length ? search(row).toLocaleLowerCase('tr') : ''; return words.every(word => text.includes(word)); });
+    const words = fold(query).split(/\s+/).filter(Boolean);
+    const found = (rows ?? []).filter(row => { const text = words.length ? fold(search(row)) : ''; return words.every(word => text.includes(word)); });
     const fits = (row: T, group: FilterGroup<T>, values: string[]) => !values.length || [group.of(row)].flat().some(value => values.includes(value));
     const counts: Record<string, number> = {};
     for (const group of groups) {
