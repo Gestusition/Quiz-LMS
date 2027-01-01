@@ -228,7 +228,7 @@ export const courseRoutes = Router()
     });
     await Promise.all(paths.map(removeStored));
   }))
-  .post('/courses/:id/copy', route({ access: ['teacher', 'admin'], params: idParam, body: z.object({ termId: z.number().int() }), status: 201 },
+  .post('/courses/:id/copy', route({ rate: [10, 1], access: ['teacher', 'admin'], params: idParam, body: z.object({ termId: z.number().int() }), status: 201 },
     ({ params, body, user }) => copyCourse(user, params.id, body.termId)))
   .put('/courses/:id/star', route({ params: idParam, body: z.object({ starred: z.boolean() }) }, async ({ params, body, user }) => {
     await courseFor(user, params.id, 'view');

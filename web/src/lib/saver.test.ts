@@ -8,8 +8,9 @@ const memory = () => {
 };
 const make = (send: (position: number, change: Change) => Promise<unknown>, store = memory()) => {
   const states: string[] = [];
-  const refused: ApiError[] = [];
-  return { saver: new Saver({ send, store, key: 'a', onState: state => states.push(state), onRefused: error => refused.push(error) }), states, refused, store };
+  const closed: ApiError[] = [];
+  const refused: [number, string | null][] = [];
+  return { saver: new Saver({ send, store, key: 'a', onState: state => states.push(state), onClosed: error => closed.push(error), onRefused: (...row) => refused.push(row) }), states, closed, refused, store };
 };
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -69,10 +70,36 @@ describe('Saver', () => {
   });
 
   test('when the time is over it stops and says so', async () => {
-    const { saver, refused, store } = make(() => Promise.reject(new ApiError(409, 'time_over', 'x')));
+    const { saver, closed, store } = make(() => Promise.reject(new ApiError(409, 'time_over', 'x')));
     saver.add(1, { answer: 'a' });
     await vi.advanceTimersByTimeAsync(10);
-    expect(refused[0]!.code).toBe('time_over');
+    expect(closed[0]!.code).toBe('time_over');
     expect(store.getItem('a')).toBeNull();
+  });
+
+  test('one answer that the server refuses does not hold up the others, and stays until a better one comes', async () => {
+    const sent: unknown[] = [];
+    const { saver, refused, closed, states, store } = make(async (position, change) => { if (change.answer === 'too long') throw new ApiError(400, 'invalid', 'Too long.'); sent.push([position, change]); });
+    saver.add(1, { answer: 'too long', flagged: true });
+    saver.add(2, { answer: 'b' });
+    await vi.advanceTimersByTimeAsync(10);
+    expect([sent, refused, closed, states.at(-1)]).toEqual([[[2, { answer: 'b' }]], [[1, 'Too long.']], [], 'saved']);
+    expect([saver.refusedAt, [...saver.unsent.keys()], store.getItem('a')]).toEqual([[1], [1], expect.stringContaining('too long')]);
+    saver.add(1, { answer: 'short' });
+    await vi.advanceTimersByTimeAsync(10);
+    expect([sent.at(-1), refused.at(-1), saver.refusedAt, store.getItem('a')]).toEqual([[1, { answer: 'short', flagged: true }], [1, null], [], null]);
+  });
+
+  test('somebody who is signed out loses nothing: the answers go out after signing in again', async () => {
+    const store = memory();
+    const first = make(() => Promise.reject(new ApiError(401, 'signed_out', 'x')), store);
+    first.saver.add(1, { answer: 'a' });
+    first.saver.add(2, { answer: 'b' });
+    await vi.advanceTimersByTimeAsync(10);
+    expect([first.closed[0]!.status, first.states.at(-1)]).toEqual([401, 'waiting']);
+    const send = vi.fn().mockResolvedValue(undefined);
+    make(send, store);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(send.mock.calls).toEqual([[1, { answer: 'a' }], [2, { answer: 'b' }]]);
   });
 });

@@ -149,6 +149,8 @@ export const API_TEXTS: Record<string, Text> = {
   'POST /departments': ['Adds a department'], 'PATCH /departments/{id}': ['Renames a department'], 'DELETE /departments/{id}': ['Deletes a department that nobody uses'],
   'POST /classes': ['Adds a class'], 'PATCH /classes/{id}': ['Changes the year or section of a class'], 'DELETE /classes/{id}': ['Deletes an empty class'],
   'POST /terms': ['Adds a term'], 'PATCH /terms/{id}': ['Changes the name or the dates of a term'], 'DELETE /terms/{id}': ['Deletes a term without courses'], 'POST /terms/{id}/current': ['Starts a term. The one before ends'],
+  'GET /backups': ['The backups, whether the last one worked, and how much room the disk has'],
+  'POST /backups': ['Makes a backup right now'],
   'GET /settings': ['Name of the school, time zone, letter grades and maintenance'],
   'PATCH /settings': ['Changes the settings of the school'],
   'GET /activity': ['Who changed what, with the values before and after'],

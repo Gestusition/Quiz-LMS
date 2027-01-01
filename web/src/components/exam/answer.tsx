@@ -14,6 +14,10 @@ const asList = (answer: AnswerValue) => Array.isArray(answer) ? answer : [];
 const asCells = (answer: AnswerValue) => answer && typeof answer === 'object' && !Array.isArray(answer) ? answer : {};
 const asText = (answer: AnswerValue) => typeof answer === 'string' ? answer : '';
 
+/** The most that the server takes, for a text and for one cell. */
+const MOST = 20_000;
+const MOST_CELL = 300;
+
 const box = 'flex min-h-[50px] w-full items-center gap-3.5 rounded-lg px-4 py-2.5 text-left text-base transition-[background-color,box-shadow] duration-150 outline-none md:min-h-11 md:gap-3 md:px-3.5 md:text-[15px]';
 
 interface Props {
@@ -74,18 +78,18 @@ export function AnswerInput({ content, answer, onChange }: Props) {
     case 'truth':
       return <Options items={[{ id: 'true', text: 'True' }, { id: 'false', text: 'False' }]} picked={[String(answer)]} many={false} onPick={id => onChange(String(answer) === id ? null : id === 'true')} />;
     case 'text':
-      return <Input aria-label="Your answer" value={asText(answer)} onChange={event => onChange(event.target.value, true)} autoComplete="off" spellCheck={false} placeholder="Your answer" className="max-w-md md:h-11 md:text-[15px]" />;
+      return <Input aria-label="Your answer" value={asText(answer)} onChange={event => onChange(event.target.value, true)} autoComplete="off" maxLength={1000} spellCheck={false} placeholder="Your answer" className="max-w-md md:h-11 md:text-[15px]" />;
     case 'number':
       return (
         <div className="flex max-w-xs items-center gap-3">
-          <Input aria-label="Your answer as a number" inputMode="text" value={asText(answer)} onChange={event => onChange(event.target.value, true)} autoComplete="off" placeholder="1.5 or 3/2" className="md:h-11 md:text-[15px]" />
+          <Input aria-label="Your answer as a number" inputMode="text" value={asText(answer)} onChange={event => onChange(event.target.value, true)} autoComplete="off" maxLength={100} placeholder="1.5 or 3/2" className="md:h-11 md:text-[15px]" />
           {content.unit && <span className="shrink-0 text-soft"><Inline>{content.unit}</Inline></span>}
         </div>
       );
     case 'essay': {
       const text = asText(answer);
       const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-      return <><Textarea aria-label="Your answer" value={text} onChange={event => onChange(event.target.value, true)} placeholder="Write your answer. Formulas go between dollar signs, such as $x^2$." className="min-h-56 md:text-[15px] md:leading-6" /><p className="mt-1.5 text-right text-muted-foreground">{words} {words === 1 ? 'word' : 'words'}</p></>;
+      return <><Textarea aria-label="Your answer" maxLength={MOST} value={text} onChange={event => onChange(event.target.value, true)} placeholder="Write your answer. Formulas go between dollar signs, such as $x^2$." className="min-h-56 md:text-[15px] md:leading-6" /><p className="mt-1.5 text-right text-muted-foreground">{text.length > MOST * 0.9 && <span className={cn(text.length >= MOST && 'font-medium text-destructive')}>{MOST - text.length} characters left, </span>}{words} {words === 1 ? 'word' : 'words'}</p></>;
     }
     case 'order': {
       const order = asList(answer).length === content.items.length ? asList(answer) : content.items.map(item => item.id);
@@ -113,7 +117,7 @@ export function AnswerInput({ content, answer, onChange }: Props) {
                     return (
                       <td key={key} className="min-w-24">
                         {content.blanks.includes(key)
-                          ? content.picks[key] ? <PickBlank label={`${column.label}, row ${row + 1}`} options={content.picks[key]} value={cells[key] ?? ''} onChange={value => onChange({ ...cells, [key]: value })} /> : <Input aria-label={`${column.label}, row ${row + 1}`} value={cells[key] ?? ''} onChange={event => onChange({ ...cells, [key]: event.target.value }, true)} autoComplete="off" className="h-11 md:h-9" />
+                          ? content.picks[key] ? <PickBlank label={`${column.label}, row ${row + 1}`} options={content.picks[key]} value={cells[key] ?? ''} onChange={value => onChange({ ...cells, [key]: value })} /> : <Input aria-label={`${column.label}, row ${row + 1}`} value={cells[key] ?? ''} onChange={event => onChange({ ...cells, [key]: event.target.value }, true)} maxLength={MOST_CELL} autoComplete="off" className="h-11 md:h-9" />
                           : <span className="block px-2 text-soft"><Inline>{content.given[key] ?? ''}</Inline></span>}
                       </td>
                     );
@@ -132,7 +136,7 @@ export function AnswerInput({ content, answer, onChange }: Props) {
           {content.parts.map((part, index) => (
             part.options ? <div key={part.id} className="max-w-md"><p className="mb-1.5 flex gap-2 text-[15px]"><span className="text-muted-foreground">{letter(index).toLowerCase()})</span><span><Inline pictures>{part.label}</Inline></span></p><PickBlank label={`Part ${letter(index).toLowerCase()}`} options={part.options} value={cells[part.id] ?? ''} onChange={value => onChange({ ...cells, [part.id]: value })} /></div>
             : <label key={part.id} className="block max-w-md"><span className="mb-1.5 flex gap-2 text-[15px]"><span className="text-muted-foreground">{letter(index).toLowerCase()})</span><span><Inline pictures>{part.label}</Inline></span></span>
-              <Input value={cells[part.id] ?? ''} onChange={event => onChange({ ...cells, [part.id]: event.target.value }, true)} autoComplete="off" />
+              <Input value={cells[part.id] ?? ''} onChange={event => onChange({ ...cells, [part.id]: event.target.value }, true)} maxLength={MOST_CELL} autoComplete="off" />
             </label>
           ))}
         </div>

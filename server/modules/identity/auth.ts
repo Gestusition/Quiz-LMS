@@ -5,21 +5,37 @@ import { db } from '../../db';
 import { sessions, signInCodes, users } from '../../db/schema';
 import { AppError, conflict } from '../../lib/errors';
 import { FailureLimiter } from '../../lib/limiter';
+import { Throttle } from '../../lib/throttle';
 import { checkPassword, hashSecret, verifySecret } from '../../lib/password';
 import { route, required, text } from '../../lib/route';
 import { cleanCode, newCode } from '../../lib/tokens';
 import { record, getSettings } from '../platform';
 import { number } from './people';
-import { endSession, shutOut, startSession } from './session';
+import { endSession, forgetDevices, knownDevice, rememberDevice, shutOut, startSession } from './session';
 import { askForHelp } from './help';
 
-const WINDOW = 15 * 60_000;
-// A whole school can share one address, so the limit for an address is high. The low limit counts
-// an account at one address, so that a stranger elsewhere cannot lock somebody out before an exam.
-const perPair = new FailureLimiter(10, WINDOW);
-const perAccount = new FailureLimiter(60, WINDOW);
-const perAddress = new FailureLimiter(200, WINDOW);
-const perHelp = new FailureLimiter(20, WINDOW);
+/**
+ * Wrong tries slow down whoever makes them. A browser where the person has signed in before has a count of its own, so
+ * a classmate who types in somebody else's number keeps nobody out of an exam. Everything else shares the other three.
+ * Who goes on all day waits longer and longer: one account gets a few hundred wrong tries a day from one place.
+ * The count for an address is high, because a whole school can have one.
+ */
+const [SECOND, MINUTE] = [1000, 60_000];
+const perDevice = new Throttle([[10, 20 * SECOND], [30, MINUTE], [100, 5 * MINUTE]]);
+const perPair = new Throttle([[10, 20 * SECOND], [30, MINUTE], [100, 5 * MINUTE]]);
+const perAccount = new Throttle([[60, 10 * SECOND], [300, MINUTE]]);
+const perAddress = new Throttle([[300, SECOND], [1000, 5 * SECOND], [3000, 20 * SECOND]]);
+/** Codes are long and random, so they stay a way in while somebody guesses a password. */
+const perCode = new Throttle([[50, SECOND], [500, 10 * SECOND]]);
+const perCodeAddress = new Throttle([[300, SECOND], [3000, 5 * SECOND]]);
+const perHelp = new FailureLimiter(20, 15 * 60_000);
+
+/** Accounts that somebody has tried often in the last day, for the overview of the admins. */
+const guessed = new Map<number, number>();
+export const guessedAccounts = () => {
+  for (const [id, at] of guessed) if (Date.now() - at > 86_400_000) guessed.delete(id);
+  return [...guessed.keys()];
+};
 
 /** Typed in once by the person who installs Quiz LMS. Printed when the server starts without any account. */
 export const setupKey = newCode(12);
@@ -33,21 +49,22 @@ const findByLogin = async (value: string) => {
   return user;
 };
 
-/** Runs the check between the limits: a wrong answer counts, a right one clears the count. */
-async function limited<T>(address: string, account: string, run: () => Promise<T | null>, wrong: string): Promise<T> {
-  const key = account.toLowerCase();
-  const pair = `${address} ${key}`;
-  perAddress.check(address);
-  perAccount.check(key);
-  perPair.check(pair);
+interface Limit { throttle: Throttle; key: string; /** What a right answer does: it clears the count, or only takes itself back. */ right: 'clears' | 'forgives' }
+const limit = (throttle: Throttle, key: string, right: Limit['right'] = 'clears'): Limit => ({ throttle, key, right });
+
+/**
+ * Runs a check between the limits. Every try counts before its answer is known, because otherwise a thousand tries at
+ * the same moment would all slip through.
+ */
+async function limited<T>(limits: Limit[], run: () => Promise<T | null>, wrong: string, onLimit?: () => void): Promise<T> {
+  for (const { throttle, key } of limits) throttle.check(key);
+  const reached = limits.map(({ throttle, key }) => throttle.fail(key)).some(Boolean);
   const result = await run();
   if (!result) {
-    perAddress.fail(address);
-    perAccount.fail(key);
-    perPair.fail(pair);
+    if (reached) onLimit?.();
     throw new AppError(401, 'wrong', wrong);
   }
-  perPair.clear(pair);
+  for (const { throttle, key, right } of limits) if (right === 'clears') throttle.clear(key); else throttle.forgive(key);
   return result;
 }
 
@@ -58,18 +75,19 @@ export const authRoutes = Router()
   }))
 
   .post('/auth/sign-in', route({ access: 'public', body: login.extend({ password: z.string().min(1).max(200) }) }, async ({ body, req, res }) => {
-    const user = await limited(req.ip ?? '', body.login, async () => {
-      const found = await findByLogin(body.login);
-      return (await verifySecret(body.password, found?.passwordHash)) ? found! : null;
-    }, 'The number or the password is wrong.');
+    const [found, address, key] = [await findByLogin(body.login), req.ip ?? '', body.login.toLowerCase()];
+    const device = found && await knownDevice(req, found.id);
+    const user = await limited(device ? [limit(perDevice, `${device} ${found.id}`)] : [limit(perAddress, address, 'forgives'), limit(perAccount, found ? `${found.id}` : key, 'forgives'), limit(perPair, `${address} ${found?.id ?? key}`)],
+      async () => (await verifySecret(body.password, found?.passwordHash)) ? found! : null, 'The number or the password is wrong.', () => { if (found) guessed.set(found.id, Date.now()); });
     const refusal = await shutOut(user);
     if (refusal) throw refusal;
     await startSession(db, req, res, user.id);
+    await rememberDevice(db, req, res, user.id);
   }))
 
   .post('/auth/code', route({ access: 'public', body: login.extend({ code: z.string().min(1).max(40) }) }, async ({ body, req, res }) => {
-    const user = await limited(req.ip ?? '', body.login, async () => {
-      const found = await findByLogin(body.login);
+    const found = await findByLogin(body.login);
+    const user = await limited([limit(perCodeAddress, req.ip ?? '', 'forgives'), limit(perCode, found ? `${found.id}` : body.login.toLowerCase())], async () => {
       const [code] = found ? await db.select().from(signInCodes)
         .where(and(eq(signInCodes.userId, found.id), isNull(signInCodes.usedAt), gt(signInCodes.expiresAt, new Date())))
         .orderBy(desc(signInCodes.id)).limit(1) : [];
@@ -82,15 +100,16 @@ export const authRoutes = Router()
     const refusal = await shutOut(user);
     if (refusal) throw refusal;
     await startSession(db, req, res, user.id, true);
+    await rememberDevice(db, req, res, user.id);
   }))
 
-  .post('/auth/password', route({ access: 'public', body: z.object({ current: z.string().max(200).optional(), password: z.string().max(500) }) },
+  .post('/auth/password', route({ rate: [10, 2], access: 'public', body: z.object({ current: z.string().max(200).optional(), password: z.string().max(500) }) },
     async ({ body, user, req }) => {
       if (!user) throw new AppError(401, 'signed_out', 'Please sign in.');
       const [account] = await db.select().from(users).where(eq(users.id, user.id));
       // Somebody who came in with a code has no password to give.
       if (!user.needsPassword) {
-        await limited(req.ip ?? '', account!.number, async () => (await verifySecret(body.current ?? '', account!.passwordHash)) || null,
+        await limited([limit(perDevice, `own ${user.id}`)], async () => (await verifySecret(body.current ?? '', account!.passwordHash)) || null,
           'Your current password is wrong.');
       }
       checkPassword(body.password, account!);
@@ -99,6 +118,7 @@ export const authRoutes = Router()
         await tx.update(users).set({ passwordHash }).where(eq(users.id, user.id));
         await tx.update(sessions).set({ needsPassword: false }).where(eq(sessions.id, user.sessionId));
         await tx.delete(sessions).where(and(eq(sessions.userId, user.id), ne(sessions.id, user.sessionId)));
+        await forgetDevices(tx, user.id, req);
         await record(tx, user.id, 'chose a new password', 'person', user.id);
       });
     }))
@@ -118,7 +138,7 @@ export const authRoutes = Router()
     access: 'public',
     body: z.object({ key: z.string().max(40), name: required(120), number, password: z.string().max(500) })
   }, async ({ body, req, res }) => {
-    await limited(req.ip ?? '', 'setup', async () => cleanCode(body.key) === setupKey || null, 'The setup key is wrong. The server prints it when it starts.');
+    await limited([limit(perPair, `setup ${req.ip ?? ''}`)], async () => cleanCode(body.key) === setupKey || null, 'The setup key is wrong. The server prints it when it starts.');
     const person = { name: body.name, number: body.number, email: null };
     checkPassword(body.password, person);
     const passwordHash = await hashSecret(body.password);

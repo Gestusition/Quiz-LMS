@@ -4,7 +4,7 @@ import type { Json } from '../../../server/lib/json';
 import type { Attempt as A, Work as WK, WorkItem as WI, WorkState, Live as LV, Gradebook as GB, Answers as AN, Results as RS, Sheets as SH, Waiting as WT, Question as Q, QuestionList as QL, TeacherWork as TW } from '../../../server/modules/assessment';
 import type { Course as C, CourseList as CL, Week as W, Attendance as AT, SharedWithMe as SM, Shares as SS } from '../../../server/modules/courses';
 import type { CurrentUser, PeoplePage as PP, Person as PE, SignInCodes as SI } from '../../../server/modules/identity';
-import type { ActivityPage as AP, Settings as ST, School as SC } from '../../../server/modules/platform';
+import type { ActivityPage as AP, Backups as BU, Settings as ST, School as SC } from '../../../server/modules/platform';
 import type { Inbox as IN, Thread as TH } from '../../../server/modules/messages';
 
 /** What the server answers, taken from the functions that make the answers. Nothing is written down twice. */
@@ -44,6 +44,7 @@ export type PeoplePage = Json<PP>;
 export type Person = Json<PE>;
 export type SignInCodes = Json<SI>;
 export type Settings = Json<ST>;
+export type Backups = Json<BU>;
 export interface Me {
   name: string; title: string; picture: string | null; number: string; email: string | null; role: User['role']; department: string | null; year: number | null; section: string | null; extraMinutes: number;
   devices: { id: number; device: string; createdAt: string; lastSeenAt: string; here: boolean }[];

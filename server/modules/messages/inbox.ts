@@ -9,6 +9,7 @@ import { idParam, moment, required, route } from '../../lib/route';
 import { courseFor } from '../courses';
 import { record } from '../platform';
 import { like } from '../../lib/like';
+import { RateLimit } from '../../lib/throttle';
 import { refuseBlocked, type CurrentUser } from '../identity';
 
 const person = alias(users, 'person');
@@ -103,6 +104,10 @@ const newThread = z.discriminatedUnion('kind', [
   })
 ]);
 
+/** Enough for a talk, and too little to flood a course. Teachers write to many people in a row, so they have none. */
+const perStudent = new RateLimit(12, 1 / 20);
+const mayWrite = (user: CurrentUser) => { if (user.role === 'student') perStudent.take(`${user.id}`, 'You have written a lot in a short time.'); };
+
 async function startThread(user: CurrentUser, input: z.infer<typeof newThread>) {
   const course = input.courseId === null ? null : await courseFor(user, input.courseId, input.kind === 'news' ? 'teach' : 'view');
   if (!course && user.role !== 'admin') throw forbidden('Only an admin writes to the whole school.');
@@ -117,6 +122,7 @@ async function startThread(user: CurrentUser, input: z.infer<typeof newThread>) 
       personId = input.personId;
     }
   }
+  mayWrite(user);
   const id = await db.transaction(async tx => {
     const [thread] = await tx.insert(threads).values({
       kind: input.kind, courseId: input.courseId, title: input.title, personId, open: input.kind === 'news' ? input.open : true, createdBy: user.id
@@ -134,6 +140,7 @@ async function answer(user: CurrentUser, id: number, text: string) {
   if (thread.archivedAt) throw conflict('This is in the archive. Take it out first.');
   if (!thread.open && !thread.leads) throw forbidden('This is closed for answers.');
   await refuseBlocked(db, user.id, 'messages', thread.courseId);
+  mayWrite(user);
   await db.transaction(async tx => {
     await tx.insert(posts).values({ threadId: id, authorId: user.id, body: text });
     await tx.update(threads).set({ lastAt: new Date() }).where(eq(threads.id, id));

@@ -193,7 +193,7 @@ export function CourseMessages({ courseId, teaches }: { courseId: number; teache
   if (!data) return <Loading className="px-0" />;
   return (
     <>
-      <div className="mb-1 flex"><Button variant="ghost" className="-ml-2.5" onClick={() => setWriting(true)}><PenLine />{teaches ? 'Write to the course' : 'Ask something'}</Button></div>
+      <div className="mb-1 flex"><Button variant="ghost" className="-ml-4 md:-ml-3.5" onClick={() => setWriting(true)}><PenLine />{teaches ? 'Write to the course' : 'Ask something'}</Button></div>
       {data.items.length ? <div className="-mx-3 space-y-0.5">{data.items.map(row => <ThreadRow key={row.id} row={row} active={false} />)}</div> : <Empty title="Nobody has written yet">{teaches ? 'News and questions of this course show up here.' : 'Ask the whole course, or only the teachers.'}</Empty>}
       <NewMessage open={writing} onClose={() => setWriting(false)} courseId={courseId} />
     </>

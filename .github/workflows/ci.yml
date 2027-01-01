@@ -28,6 +28,12 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run build
+      # The tools for backups, in the version of the database
+      - run: |
+          test -x /usr/lib/postgresql/16/bin/pg_dump && exit 0
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-16
       - run: bun run test:server
       - name: The migrations match the schema
         run: bun run db:generate && test -z "$(git status --porcelain server/db/migrations)"
@@ -60,5 +66,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose --profile app up -d --build --wait --wait-timeout 90
-      - run: curl --fail --silent http://localhost:3000/api/health && curl --fail --silent http://localhost:3000/ | grep -q '<div id="root">'
+      - run: ./setup.sh localhost && printf 'HTTP_PORT=8080\nHTTPS_PORT=8443\n' >> .env
+      - run: docker compose up -d --build --wait --wait-timeout 120
+      - name: It answers over https, and not to the world without it
+        run: |
+          curl --fail --silent --insecure --retry 10 --retry-all-errors --retry-delay 2 https://localhost:8443/api/health
+          curl --silent --insecure https://localhost:8443/ | grep -q '<div id="root">'
+          curl --silent --insecure --head https://localhost:8443/ | grep -qi strict-transport-security
+          docker compose port app 3000 | grep -q '^127.0.0.1:'
+      - name: A backup can be made and put back
+        run: |
+          docker compose exec -T app bun run backup
+          docker compose exec -T app bun run restore latest --yes
+      - name: It does not start with the password that everybody knows
+        run: (docker compose run --rm -e DATABASE_URL=postgres://quiz:quiz@database:5432/quiz app 2>&1 || true) | grep -q 'everybody knows'
+

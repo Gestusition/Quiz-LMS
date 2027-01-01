@@ -1,9 +1,10 @@
 import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
+import { isAway, report, tellAway } from './alerts';
 
 /** An error that the person can read and do something about. */
 export class AppError extends Error {
-  constructor(readonly status: number, readonly code: string, message: string, readonly fields?: Record<string, string>) {
+  constructor(readonly status: number, readonly code: string, message: string, readonly fields?: Record<string, string>, /** Seconds until it makes sense to try again. */ readonly retryAfter?: number) {
     super(message);
   }
 }
@@ -29,6 +30,10 @@ const TAKEN: Record<string, [field: string, message: string]> = {
 const databaseError = (error: unknown): AppError | null => {
   const source = (error as { cause?: unknown })?.cause ?? error;
   const { code, constraint } = (source ?? {}) as { code?: string; constraint?: string };
+  if (isAway(error)) {
+    tellAway();
+    return new AppError(503, 'database', 'The server is busy. Please try again in a moment.', undefined, 5);
+  }
   if (code === '23505') {
     const [field, message] = TAKEN[constraint ?? ''] ?? ['', 'This already exists.'];
     return conflict(message, field ? { [field]: message } : undefined);
@@ -39,7 +44,7 @@ const databaseError = (error: unknown): AppError | null => {
   return null;
 };
 
-export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
+export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
   if (res.headersSent) return next(error);
   let known: AppError | null = null;
   if (error instanceof AppError) known = error;
@@ -52,9 +57,7 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
     known = new AppError(413, 'too_large', 'This is too large.');
   } else known = databaseError(error);
 
-  if (!known) {
-    console.error(error);
-    known = new AppError(500, 'server', 'Something went wrong on our side. Please try again.');
-  }
+  if (!known) known = new AppError(500, 'server', `Something went wrong on our side. Please try again. If it stays, tell your administrator this number: ${report(`${req.method} ${req.route?.path ?? 'request'}`, error)}`);
+  if (known.retryAfter) res.set('Retry-After', String(known.retryAfter));
   res.status(known.status).json({ error: { code: known.code, message: known.message, fields: known.fields } });
 };

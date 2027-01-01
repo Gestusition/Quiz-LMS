@@ -97,6 +97,22 @@ test('the exam keeps answers that are given without a connection', async ({ brow
   await expect(student.getByText(/not saved yet|no connection/i).first()).toBeVisible({ timeout: 15_000 });
   await student.context().setOffline(false);
   await expect(student.getByText('Saved')).toBeVisible({ timeout: 20_000 });
+
+  // Somebody else ends the session in the middle of the exam. The answer waits in the browser and goes out afterwards.
+  const { items } = await (await student.request.get(`/api/attempts/${student.url().split('/').pop()}`)).json() as { items: { position: number; content: { kind: string } }[] };
+  const { position } = items.find(item => item.content.kind === 'text')!;
+  await student.getByRole('button', { name: new RegExp(`Question ${position}\\b`) }).click();
+  await expect(student.getByText(`Question ${position} of`)).toBeVisible();
+  const text = student.getByRole('textbox', { name: 'Your answer', exact: true });
+  await student.context().clearCookies();
+  const words = `kept in the browser ${Date.now()}`;
+  await text.fill(words);
+  await expect(student.getByRole('heading', { name: 'Sign in' })).toBeVisible({ timeout: 15_000 });
+  await student.getByLabel('Student number or email').fill('20260114');
+  await student.getByLabel('Password', { exact: true }).fill('demo school 2027');
+  const sent = student.waitForResponse(response => response.request().method() === 'PUT' && response.request().postData()?.includes(words) === true && response.ok());
+  await student.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await sent;
 });
 
 test('the window for search finds a week by keyboard, and the menu works on a phone', async ({ browser }) => {

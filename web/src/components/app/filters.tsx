@@ -72,7 +72,7 @@ export function useFilters<T>(rows: T[] | undefined, groups: FilterGroup<T>[], s
 type Filters = Omit<ReturnType<typeof useChoices>, 'groups'> & { groups: Choosable[]; counts: Record<string, number>; total: number };
 
 export const SearchBox = ({ filters, label = 'Search' }: { filters: Pick<Filters, 'query' | 'setQuery'>; label?: string }) => (
-  <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md bg-card px-3 text-muted-foreground shadow-[inset_0_0_0_1px_var(--input)] focus-within:shadow-[inset_0_0_0_1.5px_var(--foreground)] md:h-7 md:max-w-64 md:bg-muted md:px-2.5 md:shadow-none">
+  <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-card px-4 text-muted-foreground shadow-[inset_0_0_0_1px_var(--input)] focus-within:shadow-[inset_0_0_0_1.5px_var(--foreground)] md:h-[30px] md:max-w-64 md:bg-muted md:px-3.5 md:shadow-none">
     <Search aria-hidden className="size-4 shrink-0 md:size-3.5" /><input type="search" aria-label={label} placeholder={label} value={filters.query} onChange={event => filters.setQuery(event.target.value)} className="w-full min-w-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground max-md:text-base [&::-webkit-search-cancel-button]:hidden" />
   </label>
 );
@@ -93,7 +93,7 @@ export const FilterChips = ({ filters, className }: { filters: Filters; classNam
       {filters.active.map(({ key, value, label }) => (
         <motion.button
           key={`${key}:${value}`} layout initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
-          onClick={() => filters.toggle(key, value)} aria-label={`Remove the filter ${label}`} className="flex h-9 items-center gap-1.5 rounded-md pr-2 pl-3 text-[14px] text-foreground shadow-[inset_0_0_0_1px_var(--input)] transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:h-6 md:pr-1.5 md:pl-2 md:text-xs"
+          onClick={() => filters.toggle(key, value)} aria-label={`Remove the filter ${label}`} className="flex h-9 items-center gap-1.5 rounded-full pr-2.5 pl-3.5 text-[14px] text-foreground shadow-[inset_0_0_0_1px_var(--input)] transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:h-[26px] md:pr-2 md:pl-3 md:text-xs"
         >{label}<X className="size-3.5 md:size-3" /></motion.button>
       ))}
     </AnimatePresence>

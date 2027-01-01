@@ -133,7 +133,7 @@ function SettingsForm({ work, draft, change, course }: { work: Work; draft: Sett
         <>
           {!guest && <PanelSection title="More time" count={work.extraTime.length}>
             {work.extraTime.map(row => <p key={row.userId} className="flex h-9 items-center text-soft md:h-7"><span className="truncate">{row.name}</span><span className="ml-auto text-muted-foreground">{row.minutes} min</span></p>)}
-            <Button variant="ghost" className="-ml-2.5" onClick={() => setMore(true)}><Plus />Give somebody more time</Button>
+            <Button variant="ghost" className="-ml-4 md:-ml-3.5" onClick={() => setMore(true)}><Plus />Give somebody more time</Button>
           </PanelSection>}
           <details className="border-t pt-3"><summary className="cursor-pointer font-semibold">Safe Exam Browser</summary><div className="mt-2"><Field label="Config key" hint="With a key, the quiz opens in Safe Exam Browser only.">{props => <Input {...props} value={draft.sebKey ?? ''} onChange={event => change({ sebKey: event.target.value.trim() || null })} spellCheck={false} className="font-mono" />}</Field></div></details>
         </>

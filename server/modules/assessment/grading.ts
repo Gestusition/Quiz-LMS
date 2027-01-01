@@ -190,7 +190,7 @@ export const gradingRoutes = Router()
       await record(tx, user.id, 'opened an attempt again', 'attempt', params.id, undefined, { endsAt: body.endsAt });
     });
   }))
-  .post('/questions/:id/regrade', route({ params: idParam }, ({ params, user }) => regrade(user, params.id)))
+  .post('/questions/:id/regrade', route({ rate: [20, 6], params: idParam }, ({ params, user }) => regrade(user, params.id)))
 
   .get('/work/:id/submissions', route({ params: idParam }, ({ params, user }) => sheetsOf(user, params.id)))
   /** Gives a hand-in back to change it. The comment says what is missing, and the day it came in still counts. */

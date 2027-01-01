@@ -41,7 +41,7 @@ export function NewWeek({ course }: { course: Course }) {
     },
     onSuccess: async ({ id }) => { await refresh(`/courses/${course.id}`); void navigate(`/weeks/${id}`); }, onError: fail
   });
-  return <Button variant="ghost" className="-ml-2.5" disabled={add.isPending} onClick={() => add.mutate()}><Plus />Add a week</Button>;
+  return <Button variant="ghost" className="-ml-4 md:-ml-3.5" disabled={add.isPending} onClick={() => add.mutate()}><Plus />Add a week</Button>;
 }
 
 export function TeachWork({ course }: { course: Course }) {
@@ -63,7 +63,7 @@ export function TeachWork({ course }: { course: Course }) {
         </div>
       ); })}
       {!data.items.length && <Empty title="No work yet">Quizzes, worksheets and readings of this course show up here.</Empty>}
-      <Button variant="ghost" className="mt-1 -ml-2.5" onClick={() => setMaking(true)}><Plus />Quiz, worksheet or reading</Button>
+      <Button variant="ghost" className="mt-1 -ml-4 md:-ml-3.5" onClick={() => setMaking(true)}><Plus />Quiz, worksheet or reading</Button>
       <NewWork courseId={course.id} weekId={null} open={making} onClose={() => setMaking(false)} />
     </>
   );
@@ -106,7 +106,7 @@ function Weights({ course, groups, open, onClose }: { course: Course; groups: Gr
     <Dialog open={open} onOpenChange={next => { if (!next) onClose(); }}>
       <DialogContent className="gap-4"><DialogTitle className="text-[17px] font-semibold">How grades are counted</DialogTitle><DialogDescription>Each quiz and worksheet belongs to a group. You choose the group on its page. Without groups, every point counts the same.</DialogDescription>
         <div className="space-y-2">{list.map((group, index) => <div key={index} className="flex items-center gap-2"><Input aria-label={`Name of group ${index + 1}`} value={group.name} onChange={event => setList(list.map((other, at) => at === index ? { ...other, name: event.target.value } : other))} /><NumberInput aria-label={`Weight of ${group.name} in percent`} min={0} max={100} value={group.weight} onChange={weight => setList(list.map((other, at) => at === index ? { ...other, weight: weight ?? 0 } : other))} className="w-20 shrink-0" /><span className="text-muted-foreground">%</span><Button variant="ghost" size="icon" aria-label={`Remove ${group.name}`} onClick={() => setList(list.filter((_, at) => at !== index))}><X /></Button></div>)}</div>
-        <div className="flex items-center"><Button variant="ghost" className="-ml-2.5" onClick={() => setList([...list, { name: '', weight: Math.max(0, 100 - total) }])}><Plus />Group</Button><span className={cn('ml-auto', list.length > 0 && total !== 100 ? 'text-destructive' : 'text-muted-foreground')}>{list.length ? `${total} of 100%` : 'Every point counts the same'}</span></div>
+        <div className="flex items-center"><Button variant="ghost" className="-ml-4 md:-ml-3.5" onClick={() => setList([...list, { name: '', weight: Math.max(0, 100 - total) }])}><Plus />Group</Button><span className={cn('ml-auto', list.length > 0 && total !== 100 ? 'text-destructive' : 'text-muted-foreground')}>{list.length ? `${total} of 100%` : 'Every point counts the same'}</span></div>
         <Button size="lg" className="ml-auto flex w-fit" disabled={save.isPending || (list.length > 0 && total !== 100)} onClick={() => save.mutate()}>Save</Button>
       </DialogContent>
     </Dialog>
@@ -215,7 +215,7 @@ function Timetable({ value, onChange }: { value: Meeting[]; onChange: (value: Me
       <div className="space-y-2">{value.map((row, index) => (
         <div key={index} className="grid grid-cols-2 items-center gap-2 md:grid-cols-[104px_124px_128px_128px_1fr_auto]"><Choice label="Kind" value={row.kind} onChange={kind => set(index, { kind })} items={[{ value: 'lecture', label: 'Lecture' }, { value: 'lab', label: 'Lab' }]} /><Choice label="Day" value={row.weekday} onChange={weekday => set(index, { weekday })} items={DAYS.map((label, day) => ({ value: day + 1, label }))} /><Input aria-label="From" type="time" value={row.startsAt.slice(0, 5)} onChange={event => set(index, { startsAt: event.target.value })} className="dark:[color-scheme:dark]" /><Input aria-label="To" type="time" value={row.endsAt.slice(0, 5)} onChange={event => set(index, { endsAt: event.target.value })} className="dark:[color-scheme:dark]" /><Input aria-label="Room" value={row.room} onChange={event => set(index, { room: event.target.value })} placeholder="Room" /><Button type="button" variant="ghost" size="icon" aria-label="Remove" onClick={() => onChange(value.filter((_, at) => at !== index))}><X /></Button></div>
       ))}</div>
-      <Button type="button" variant="ghost" className="-ml-2.5" disabled={value.length >= 14} onClick={() => onChange([...value, { kind: 'lecture', weekday: 1, startsAt: '09:00', endsAt: '10:45', room: value.at(-1)?.room ?? '' }])}><Plus />Lecture or lab</Button>
+      <Button type="button" variant="ghost" className="-ml-4 md:-ml-3.5" disabled={value.length >= 14} onClick={() => onChange([...value, { kind: 'lecture', weekday: 1, startsAt: '09:00', endsAt: '10:45', room: value.at(-1)?.room ?? '' }])}><Plus />Lecture or lab</Button>
     </div>
   );
 }

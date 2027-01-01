@@ -1,6 +1,7 @@
 import { and, desc, eq, ilike, lt, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
+import { config } from '../../config';
 import { db } from '../../db';
 import { activity, users } from '../../db/schema';
 import { day, route } from '../../lib/route';
@@ -42,3 +43,6 @@ export type ActivityPage = Awaited<ReturnType<typeof listActivity>>;
 
 export const activityRoutes = Router()
   .get('/activity', route({ access: 'admin', query: listQuery }, ({ query }) => listActivity(query)));
+
+/** Nobody needs to know for ever who changed what. */
+export const tidyLog = () => db.delete(activity).where(lt(activity.createdAt, new Date(Date.now() - config.logDays * 86_400_000)));

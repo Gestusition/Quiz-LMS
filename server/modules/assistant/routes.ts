@@ -26,7 +26,7 @@ const ownerOf = (params: { owner: string }, user: { id: number; role: string }) 
 
 export const assistantRoutes = Router()
   .get('/assistant', route({ access: [...staff] }, ({ user }) => keyState(user)))
-  .put('/assistant/keys/:owner', route({ access: [...staff], params: owner, body: keyBody }, async ({ params, body, user }) => {
+  .put('/assistant/keys/:owner', route({ rate: [10, 1], access: [...staff], params: owner, body: keyBody }, async ({ params, body, user }) => {
     const who = ownerOf(params, user);
     const access = await readInput(who, body, user);
     await tryOut(access);
@@ -66,12 +66,12 @@ export const assistantRoutes = Router()
     await refreshSources(params.id);
     return listSources(params.id);
   }))
-  .post('/courses/:id/sources', route({ access: [...staff], params: idParam, body: z.object({ title: required(160), text: required(200_000) }), status: 201 }, async ({ params, body, user }) => {
+  .post('/courses/:id/sources', route({ rate: [30, 3], access: [...staff], params: idParam, body: z.object({ title: required(160), text: required(200_000) }), status: 201 }, async ({ params, body, user }) => {
     await courseFor(user, params.id, 'teach');
     await addSource(params.id, body.title, 'text', [{ place: '', text: body.text }], user.id);
     return listSources(params.id);
   }))
-  .post('/courses/:id/sources/file', route({ access: [...staff], params: idParam }, async ({ params, user }) => { await courseFor(user, params.id, 'teach'); }, 'next'), receive,
+  .post('/courses/:id/sources/file', route({ rate: [30, 3], access: [...staff], params: idParam }, async ({ params, user }) => { await courseFor(user, params.id, 'teach'); }, 'next'), receive,
     route({ access: [...staff], params: idParam, status: 201 }, async ({ params, user, req }) => {
       const { file } = req;
       if (!file || !canRead(file.originalname)) throw badRequest('Choose a PDF, a Word or PowerPoint file, or a text.');

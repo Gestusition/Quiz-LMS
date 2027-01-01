@@ -1,8 +1,8 @@
-import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import type { Request, RequestHandler, Response } from 'express';
 import { config } from '../../config';
 import { db, type Conn } from '../../db';
-import { blocks, sessions, users } from '../../db/schema';
+import { blocks, knownDevices, sessions, signInCodes, users } from '../../db/schema';
 import { AppError } from '../../lib/errors';
 import { hashToken, newToken } from '../../lib/tokens';
 import { getSettings } from '../platform';
@@ -17,13 +17,13 @@ const publicUser = {
 
 async function findSession(token: string) {
   const [row] = await db
-    .select({ ...publicUser, active: users.active, sessionId: sessions.id, needsPassword: sessions.needsPassword, seen: sessions.lastSeenAt })
+    .select({ ...publicUser, active: users.active, sessionId: sessions.id, needsPassword: sessions.needsPassword, seen: sessions.lastSeenAt, expiresAt: sessions.expiresAt })
     .from(sessions).innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.tokenHash, hashToken(token)), gt(sessions.expiresAt, new Date())));
   return row;
 }
 
-export type CurrentUser = Omit<NonNullable<Awaited<ReturnType<typeof findSession>>>, 'active' | 'seen'>;
+export type CurrentUser = Omit<NonNullable<Awaited<ReturnType<typeof findSession>>>, 'active' | 'seen' | 'expiresAt'>;
 
 declare global {
   namespace Express {
@@ -31,8 +31,8 @@ declare global {
   }
 }
 
-const cookieOf = (req: Request) =>
-  req.headers.cookie?.split(';').map(part => part.trim()).find(part => part.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
+const cookieOf = (req: Request, name = COOKIE) =>
+  req.headers.cookie?.split(';').map(part => part.trim()).find(part => part.startsWith(`${name}=`))?.slice(name.length + 1);
 
 const cookieOptions = { httpOnly: true, secure: config.secureCookies, sameSite: 'lax', path: '/' } as const;
 
@@ -76,15 +76,18 @@ export const loadUser: RequestHandler = async (req, res, next) => {
     res.clearCookie(COOKIE, cookieOptions);
     return next();
   }
-  const { active, seen, ...user } = row;
+  const { active, seen, expiresAt, ...user } = row;
   const refusal = await shutOut({ ...user, active });
   // Signing out always works. Everything else waits until the reason is gone.
   if (refusal && req.path !== '/auth/sign-out') throw refusal;
   req.user = user;
   if (Date.now() - seen.getTime() > 60_000) {
     const now = new Date();
+    // Somebody who uses it stays signed in, so that no session ends in the middle of an exam.
+    const longer = expiresAt.getTime() - now.getTime() < DAYS / 2 * 86_400_000 ? { expiresAt: new Date(now.getTime() + DAYS * 86_400_000) } : null;
+    if (longer) res.cookie(COOKIE, token, { ...cookieOptions, expires: longer.expiresAt });
     await Promise.all([
-      db.update(sessions).set({ lastSeenAt: now }).where(eq(sessions.id, user.sessionId)),
+      db.update(sessions).set({ lastSeenAt: now, ...longer }).where(eq(sessions.id, user.sessionId)),
       db.update(users).set({ lastSeenAt: now, updatedAt: sql`${users.updatedAt}` }).where(eq(users.id, user.id))
     ]);
   }
@@ -107,3 +110,36 @@ export async function endSession(req: Request, res: Response) {
   if (token) await db.delete(sessions).where(eq(sessions.tokenHash, hashToken(token)));
   res.clearCookie(COOKIE, cookieOptions);
 }
+
+const DEVICE = 'quiz_device';
+const DEVICE_DAYS = 180;
+
+/** The browser, if this person has signed in with it before. */
+export async function knownDevice(req: Request, userId: number) {
+  const token = cookieOf(req, DEVICE);
+  if (!token) return null;
+  const tokenHash = hashToken(token);
+  const [row] = await db.select({ userId: knownDevices.userId }).from(knownDevices)
+    .where(and(eq(knownDevices.tokenHash, tokenHash), eq(knownDevices.userId, userId), gt(knownDevices.seenAt, new Date(Date.now() - DEVICE_DAYS * 86_400_000))));
+  return row ? tokenHash : null;
+}
+
+/** One browser can be known for several people, such as a computer in a classroom. */
+export async function rememberDevice(conn: Conn, req: Request, res: Response, userId: number) {
+  const token = cookieOf(req, DEVICE) ?? newToken();
+  await conn.insert(knownDevices).values({ tokenHash: hashToken(token), userId }).onConflictDoUpdate({ target: [knownDevices.tokenHash, knownDevices.userId], set: { seenAt: new Date() } });
+  res.cookie(DEVICE, token, { ...cookieOptions, path: '/api/auth', maxAge: DEVICE_DAYS * 86_400_000 });
+}
+
+/** After a new password or when somebody is signed out everywhere. `keep` is the browser that asks. */
+export const forgetDevices = (conn: Conn, userId: number, keep?: Request) => {
+  const token = keep && cookieOf(keep, DEVICE);
+  return conn.delete(knownDevices).where(and(eq(knownDevices.userId, userId), token ? ne(knownDevices.tokenHash, hashToken(token)) : undefined));
+};
+
+/** Sessions, codes and known browsers that are of no use any more. */
+export const tidyPeople = () => Promise.all([
+  db.delete(sessions).where(lt(sessions.expiresAt, new Date())),
+  db.delete(signInCodes).where(lt(signInCodes.expiresAt, new Date(Date.now() - 30 * 86_400_000))),
+  db.delete(knownDevices).where(lt(knownDevices.seenAt, new Date(Date.now() - DEVICE_DAYS * 86_400_000)))
+]);

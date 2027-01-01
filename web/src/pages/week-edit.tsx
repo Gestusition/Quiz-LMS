@@ -90,7 +90,7 @@ export function WeekEdit({ week }: { week: Week }) {
             {shown === 'later' && <Field label="From">{props => <WhenInput {...props} value={draft.opensAt} onChange={next => change({ opensAt: next })} />}</Field>}
             <Field label="First day">{props => <Input {...props} type="date" value={draft.startsOn} onChange={event => { if (event.target.value) change({ startsOn: event.target.value }); }} className="dark:[color-scheme:dark]" />}</Field>
             <Field label="Last day">{props => <Input {...props} type="date" value={draft.endsOn} onChange={event => { if (event.target.value) change({ endsOn: event.target.value }); }} className="dark:[color-scheme:dark]" />}</Field>
-            <Button variant="ghost" className="-ml-2.5 text-destructive hover:text-destructive" onClick={() => setAsking(true)}><Trash2 />Delete this week</Button>
+            <Button variant="ghost" className="-ml-4 md:-ml-3.5 text-destructive hover:text-destructive" onClick={() => setAsking(true)}><Trash2 />Delete this week</Button>
           </div>
         )
       }}
@@ -125,7 +125,7 @@ export function WeekEdit({ week }: { week: Week }) {
           <ul className="mt-1.5">{mine.map(item => { const state = workState(item); return (
             <li key={item.id} className="relative flex h-12 items-center gap-3 border-b md:h-[42px]"><Ring state={state.ring} label={state.label} /><Link to={`/work/${item.id}`} className="truncate font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring">{item.title}</Link><span className="hidden text-muted-foreground md:block">{KIND[item.kind].label}{item.publishedAt ? '' : ', draft'}</span><span className="ml-auto shrink-0 text-muted-foreground">{due(item.closesAt)}</span></li>
           ); })}</ul>
-          <Button variant="ghost" className="mt-1.5 -ml-2.5" onClick={() => setMaking(true)}><Plus />Quiz, worksheet or reading</Button>
+          <Button variant="ghost" className="mt-1.5 -ml-4 md:-ml-3.5" onClick={() => setMaking(true)}><Plus />Quiz, worksheet or reading</Button>
         </section>
       </article>
       <NewWork courseId={week.courseId} weekId={week.id} open={making} onClose={() => setMaking(false)} />

@@ -50,7 +50,8 @@ before the teacher says so, and names of students are never sent.
 With [Docker](https://docs.docker.com/get-docker/):
 
 ```sh
-docker compose --profile app up -d --build
+./setup.sh                  # makes safe passwords and writes them into .env
+docker compose up -d --build
 docker compose logs app
 ```
 
@@ -71,10 +72,34 @@ The demo prints its accounts and their password. For changes, run `bun run dev` 
 
 ### Running it for a school
 
-- Put it behind a proxy with https, take `SECURE_COOKIES` out of `compose.yml` and set `TRUST_PROXY=1`.
-- Back up two things together: the database, and the folder in `UPLOAD_DIR`.
-- Set `AI_CREDENTIALS_ENCRYPTION_KEY` to a long random text before somebody connects a language model.
-- [`.env.example`](.env.example) lists every setting.
+On a server with Docker, whose name already points to it:
+
+```sh
+./setup.sh quiz.my-school.example
+docker compose up -d --build
+```
+
+It gets a certificate by itself and answers over https only. Before the first exam:
+
+- **Keep a copy of `.env`** somewhere else. The passwords are nowhere but there.
+- **Backups** run every night and before each update, and stay for 14 days. They are on the same server, so set
+  `BACKUP_FOLDER` to another disk, or copy the folder away. Settings shows when the last one was made.
+- **Trouble** shows up in the overview of the admins. With `ALERT_URL`, a channel in Slack, Teams or Discord hears about it
+  as well. Let something outside watch `/api/health`, because a server that is off tells nobody.
+- **Updates**: `git pull && docker compose up -d --build`. Not during an exam, although answers would survive it.
+
+To put a backup back:
+
+```sh
+docker compose stop app
+docker compose run --rm app bun run restore              # lists them
+docker compose run --rm app bun run restore latest --yes
+docker compose start app
+```
+
+With another proxy than the one in `compose.yml`, set `TRUST_PROXY` to the number of proxies in front. Otherwise everybody
+counts as one address. Safari refuses the cookie at `http://localhost`, so set `SECURE_COOKIES=false` to try it there.
+[`.env.example`](.env.example) lists every setting.
 
 ### Coming from version 1
 
@@ -115,7 +140,8 @@ drift apart. Admins find a description of every address under Settings, API, and
 
 **Security.** Passwords are hashed with Argon2id, and sign-in codes as well. Sessions are random tokens in a
 cookie that scripts cannot read, and only their hash is stored. The server checks every right on its own.
-Requests from other websites are refused, and uploads never run as a page. Keys for a language model are
+Requests from other websites are refused, and uploads never run as a page. Wrong passwords slow down whoever types them,
+longer and longer, and not the person whose number it is. Everybody has a limit of requests, files and messages. Keys for a language model are
 encrypted, and never shown again. Please do not open an issue for a hole: tell the author at
 [kiracpolatkan.com](https://kiracpolatkan.com).
 

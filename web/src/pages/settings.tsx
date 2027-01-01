@@ -13,13 +13,32 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { api, ApiError, client, messageOf, refresh } from '@/lib/api';
-import type { Settings } from '@/lib/types';
+import { moment } from '@/lib/time';
+import type { Backups, Settings } from '@/lib/types';
+import { size } from './week';
 
 export const Part = ({ title, text, children }: { title: string; text?: string; children: React.ReactNode }) => (
   <section className="border-t border-input pt-4 pb-8 md:grid md:grid-cols-[220px_1fr] md:gap-8"><div><h2 className="font-medium">{title}</h2>{text && <p className="mt-1 text-muted-foreground max-md:mb-3">{text}</p>}</div><div className="min-w-0 max-md:mt-3">{children}</div></section>
 );
 
 const zones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
+
+function BackupList() {
+  const { data } = useQuery<Backups>({ queryKey: ['/backups'] });
+  const make = useMutation({ mutationFn: () => api.post<Backups>('/backups'), onSuccess: next => { client.setQueryData(['/backups'], next); void refresh('/overview'); toast.success('The backup is made.'); }, onError: failure => { toast.error(messageOf(failure)); void refresh('/backups'); } });
+  if (!data) return <Loading rows={2} className="p-0" />;
+  const room = <p className="mt-3 text-muted-foreground">{size(data.disk.free)} of {size(data.disk.total)} are free on the disk.</p>;
+  if (!data.on) return <><p>There are none. Set <code className="rounded-sm bg-secondary px-1 py-0.5 font-mono text-[0.9em]">BACKUP_DIR</code> on the server to a folder for them.</p>{room}</>;
+  return (
+    <>
+      {data.failed && <p role="alert" className="mb-3 text-destructive">The last one failed: {data.failed.error}</p>}
+      <div className="flex items-center gap-3"><p>{data.list[0] ? <>The newest is from <b className="font-medium">{moment(data.list[0].at)}</b>, and each stays for {data.days} days.</> : 'The first one comes tonight.'}</p><Button variant="secondary" className="ml-auto" disabled={make.isPending} onClick={() => make.mutate()}>{make.isPending ? 'Making it' : 'Make one now'}</Button></div>
+      {data.list.length > 0 && <details className="mt-3"><summary className="w-fit cursor-pointer text-muted-foreground">All {data.list.length}</summary><ul className="mt-1">{data.list.map(row => <li key={row.name} className="flex h-10 items-center gap-3 border-b md:h-8"><span>{moment(row.at)}</span><span className="text-muted-foreground">{WHY[row.reason]}</span><span className="ml-auto text-muted-foreground">{size(row.bytes)}</span></li>)}</ul></details>}
+      {room}
+    </>
+  );
+}
+const WHY = { night: 'at night', update: 'before an update', hand: 'by hand' } as const;
 
 export function SettingsPage() {
   const { data, error, refetch } = useQuery<Settings>({ queryKey: ['/settings'] });
@@ -46,6 +65,7 @@ export function SettingsPage() {
           <Toggle label="Quiz LMS is closed" checked={form.maintenance.on} onChange={on => setForm({ ...form, maintenance: { ...form.maintenance, on } })} />
           <Field label="What people read" className="mt-3">{props => <Textarea {...props} value={form.maintenance.message} maxLength={300} onChange={event => setForm({ ...form, maintenance: { ...form.maintenance, message: event.target.value } })} placeholder="We are back at 18:00." />}</Field>
         </Part>
+        <Part title="Backups" text="The database and every file, each night. They are on the same server, so copy them somewhere else as well."><BackupList /></Part>
         <Part title="API" text="For programs that read from Quiz LMS or write into it."><Button variant="secondary" asChild><Link to="/developers">See all addresses</Link></Button></Part>
       </div>
     </Page>

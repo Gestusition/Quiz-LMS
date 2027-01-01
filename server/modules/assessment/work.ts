@@ -256,7 +256,7 @@ export const workRoutes = Router()
   }))
 
   /** A new draft with the same questions and settings, here or in another course of the same teacher. */
-  .post('/work/:id/copy', route({ params: idParam, body: z.object({ courseId: z.number().int().optional(), weekId: z.number().int().nullable().default(null) }), status: 201 }, async ({ params, body, user }) => {
+  .post('/work/:id/copy', route({ rate: [30, 10], params: idParam, body: z.object({ courseId: z.number().int().optional(), weekId: z.number().int().nullable().default(null) }), status: 201 }, async ({ params, body, user }) => {
     const { item, quiz, worksheet, course } = await quizFor(user, params.id, 'read');
     if (!course.teaches) throw forbidden();
     const courseId = body.courseId ?? item.courseId;

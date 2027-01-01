@@ -10,7 +10,7 @@ import { idParam, moment, required, route, text } from '../../lib/route';
 import { newCode } from '../../lib/tokens';
 import { record, ownPicture, pictureKey } from '../platform';
 import { helpGiven } from './help';
-import type { CurrentUser } from './session';
+import { forgetDevices, type CurrentUser } from './session';
 
 const CODE_MINUTES = 60;
 
@@ -229,7 +229,7 @@ export const peopleRoutes = Router()
   .patch('/people', route({ access: 'admin', body: z.object({ ids: manyIds, patch: personPatch.pick({ active: true, classId: true, departmentId: true, extraMinutes: true }) }) }, async ({ body, user }) => {
     await db.transaction(async tx => { for (const id of [...new Set(body.ids)].sort((a, b) => a - b)) await applyChange(tx, id, body.patch, user); });
   }))
-  .post('/people/codes', route({ access: 'admin', body: z.object({ ids: manyIds, days: z.number().int().min(1).max(30) }), status: 201 }, ({ body, user }) => giveCodes([...new Set(body.ids)], body.days * 1440, user.id)))
+  .post('/people/codes', route({ rate: [20, 10], access: 'admin', body: z.object({ ids: manyIds, days: z.number().int().min(1).max(30) }), status: 201 }, ({ body, user }) => giveCodes([...new Set(body.ids)], body.days * 1440, user.id)))
   .get('/people/:id', route({ access: 'admin', params: idParam }, ({ params }) => getPerson(params.id)))
   .patch('/people/:id', route({ access: 'admin', params: idParam, body: personPatch }, ({ params, body, user }) => changePerson(params.id, body, user)))
   .delete('/people/:id', route({ access: 'admin', params: idParam }, async ({ params, user }) => {
@@ -242,7 +242,7 @@ export const peopleRoutes = Router()
       await record(tx, user.id, 'deleted a person', 'person', person.id, plain(person), undefined);
     });
   }))
-  .post('/people/:id/code', route({ access: 'admin', params: idParam, status: 201 }, ({ params, user }) => giveCode(params.id, user.id)))
+  .post('/people/:id/code', route({ rate: [60, 20], access: 'admin', params: idParam, status: 201 }, ({ params, user }) => giveCode(params.id, user.id)))
   .post('/people/:id/blocks', route({ access: 'admin', params: idParam, body: blockBody, status: 201 }, ({ params, body, user }) => addBlock(params.id, body, user)))
   .delete('/people/:id/blocks/:blockId', route({ access: 'admin', params: idParam.extend({ blockId: z.coerce.number().int() }) }, async ({ params, user }) => {
     await db.transaction(async tx => {
@@ -255,6 +255,7 @@ export const peopleRoutes = Router()
   }))
   .delete('/people/:id/devices', route({ access: 'admin', params: idParam }, async ({ params, user }) => {
     await db.delete(sessions).where(eq(sessions.userId, params.id));
+    await forgetDevices(db, params.id);
     await record(db, user.id, 'signed a person out everywhere', 'person', params.id);
   }))
   .get('/me', route({}, async ({ user }) => {

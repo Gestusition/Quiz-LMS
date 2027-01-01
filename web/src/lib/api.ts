@@ -6,14 +6,19 @@ export class ApiError extends Error {
   }
 }
 
+/** After this long a request counts as lost, so that nobody waits for a server that hangs. */
+const TIMEOUT_MS = 30_000;
+
 async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const form = body instanceof FormData;
+  const text = body === undefined ? undefined : form ? body : JSON.stringify(body);
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
-      method, signal, keepalive: method === 'PUT' && !form,
+      // A page that closes may still finish small requests. Browsers refuse large ones of this kind.
+      method, signal: signal ?? (form ? undefined : AbortSignal.timeout(TIMEOUT_MS)), keepalive: method === 'PUT' && typeof text === 'string' && text.length < 15_000,
       headers: body !== undefined && !form ? { 'Content-Type': 'application/json' } : undefined,
-      body: body === undefined ? undefined : form ? body : JSON.stringify(body)
+      body: text
     });
   } catch (error) {
     if (signal?.aborted) throw error;

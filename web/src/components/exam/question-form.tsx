@@ -36,7 +36,7 @@ const replace = <T,>(list: T[], index: number, patch: Partial<T>) => list.map((i
 const without = <T,>(list: T[], index: number) => list.filter((_, other) => other !== index);
 
 const RowButton = (props: React.ComponentProps<typeof Button>) => <Button type="button" variant="ghost" size="icon" {...props} />;
-const AddRow = ({ children, onClick, disabled }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) => <Button type="button" variant="ghost" className="-ml-1" disabled={disabled} onClick={onClick}><Plus />{children}</Button>;
+const AddRow = ({ children, onClick, disabled }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) => <Button type="button" variant="ghost" className="-ml-4 md:-ml-3.5" disabled={disabled} onClick={onClick}><Plus />{children}</Button>;
 
 function OptionsEdit({ content, onChange }: Edit<'choice' | 'choices'>) {
   const rights = [content.right].flat();
