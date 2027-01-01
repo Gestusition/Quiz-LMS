@@ -263,10 +263,10 @@ Oversized JSON requests return a safe `413`; rejected material files and other v
 Normal tests mock `global.fetch`; no test requires Azure credentials.
 
 ```bash
-npm test
-npm run test:api-docs
-npm run verify:ai
-npm run coverage
+bun run test
+bun run test:api-docs
+bun run verify:ai
+bun run coverage
 ```
 
 Key suites:
@@ -277,18 +277,18 @@ Key suites:
 - `tests/databaseMigration.test.js`: startup migration and old-schema preservation.
 - `tests/rateLimit.test.js` and `tests/uploadMiddleware.test.js`: security middleware boundaries.
 
-`npm run verify:ai` runs TypeScript checking, the Vitest/jsdom component suite, and the Vite production build. The current frontend tests cover the greeting and composer, chat/plan synchronization, advanced-control readiness, save-before-regenerate review behavior, and keyboard-operable responsive workspace tabs. No test requires live Azure credentials.
+`bun run verify:ai` runs TypeScript checking, the Vitest/jsdom component suite, and the Vite production build. The current frontend tests cover the greeting and composer, chat/plan synchronization, advanced-control readiness, save-before-regenerate review behavior, and keyboard-operable responsive workspace tabs. No test requires live Azure credentials.
 
 For focused frontend development:
 
 ```bash
-npm run dev
-npm run dev:ai
-npm run typecheck:ai
-npm run test:ai
-npm run build:ai
+bun run dev
+bun run dev:ai
+bun run typecheck:ai
+bun run test:ai
+bun run build:ai
 ```
 
-`npm run dev` watches and restarts Express when the AI API contract changes. `npm start` intentionally does not watch files, so it must be restarted after backend route changes. Run `npm run dev:ai` in a second terminal to rebuild the browser bundle.
+`bun run dev` watches and restarts Express when the AI API contract changes. `bun run start` intentionally does not watch files, so it must be restarted after backend route changes. Run `bun run dev:ai` in a second terminal to rebuild the browser bundle.
 
 The production build writes `ai-assistant.js`, `ai-assistant.css`, and the source map to `public/ai-assistant/`; Express serves those assets with the existing SPA.

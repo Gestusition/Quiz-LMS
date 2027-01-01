@@ -1,6 +1,6 @@
 # Quiz LMS
 
-[![Node.js CI](https://github.com/Gestusition/Quiz-LMS/actions/workflows/nodejs.yml/badge.svg)](https://github.com/Gestusition/Quiz-LMS/actions/workflows/nodejs.yml)
+[![CI](https://github.com/Gestusition/Quiz-LMS/actions/workflows/ci.yml/badge.svg)](https://github.com/Gestusition/Quiz-LMS/actions/workflows/ci.yml)
 **Documentation:** [README.md](README.md) | [AI-Assistant.md](AI-Assistant.md)
 Quiz LMS is a full-stack AI course and quiz management system. The existing single-page frontend remains vanilla JavaScript, with an incremental React/TypeScript island for the conversational AI Assistant. An Express REST API and attached SQLite databases provide the layered backend.
 
@@ -9,14 +9,14 @@ The project is intentionally backend-heavy: routes stay thin, business rules liv
 ## Requirement Coverage
 
 - Incremental frontend: `public/index.html` and `public/js/` remain the vanilla JavaScript SPA, while `frontend/ai-assistant/` builds a self-contained React/TypeScript module for the `#/ai-quiz` route. If that bundle cannot load, the existing assistant page remains available as a fallback.
-- Node.js + Express backend: `server.js` mounts the REST API and static SPA.
+- Bun + Express backend: `server.js` mounts the REST API and static SPA.
 - Database-backed CRUD: SQLite stores users, courses, categories, questions, quizzes, attempts, enrollments, academic records, audit logs, settings, and more.
 - REST/JSON API: endpoints use standard HTTP methods and JSON request/response bodies.
 - Validation: backend validators and service checks protect academic identifiers, question formats, quiz settings, uploads, passwords, and scoped access rules.
 - Conversational AI Quiz Assistant: teachers and admins can persist a quiz plan through chat and advanced controls, ground generation in indexed course material, review source references, revise selected questions, and save a private draft without exposing Azure credentials to the browser.
 - Modular code quality: `routes -> services -> repositories`, plus `validators`, `serializers`, `constants`, and middleware.
 - Swagger: admin-only interactive API documentation is available at `http://localhost:3000/api-docs`.
-- Tests: Jest covers auth, maintenance mode, quiz attempts, academic workflows, validators, rate limiting, route mounts, and LMS regressions.
+- Tests: `bun test` covers auth, maintenance mode, quiz attempts, academic workflows, validators, rate limiting, route mounts, and LMS regressions.
 
 ## Main Features
 
@@ -98,7 +98,7 @@ Default seeded demo users:
 ## Prerequisites
 
 - Git for cloning the repository.
-- Node.js `>=22.13.0` with npm. This version is required because the database layer uses `node:sqlite`.
+- [Bun](https://bun.sh) `>=1.4.0`. It installs the packages, runs the server and runs the tests. Node.js and npm are not needed.
 - A modern browser for the SPA.
 - No external database server is required; SQLite files are created under `data/`.
 
@@ -107,8 +107,8 @@ Default seeded demo users:
 From the project root:
 
 ```bash
-npm ci
-npm start
+bun install
+bun run start
 ```
 
 - App: `http://localhost:3000`
@@ -125,7 +125,7 @@ Admins can open the API index and API docs from the navbar; the Maintenance page
 
 The navbar, startup log, health response, API index, and Swagger document all use one detected application version. Do not edit those surfaces separately.
 
-The resolver uses `APP_VERSION` when supplied by a deployment, an exact four-part Git release tag such as `1.1.0.3`, or the next revision after the latest tag while developing. The root package version is only a no-Git fallback; npm's valid SemVer equivalent of `1.1.0.3` is `1.1.0+3`.
+The resolver uses `APP_VERSION` when supplied by a deployment, an exact four-part Git release tag such as `1.1.0.3`, or the next revision after the latest tag while developing. The root package version is only a no-Git fallback; the valid SemVer equivalent of `1.1.0.3` is `1.1.0+3`.
 
 For a normal release, create and push the release tag. No source file needs a version edit:
 
@@ -150,8 +150,8 @@ Use these steps to reproduce the running program from a fresh local checkout:
 2. Install dependencies and start the server.
 
    ```bash
-   npm ci
-   npm start
+   bun install
+   bun run start
    ```
 
 3. Open `http://localhost:3000` and sign in with the seeded admin account: `admin` / `Admin123!`.
@@ -162,7 +162,7 @@ Use these steps to reproduce the running program from a fresh local checkout:
 8. Create a quiz as a draft, assign at least one valid question, publish it, then sign out.
 9. Sign in as the seeded student: `STU-0003` / `Student123!`.
 10. Open the published quiz, start an attempt, submit answers, and review the result according to the quiz result policy.
-11. Optional verification: run `npm test` and `npm run test:api-docs` to reproduce the automated checks.
+11. Optional verification: run `bun run test` and `bun run test:api-docs` to reproduce the automated checks.
 
 The first startup seeds demo users, `DEMO101 - Demo Programming Fundamentals`, categories, question banks, `Programming Basics Quiz`, and `Numerical Methods Full Demo Exam`. Seed completion is recorded in system settings, so deleting `DEMO101` or either demo quiz later will not recreate them on restart. Existing SQLite files in `data/` are reused on later runs, so use a clean checkout or remove local demo database files only if you intentionally want a fresh seed.
 
@@ -204,32 +204,32 @@ The rest of the LMS remains the existing vanilla JavaScript SPA. Only `#/ai-quiz
 Install dependencies from the repository root, then use:
 
 ```bash
-npm run dev
-npm run dev:ai
-npm run typecheck:ai
-npm run test:ai
-npm run build:ai
-npm run verify:ai
+bun run dev
+bun run dev:ai
+bun run typecheck:ai
+bun run test:ai
+bun run build:ai
+bun run verify:ai
 ```
 
-- `npm run dev` restarts the Express server when backend routes or services change.
-- `npm run dev:ai` rebuilds the AI island in watch mode.
-- `npm run build:ai` writes the stable browser assets to `public/ai-assistant/`, where Express serves them.
-- `npm run verify:ai` runs the TypeScript check, Vitest component tests, and production build in sequence.
-- `npm start` remains the production-style command and does not watch files. Restart it after backend changes, or use `npm run dev` while developing. Run `npm run dev:ai` in a second terminal while editing the AI island.
+- `bun run dev` restarts the Express server when backend routes or services change.
+- `bun run dev:ai` rebuilds the AI island in watch mode.
+- `bun run build:ai` writes the stable browser assets to `public/ai-assistant/`, where Express serves them.
+- `bun run verify:ai` runs the TypeScript check, Vitest component tests, and production build in sequence.
+- `bun run start` remains the production-style command and does not watch files. Restart it after backend changes, or use `bun run dev` while developing. Run `bun run dev:ai` in a second terminal while editing the AI island.
 
 ## Tests
 
 ```bash
-npm test
-npm run test:api-docs
-npm run verify:ai
-npm run coverage
+bun run test
+bun run test:api-docs
+bun run verify:ai
+bun run coverage
 ```
 
-The main Jest suite includes backend unit/integration tests for auth, maintenance mode, user identity rules, quiz attempts and grading, academic records, validators, route mounts, the conversation/generation security contract, and API documentation coverage. The Vitest suite exercises the React island and its API-state behavior without requiring live Azure credentials.
+The main suite (`bun test`) includes backend unit/integration tests for auth, maintenance mode, user identity rules, quiz attempts and grading, academic records, validators, route mounts, the conversation/generation security contract, and API documentation coverage. The Vitest suite exercises the React island and its API-state behavior without requiring live Azure credentials.
 
-`npm run test:api-docs` enforces 100% API documentation coverage for every Express API method in `server.js` and `routes/*.js`. It fails when a route is missing a Swagger operation, when Swagger documents a route that no longer exists, or when the generated OpenAPI operation is missing its summary, tag, or responses.
+`bun run test:api-docs` enforces 100% API documentation coverage for every Express API method in `server.js` and `routes/*.js`. It fails when a route is missing a Swagger operation, when Swagger documents a route that no longer exists, or when the generated OpenAPI operation is missing its summary, tag, or responses.
 
 ## Main API Groups
 
@@ -416,7 +416,7 @@ quiz-lms/
 |-- serializers/    API response normalization
 |-- services/       Business rules and academic workflows
 |-- swagger/        Swagger/OpenAPI setup
-|-- tests/          Jest test suites
+|-- tests/          Server test suites
 |-- utils/          Security, validation, and error helpers
 |-- validators/     Input validation modules
 `-- server.js       Express app entry point

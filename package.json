@@ -5,20 +5,20 @@
   "private": true,
   "main": "server.js",
   "engines": {
-    "node": ">=22.13.0"
+    "bun": ">=1.4.0"
   },
   "scripts": {
-    "prestart": "npm run build:ai",
-    "start": "node server.js",
-    "dev": "node --watch server.js",
-    "dev:ai": "vite build --watch --config frontend/ai-assistant/vite.config.ts",
-    "build:ai": "vite build --config frontend/ai-assistant/vite.config.ts",
-    "typecheck:ai": "tsc --noEmit -p frontend/ai-assistant/tsconfig.json",
-    "test:ai": "vitest run --config frontend/ai-assistant/vitest.config.ts",
-    "verify:ai": "npm run typecheck:ai && npm run test:ai && npm run build:ai",
-    "test": "jest tests --verbose --runInBand --forceExit",
-    "test:api-docs": "jest tests/swaggerCoverage.test.js --runInBand --forceExit",
-    "coverage": "jest tests --coverage --runInBand --forceExit"
+    "prestart": "bun run build:ai",
+    "start": "bun server.js",
+    "dev": "bun --watch server.js",
+    "dev:ai": "bunx --bun vite build --watch --config frontend/ai-assistant/vite.config.ts",
+    "build:ai": "bunx --bun vite build --config frontend/ai-assistant/vite.config.ts",
+    "typecheck:ai": "bunx --bun tsc --noEmit -p frontend/ai-assistant/tsconfig.json",
+    "test:ai": "bunx --bun vitest run --config frontend/ai-assistant/vitest.config.ts",
+    "verify:ai": "bun run typecheck:ai && bun run test:ai && bun run build:ai",
+    "test": "bun test tests --parallel",
+    "test:api-docs": "bun test tests/swaggerCoverage.test.js",
+    "coverage": "bun test tests --coverage --isolate"
   },
   "keywords": [
     "quiz",
@@ -55,14 +55,15 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^4.7.0",
-    "jest": "^29.7.0",
     "jsdom": "^26.1.0",
     "supertest": "^7.2.2",
     "typescript": "^5.9.3",
     "vite": "^6.4.3",
     "vitest": "^3.2.7"
-  }
+  },
+  "packageManager": "bun@1.4.5"
 }
