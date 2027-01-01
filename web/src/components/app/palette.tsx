@@ -19,7 +19,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { Dialog as Radix } from 'radix-ui';
 import { createContext, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate } from '@/lib/router';
 import { fold } from '../../../../shared/text';
 import { Button } from '@/components/ui/button';
 import { useSize } from '@/hooks/use-size';

@@ -1,5 +1,5 @@
 node_modules/
-web/dist/
+web/.next/
 data/
 .env
 .env.*
@@ -17,3 +17,4 @@ playwright-report/
 *.sqlite-shm
 *.sqlite-wal
 public/uploads/
+web/next-env.d.ts

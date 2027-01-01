@@ -3,6 +3,7 @@ import { config } from './config';
 import { limitQueries, migrateDb, needsUpdate, pool } from './db';
 import { alert, calm, report } from './lib/alerts';
 import { backUp, backUpAtNight } from './lib/backup';
+import { preparePages } from './pages';
 import { closeExpired } from './modules/assessment';
 import { needsSetup, setupKey, tidyPeople } from './modules/identity';
 import { freeSpace, getSettings, sweepPictures, tidyLog } from './modules/platform';
@@ -25,7 +26,7 @@ if (await needsUpdate()) {
 await migrateDb();
 limitQueries();
 
-const server = createApp().listen(config.port, async () => {
+const server = createApp(await preparePages()).listen(config.port, async () => {
   console.log(`Quiz LMS runs at http://localhost:${config.port}`);
   if (await needsSetup()) console.log(`There is no account yet. Open the page and enter this setup key: ${setupKey}`);
 });

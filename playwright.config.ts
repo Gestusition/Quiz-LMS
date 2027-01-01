@@ -24,6 +24,8 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 60_000,
     env: {
+      NODE_ENV: 'production',
+      SECURE_COOKIES: 'false',
       PORT: String(PORT),
       TZ: 'Europe/Istanbul',
       DATABASE_URL: process.env.E2E_DATABASE_URL || 'postgres://quiz:quiz@localhost:5432/quiz_e2e',

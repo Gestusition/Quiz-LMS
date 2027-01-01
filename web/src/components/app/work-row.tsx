@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { ListChecks, NotebookPen, BookOpenText, type LucideIcon } from 'lucide-react';
-import { useNavigate } from 'react-router';
+import { useNavigate } from '@/lib/router';
 import { toast } from 'sonner';
 import { api, client, messageOf } from '@/lib/api';
 import type { WorkItem, WorkState } from '@/lib/types';

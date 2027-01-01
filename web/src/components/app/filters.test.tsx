@@ -1,5 +1,4 @@
 import { act, renderHook } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router';
 import { expect, test } from 'vitest';
 import { useFilters, type FilterGroup } from './filters';
 
@@ -28,11 +27,11 @@ const GROUPS: FilterGroup<Row>[] = [
   }
 ];
 const search = (row: Row) => row.text;
-const start = (address = '/') =>
-  renderHook(() => ({ filters: useFilters(ROWS, GROUPS, search), address: useLocation().search }), {
-    wrapper: ({ children }) => <MemoryRouter initialEntries={[address]}>{children}</MemoryRouter>
-  });
 const texts = (rows: Row[]) => rows.map(row => row.text);
+const start = (address = '/') => {
+  history.replaceState(null, '', address);
+  return renderHook(() => ({ filters: useFilters(ROWS, GROUPS, search), address: location.search }));
+};
 
 test('one match in a group is enough, and every group has to match', () => {
   const { result } = start();

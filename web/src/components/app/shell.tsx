@@ -1,3 +1,5 @@
+'use client';
+
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
@@ -23,7 +25,7 @@ import {
 } from 'lucide-react';
 import { motion, MotionConfig } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
+import { Link, useLocation } from '@/lib/router';
 import { Broken } from './broken';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -489,7 +491,7 @@ export function AccountButton() {
   ) : null;
 }
 
-export function Shell() {
+export function Shell({ children }: { children: React.ReactNode }) {
   const phone = usePhone();
   const [place, setPlace] = useState<Place>({});
   const [tabsHidden, hideTabs] = useState(false);
@@ -514,9 +516,7 @@ export function Shell() {
               <CrowdedContext value={setCrowded}>
                 <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] md:flex-row">
                   {!phone && <Sidebar place={place} courses={courses} crowded={crowded} />}
-                  <Broken at={pathname}>
-                    <Outlet />
-                  </Broken>
+                  <Broken at={pathname}>{children}</Broken>
                   <AssistantPanel />
                   {phone && !tabsHidden && <TabBar />}
                 </div>

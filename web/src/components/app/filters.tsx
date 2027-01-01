@@ -1,7 +1,7 @@
 import { Check, ListFilter, Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useSearchParams } from '@/lib/router';
 import { Button } from '@/components/ui/button';
 import { fold } from '../../../../shared/text';
 import { cn } from '@/lib/utils';
