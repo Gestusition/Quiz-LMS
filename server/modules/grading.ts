@@ -55,7 +55,7 @@ export type Answers = Awaited<ReturnType<typeof answersTo>>;
 
 const points = z.number().min(0).max(100_000).multipleOf(0.01);
 
-async function results(user: CurrentUser, workId: number) {
+export async function results(user: CurrentUser, workId: number) {
   const { item, quiz } = await workFor(user, workId, 'teach');
   if (!quiz) throw notFound('This quiz');
   await closeExpired(workId);

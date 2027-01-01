@@ -28,7 +28,7 @@ const usage = db.$with('usage').as(
 );
 const quizCount = sql<number>`(select count(*) from ${quizQuestions} x where x.question_id = ${questions}.id)`.mapWith(Number);
 
-const listQuestions = async (courseId: number, { q, topic, state }: z.infer<typeof listQuery>) => {
+export const listQuestions = async (courseId: number, { q, topic, state }: z.infer<typeof listQuery>) => {
   const rows = await db.with(usage).select({
     id: questions.id, topic: questions.topic, prompt: questions.prompt, kind: sql<string>`${questions.content}->>'kind'`, level: questions.level,
     points: questions.points, quizzes: quizCount, answers: sql<number>`coalesce(${usage.answers}, 0)`.mapWith(Number), right: usage.right, updatedAt: questions.updatedAt

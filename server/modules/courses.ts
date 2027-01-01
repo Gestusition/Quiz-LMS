@@ -66,7 +66,7 @@ async function listCourses(user: CurrentUser, query: { q: string; termId?: numbe
 }
 export type CourseList = Awaited<ReturnType<typeof listCourses>>;
 
-async function getCourse(user: CurrentUser, id: number) {
+export async function getCourse(user: CurrentUser, id: number) {
   const course = await courseFor(user, id, 'view');
   const [term, teachers, times, weekRows, [students]] = await Promise.all([
     db.select().from(terms).where(eq(terms.id, course.termId)),
@@ -99,7 +99,7 @@ async function weekFor(user: CurrentUser, id: number, need: 'view' | 'teach') {
   return { week, course };
 }
 
-async function getWeek(user: CurrentUser, id: number) {
+export async function getWeek(user: CurrentUser, id: number) {
   const { week, course } = await weekFor(user, id, 'view');
   const items = await db.select({
     id: materials.id, kind: materials.kind, title: materials.title, detail: materials.detail, url: materials.url, fileId: materials.fileId,

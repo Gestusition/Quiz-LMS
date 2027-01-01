@@ -118,7 +118,7 @@ export type WorkItem = Awaited<ReturnType<typeof workOf>>[number];
 export const afterLate = (submission: { given: number | null; daysLate: number }, latePenalty: number | null) =>
   submission.given === null ? null : Math.max(0, round(submission.given - submission.daysLate * (latePenalty ?? 0)));
 
-async function teacherList(courseId: number) {
+export async function teacherList(courseId: number) {
   await closeExpired();
   const students = db.select({ count: count() }).from(courseMembers)
     .where(and(eq(courseMembers.courseId, courseId), eq(courseMembers.role, 'student'), isNull(courseMembers.leftAt)));

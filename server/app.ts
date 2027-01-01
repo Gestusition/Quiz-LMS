@@ -2,6 +2,7 @@ import path from 'node:path';
 import express, { Router, type RequestHandler } from 'express';
 import { sql } from 'drizzle-orm';
 import { config } from './config';
+import { assistantRoutes } from './ai/routes';
 import { db } from './db';
 import { AppError, errorHandler, forbidden } from './lib/errors';
 import { activityRoutes } from './modules/activity';
@@ -69,7 +70,7 @@ export function createApp() {
     })
     .use(sameOrigin, express.json({ limit: '2mb' }), loadUser)
     .use(authRoutes, settingsRoutes, activityRoutes, peopleRoutes, pickerRoutes, schoolRoutes, courseRoutes, fileRoutes)
-    .use(questionRoutes, workRoutes, attemptRoutes, submissionRoutes, gradingRoutes, gradeRoutes, myRoutes, attendanceRoutes, inboxRoutes, importRoutes, overviewRoutes, pictureRoutes)
+    .use(questionRoutes, workRoutes, attemptRoutes, submissionRoutes, gradingRoutes, gradeRoutes, myRoutes, attendanceRoutes, inboxRoutes, importRoutes, overviewRoutes, pictureRoutes, assistantRoutes)
     .use(() => { throw new AppError(404, 'not_found', 'This address does not exist.'); });
 
   return express()
