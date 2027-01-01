@@ -1,6 +1,5 @@
 /** Fills an empty database with a school to look around in. The dates are set around today. */
-import type { QuestionContent, QuestionInput } from '../shared/questions';
-import { questionBody } from '../shared/questions';
+import { questionBody, type QuestionContent, type QuestionInput } from '../shared/questions';
 import { eq } from 'drizzle-orm';
 import { db, migrateDb, pool } from './db';
 import {
