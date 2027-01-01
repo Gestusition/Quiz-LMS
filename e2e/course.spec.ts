@@ -97,3 +97,18 @@ test('courses of an earlier term stand on their own and can still be read', asyn
     .click();
   await expect(page.getByText('Root finding').first()).toBeVisible();
 });
+
+test('a teacher chooses a sign for the course, and students see it', async ({ as, newCourse, newStudent }) => {
+  const { page, api } = await as(TEACHER);
+  const course = await newCourse({ page, api });
+  await page.goto(`/courses/${course.id}?tab=settings`);
+  for (const sign of ['stethoscope', 'volleyball', 'chef hat']) {
+    const button = page.getByRole('radio', { name: sign, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-checked', 'true');
+  }
+  await expect.poll(async () => (await api.get(`/courses/${course.id}`)).icon).toBe('chef-hat');
+  const student = await as((await newStudent(course.id)).login);
+  await student.page.goto('/courses');
+  await expect(student.page.locator('main .lucide-chef-hat')).toBeVisible();
+});

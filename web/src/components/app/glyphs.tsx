@@ -4,12 +4,16 @@ import {
   Brain,
   Calculator,
   ChartScatter,
+  ChefHat,
   Code,
+  CookingPot,
   Cpu,
   Database,
   Dna,
+  Dumbbell,
   FlaskConical,
   Globe,
+  HeartPulse,
   Landmark,
   Languages,
   Leaf,
@@ -18,11 +22,16 @@ import {
   Network,
   Palette,
   PenTool,
+  Pill,
   Ruler,
   Scale,
   Sigma,
   Spline,
+  Stethoscope,
   Terminal,
+  Trophy,
+  Utensils,
+  Volleyball,
   type LucideIcon
 } from 'lucide-react';
 import { pictureUrl } from '@/lib/pictures';
@@ -52,7 +61,16 @@ export const COURSE_ICONS: Record<string, LucideIcon> = {
   palette: Palette,
   'pen-tool': PenTool,
   music: Music,
-  ruler: Ruler
+  ruler: Ruler,
+  stethoscope: Stethoscope,
+  'heart-pulse': HeartPulse,
+  pill: Pill,
+  dumbbell: Dumbbell,
+  volleyball: Volleyball,
+  trophy: Trophy,
+  'chef-hat': ChefHat,
+  'cooking-pot': CookingPot,
+  utensils: Utensils
 };
 export const COURSE_COLORS: Record<string, string> = {
   teal: 'text-teal',
