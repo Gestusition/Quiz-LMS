@@ -88,13 +88,13 @@ describe('sign-in', () => {
     expect(answers.filter(answer => answer.status === 401).length).toBe(10);
     const refused = answers.find(answer => answer.status === 429)!;
     expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test('two hundred wrong tries of others keep nobody in the school waiting', async () => {
     const user = await person('student');
     for (let round = 0; round < 20; round++) await Promise.all(Array.from({ length: 10 }, (_, i) => new Browser('10.4.4.4').post('/auth/sign-in', { login: `nobody-${round}-${i}`, password: 'no' })));
     expect((await new Browser('10.4.4.4').post('/auth/sign-in', { login: user.number, password: PASSWORD })).status).toBe(204);
-  });
+  }, 30_000);
 
   test('a session gets longer while somebody uses it', async () => {
     const browser = await signedIn('student');

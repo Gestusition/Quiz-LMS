@@ -1,6 +1,7 @@
 import { constants, existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { Client } from 'pg';
 import { config } from '../config';
 import { alert, calm } from './alerts';
 
@@ -22,11 +23,23 @@ export function pgEnvironment(url = config.databaseUrl) {
   };
 }
 
-export async function run(command: string[], url?: string) {
-  if (!Bun.which(command[0]!)) throw new Error(`${command[0]} is not installed.`);
-  const child = Bun.spawn(command, { env: pgEnvironment(url), stdout: 'ignore', stderr: 'pipe' });
+/**
+ * The tool in the version of the database, if the computer has several. What a newer pg_dump writes, an older
+ * PostgreSQL does not always understand.
+ */
+async function toolFor(name: string, url = config.databaseUrl) {
+  const client = new Client({ connectionString: url, connectionTimeoutMillis: 10_000 });
+  await client.connect();
+  const major = await client.query<{ version: string }>('show server_version_num').then(({ rows }) => Math.floor(Number(Object.values(rows[0]!)[0]) / 10_000)).finally(() => client.end());
+  const own = [`/usr/lib/postgresql/${major}/bin/${name}`, `/usr/libexec/postgresql${major}/${name}`].find(file => existsSync(file)) ?? Bun.which(name);
+  if (!own) throw new Error(`${name} is not installed.`);
+  return own;
+}
+
+export async function run([name, ...rest]: [string, ...string[]], url?: string) {
+  const child = Bun.spawn([await toolFor(name, url), ...rest], { env: pgEnvironment(url), stdout: 'ignore', stderr: 'pipe' });
   const problem = await new Response(child.stderr).text();
-  if (await child.exited) throw new Error(`${command[0]} failed: ${problem.trim().split('\n').slice(-3).join(' ').slice(0, 400)}`);
+  if (await child.exited) throw new Error(`${name} failed: ${problem.trim().split('\n').slice(-3).join(' ').slice(0, 400)}`);
 }
 
 const read = async <T>(file: string, otherwise: T): Promise<T> => { try { return JSON.parse(await readFile(file, 'utf8')) as T; } catch { return otherwise; } };
