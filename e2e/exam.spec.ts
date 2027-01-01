@@ -112,6 +112,6 @@ test('the window for search finds a week by keyboard, and the menu works on a ph
     await link.click();
     await expect(link).toHaveAttribute('aria-current', 'page');
     await expect(phone.getByRole('heading', { level: 1 })).toBeVisible();
-    expect(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await phone.evaluate<boolean>('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
   }
 });

@@ -58,7 +58,7 @@ const website = () => {
     .use(express.static(folder, { index: false, maxAge: '1h' }))
     .get('/{*page}', (_req, res, next) => {
       res.set('Cache-Control', 'no-cache').sendFile('index.html', { root: folder, cacheControl: false }, error => {
-        if (error && !res.headersSent) next(new AppError(503, 'not_built', 'The interface is not built yet. Run: bun run web:build'));
+        if (error && !res.headersSent) next(new AppError(503, 'not_built', 'The interface is not built yet. Run: bun run build'));
       });
     });
 };
