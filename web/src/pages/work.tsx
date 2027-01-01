@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowRight, Calendar, Camera, CircleDot, FileText, Image, Paperclip, Plus, X } from 'lucide-react';
+import { Calendar, Camera, CircleDot, FileText, Image, Paperclip, Plus, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -52,8 +52,8 @@ function QuizFront({ work, mine, art }: { work: Work; mine: Mine; art: Course['a
       </dl>
       <div className="relative mx-5 mt-5 mb-8 flex flex-col gap-3 md:mx-10 md:mb-10 md:flex-row md:items-center md:gap-6">
         {mine.canStart
-          ? <Button className="h-[54px] justify-between gap-10 px-5 text-base md:h-11 md:text-[15px]" disabled={start.isPending} onClick={() => start.mutate(work.id)}>{label}<ArrowRight className="size-4" /></Button>
-          : mine.attemptId && mine.triesUsed > 0 ? <Button asChild className="h-[54px] justify-between gap-10 px-5 text-base md:h-11 md:text-[15px]"><Link to={`/attempts/${mine.attemptId}`}>See your result<ArrowRight className="size-4" /></Link></Button> : null}
+          ? <Button size="lg" className="self-start md:self-auto" disabled={start.isPending} onClick={() => start.mutate(work.id)}>{label}</Button>
+          : mine.attemptId && mine.triesUsed > 0 ? <Button asChild size="lg" className="self-start md:self-auto"><Link to={`/attempts/${mine.attemptId}`}>See your result</Link></Button> : null}
         <p className="text-soft max-md:order-first">{mine.canStart ? 'Your answers are saved as you go. If the page closes, open it again and go on.' : mine.state === 'missed' ? 'This quiz is closed, and you did not take it.' : mine.state === 'soon' ? 'You can start as soon as it opens.' : ''}</p>
         {mine.canStart && mine.triesUsed > 0 && mine.attemptId && mine.state !== 'started' && <Link to={`/attempts/${mine.attemptId}`} className="underline underline-offset-4 md:ml-auto">See your last result</Link>}
       </div>
@@ -90,8 +90,8 @@ function Worksheet({ work, mine }: { work: Work; mine: Mine }) {
   const count = files.length;
   const label = count ? `Hand in ${count} ${count === 1 ? 'file' : 'files'}` : 'Hand in';
   const button = graded ? null : sent
-    ? <Button size="lg" variant="secondary" className="w-full" disabled={takeBack.isPending || closed} onClick={() => takeBack.mutate()}>{closed ? 'Handed in' : 'Take back and change'}</Button>
-    : <Button size="lg" className="w-full justify-between" disabled={locked || handIn.isPending || upload.isPending || (!count && !text.trim())} onClick={() => handIn.mutate()}>{label}<ArrowRight className="size-4" /></Button>;
+    ? <Button size="lg" variant="secondary" disabled={takeBack.isPending || closed} onClick={() => takeBack.mutate()}>{closed ? 'Handed in' : 'Take back and change'}</Button>
+    : <Button size="lg" disabled={locked || handIn.isPending || upload.isPending || (!count && !text.trim())} onClick={() => handIn.mutate()}>{label}</Button>;
   const facts = (
     <Facts items={[
       ['Status', <><Ring state={RING[mine.state]} />{STATE[mine.state]}</>],
@@ -104,11 +104,11 @@ function Worksheet({ work, mine }: { work: Work; mine: Mine }) {
     <Page
       title={phone ? work.course.title : work.title} back={work.weekId ? `/weeks/${work.weekId}` : `/courses/${work.course.id}`} place={{ courseId: work.course.id, weekId: work.weekId ?? undefined }}
       crumbs={[{ label: work.course.title, to: `/courses/${work.course.id}`, icon: <CourseIcon course={work.course} /> }, { label: work.title }]}
-      panel={{ title: 'Details', content: facts, footer: button && <>{button}{!sent && !closed && work.closesAt && <p className="mt-2 text-center text-xs text-muted-foreground">You can change it until {due(work.closesAt)}</p>}</> }}
+      panel={{ title: 'Details', content: facts, footer: button && <>{button}{!sent && !closed && work.closesAt && <p className="mt-2 text-xs text-muted-foreground">You can change it until {due(work.closesAt)}</p>}</> }}
       dock={graded ? undefined : <>
-        {!sent && <Button variant="secondary" className="size-12 px-0 [&_svg]:!size-5" aria-label="Take a photo" disabled={locked} onClick={() => camera.current?.click()}><Camera /></Button>}
-        {!sent && <Button variant="secondary" className="size-12 px-0 [&_svg]:!size-5" aria-label="Add a file" disabled={locked} onClick={() => picker.current?.click()}><Paperclip /></Button>}
-        <div className="flex-1">{button}</div>
+        {!sent && <Button variant="ghost" size="icon" className="-ml-2.5" aria-label="Take a photo" disabled={locked} onClick={() => camera.current?.click()}><Camera /></Button>}
+        {!sent && <Button variant="ghost" size="icon" aria-label="Add a file" disabled={locked} onClick={() => picker.current?.click()}><Paperclip /></Button>}
+        <div className="ml-auto">{button}</div>
       </>}
     >
       <input ref={picker} type="file" multiple hidden onChange={event => { choose(event.target.files); event.target.value = ''; }} />
@@ -119,10 +119,11 @@ function Worksheet({ work, mine }: { work: Work; mine: Mine }) {
           <span className="flex items-center gap-1.5"><Ring state={RING[mine.state]} className="size-4" />{STATE[mine.state]}</span>
           {work.closesAt && <span className="flex items-center gap-1.5"><Calendar className="size-4 text-faint" />{due(work.closesAt)}</span>}<span className="flex items-center gap-1.5"><CircleDot className="size-4 text-faint" />{points(work.points)} points</span>
         </p>
-        {graded && (
+        {mine.given !== null && (
           <section className="mt-5 rounded-xl bg-muted p-5 shadow-[inset_0_0_0_1px_var(--border)]">
-            <p className="flex items-baseline gap-2"><span className="text-[34px] leading-9 font-semibold tracking-[-0.03em]">{points(mine.given ?? 0)}</span><span className="text-muted-foreground">of {points(work.points)}{submission!.daysLate > 0 && mine.given !== submission!.given ? `, after ${points(submission!.given! - mine.given!)} off for being late` : ''}</span></p>
-            {submission!.comment && <Prose className="mt-3 text-[15px] text-foreground">{submission!.comment}</Prose>}
+            <p className="flex items-baseline gap-2"><span className="text-[34px] leading-9 font-semibold tracking-[-0.03em]">{points(mine.given ?? 0)}</span><span className="text-muted-foreground">of {points(work.points)}{mine.changedNote !== null ? ', set by your teacher' : submission!.daysLate > 0 && mine.given !== submission!.given ? `, after ${points(submission!.given! - mine.given!)} off for being late` : ''}</span></p>
+            {mine.changedNote && <p className="mt-2 text-[15px]">{mine.changedNote}</p>}
+            {graded && submission!.comment && <Prose className="mt-3 text-[15px] text-foreground">{submission!.comment}</Prose>}
           </section>
         )}
         {!graded && submission?.comment && <section className="mt-5 rounded-xl bg-muted p-5"><p className="font-medium">{sent ? 'Your teacher wrote before' : 'Your teacher gave this back'}</p><Prose className="mt-1.5 text-[15px] text-foreground">{submission.comment}</Prose>{!sent && <p className="mt-2 text-muted-foreground">Change it and hand it in again. It still counts as handed in when you first did.</p>}</section>}
@@ -164,12 +165,12 @@ function Worksheet({ work, mine }: { work: Work; mine: Mine }) {
 function Reading({ work, mine }: { work: Work; mine: Mine }) {
   const done = mine.state === 'done';
   const read = useMutation({ mutationFn: () => api.put(`/work/${work.id}/read`, { done: !done }), onSuccess: () => reload(work), onError: error => toast.error(messageOf(error)) });
-  const button = <Button size="lg" variant={done ? 'secondary' : 'default'} className="w-full" disabled={read.isPending} onClick={() => read.mutate()}>{done ? 'Mark as not read' : 'I have read it'}</Button>;
+  const button = <Button size="lg" variant={done ? 'secondary' : 'default'} disabled={read.isPending} onClick={() => read.mutate()}>{done ? 'Mark as not read' : 'I have read it'}</Button>;
   return (
     <Page
       title={work.title} back={work.weekId ? `/weeks/${work.weekId}` : `/courses/${work.course.id}`} place={{ courseId: work.course.id, weekId: work.weekId ?? undefined }}
       crumbs={[{ label: work.course.title, to: `/courses/${work.course.id}`, icon: <CourseIcon course={work.course} /> }, { label: work.title }]}
-      panel={{ title: 'Details', content: <Facts items={[['Status', <><Ring state={RING[mine.state]} />{STATE[mine.state]}</>], work.closesAt && ['Until', moment(work.closesAt)]]} />, footer: button }} dock={<div className="flex-1">{button}</div>}
+      panel={{ title: 'Details', content: <Facts items={[['Status', <><Ring state={RING[mine.state]} />{STATE[mine.state]}</>], work.closesAt && ['Until', moment(work.closesAt)]]} />, footer: button }} dock={<div className="ml-auto">{button}</div>}
     >
       <article className="mx-auto max-w-[690px] px-5 pt-5 pb-14 md:px-6 md:pt-9"><h1 className="text-[24px] leading-[30px] font-semibold tracking-[-0.02em]">{work.title}</h1>{work.body && <Prose className="mt-5 text-[16px] text-foreground md:text-[14.5px]">{work.body}</Prose>}</article>
     </Page>

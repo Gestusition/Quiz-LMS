@@ -147,7 +147,7 @@ export function NewMessage({ open, onClose, courseId: fixed }: { open: boolean; 
             <Field label="Title">{props => <Input {...props} value={form.title} maxLength={160} onChange={event => setForm({ ...form, title: event.target.value })} />}</Field>
             <Field label="Message" hint="Markdown and formulas between dollar signs work here.">{props => <PictureTextarea {...props} className="max-h-[36dvh] min-h-32" value={form.body} onChange={event => setForm({ ...form, body: event.target.value })} />}</Field>
             {teaches && to === 'all' && <Toggle label={admin ? 'Everybody can answer' : 'Students can answer'} checked={form.open} onChange={next => setForm({ ...form, open: next })} />}
-            <Button size="lg" disabled={!form.title.trim() || !form.body.trim() || send.isPending || (to === 'one' && teaches && !people.length)} onClick={() => send.mutate()}>Send</Button>
+            <Button size="lg" className="ml-auto flex w-fit" disabled={!form.title.trim() || !form.body.trim() || send.isPending || (to === 'one' && teaches && !people.length)} onClick={() => send.mutate()}>Send</Button>
           </>
         )}
       </DialogContent>

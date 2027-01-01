@@ -12,7 +12,7 @@ export function Choice<T extends string | number | null>({ value, onChange, item
 }) {
   return (
     <Select value={String(value)} disabled={disabled} onValueChange={next => { const item = items.find(other => String(other.value) === next); if (item) onChange(item.value); }}>
-      <SelectTrigger id={id} aria-label={label} className={cn('h-12 w-full min-w-0 border-0 bg-card px-3.5 text-base shadow-[inset_0_0_0_1px_var(--input)] data-[size=default]:h-12 md:px-3 md:text-ui md:data-[size=default]:h-9', className)}><SelectValue /></SelectTrigger>
+      <SelectTrigger id={id} aria-label={label} className={cn('h-11 w-full min-w-0 border-0 bg-card px-3.5 text-base shadow-[inset_0_0_0_1px_var(--input)] data-[size=default]:h-11 md:px-3 md:text-ui md:data-[size=default]:h-9', className)}><SelectValue /></SelectTrigger>
       <SelectContent position="popper" className="max-h-80 border-0 bg-popover shadow-pop ring-0">{items.map(item => <SelectItem key={String(item.value)} value={String(item.value)} className="min-h-10 text-[15px] md:min-h-8 md:text-ui">{item.label}</SelectItem>)}</SelectContent>
     </Select>
   );

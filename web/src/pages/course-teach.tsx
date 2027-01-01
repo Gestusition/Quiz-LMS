@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Check, Clock, Copy, Download, FileInput, Minus, Plus, StickyNote, Trash2, X } from 'lucide-react';
+import { Check, Clock, Copy, Download, FileInput, Minus, PenLine, Plus, StickyNote, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -7,6 +7,7 @@ import { Choice, DraftState, NumberInput, Toggle } from '@/components/app/contro
 import { DotArt } from '@/components/app/dot-art';
 import { Field } from '@/components/app/field';
 import { Avatar, COURSE_COLORS, COURSE_ICONS, Ring } from '@/components/app/glyphs';
+import { GradeDialog } from '@/components/app/grade-dialog';
 import { Letters } from '@/components/app/letters';
 import { NewWork } from '@/components/app/new-work';
 import { PicturePick, PictureTextarea } from '@/components/app/picture';
@@ -89,7 +90,7 @@ export function TeachPeople({ course }: { course: Course }) {
       <Dialog open={adding !== null} onOpenChange={next => { if (!next) { setAdding(null); setPicked([]); } }}>
         <DialogContent className="gap-4"><DialogTitle className="text-[17px] font-semibold">Add {adding === 'teacher' ? 'teachers' : 'students'}</DialogTitle><DialogDescription>{adding === 'teacher' ? 'They can change everything in this course.' : 'Pick people one by one, or choose a class.'}</DialogDescription>
           {adding && <PeoplePicker role={adding} picked={picked} onChange={setPicked} hide={data.map(person => person.id)} />}
-          <Button size="lg" disabled={!picked.length || add.isPending} onClick={() => add.mutate()}>Add {picked.length || ''} {picked.length === 1 ? adding : `${adding ?? ''}s`}</Button>
+          <Button size="lg" className="ml-auto flex w-fit" disabled={!picked.length || add.isPending} onClick={() => add.mutate()}>Add {picked.length || ''} {picked.length === 1 ? adding : `${adding ?? ''}s`}</Button>
         </DialogContent>
       </Dialog>
     </>
@@ -106,15 +107,21 @@ function Weights({ course, groups, open, onClose }: { course: Course; groups: Gr
       <DialogContent className="gap-4"><DialogTitle className="text-[17px] font-semibold">How grades are counted</DialogTitle><DialogDescription>Each quiz and worksheet belongs to a group. You choose the group on its page. Without groups, every point counts the same.</DialogDescription>
         <div className="space-y-2">{list.map((group, index) => <div key={index} className="flex items-center gap-2"><Input aria-label={`Name of group ${index + 1}`} value={group.name} onChange={event => setList(list.map((other, at) => at === index ? { ...other, name: event.target.value } : other))} /><NumberInput aria-label={`Weight of ${group.name} in percent`} min={0} max={100} value={group.weight} onChange={weight => setList(list.map((other, at) => at === index ? { ...other, weight: weight ?? 0 } : other))} className="w-20 shrink-0" /><span className="text-muted-foreground">%</span><Button variant="ghost" size="icon" aria-label={`Remove ${group.name}`} onClick={() => setList(list.filter((_, at) => at !== index))}><X /></Button></div>)}</div>
         <div className="flex items-center"><Button variant="ghost" className="-ml-2.5" onClick={() => setList([...list, { name: '', weight: Math.max(0, 100 - total) }])}><Plus />Group</Button><span className={cn('ml-auto', list.length > 0 && total !== 100 ? 'text-destructive' : 'text-muted-foreground')}>{list.length ? `${total} of 100%` : 'Every point counts the same'}</span></div>
-        <Button size="lg" disabled={save.isPending || (list.length > 0 && total !== 100)} onClick={() => save.mutate()}>Save</Button>
+        <Button size="lg" className="ml-auto flex w-fit" disabled={save.isPending || (list.length > 0 && total !== 100)} onClick={() => save.mutate()}>Save</Button>
       </DialogContent>
     </Dialog>
   );
 }
 
+/** A grade that can be set by hand. The pen shows that somebody did. */
+const GradeCell = ({ label, note, was, onClick, className, children }: { label: string; note: string | null; was: number | null; onClick: () => void; className?: string; children: React.ReactNode }) => (
+  <button aria-label={`Set the grade: ${label}`} title={note === null ? undefined : `${was === null ? 'Set by hand' : `Set by hand, calculated ${points(was)}`}${note && `: ${note}`}`} onClick={onClick} className={cn('flex h-11 w-full items-center justify-end gap-1.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:h-9', className)}>{note !== null && <PenLine aria-hidden className="size-3 shrink-0 text-muted-foreground" />}{children}</button>
+);
+
 export function GradebookTab({ course }: { course: Course }) {
   const { data } = useQuery<Gradebook>({ queryKey: [`/courses/${course.id}/gradebook`] });
   const [weights, setWeights] = useState(false);
+  const [target, setTarget] = useState<{ userId: number; workId: number | null } | null>(null);
   if (!data) return <Loading className="px-0" />;
   const average = (index: number) => { const list = data.students.flatMap(student => student.cells[index]!.given ?? []); return list.length ? list.reduce((sum, value) => sum + value, 0) / list.length : null; };
   const save = () => downloadCsv(`${course.code} grades`, [['Number', 'Name', ...data.work.map(item => `${item.title} (${points(item.points)})`), 'Percent', 'Grade'], ...data.students.map(student => [student.number, student.name, ...student.cells.map(cell => cell.missed ? 0 : cell.given), student.percent, student.letter])]);
@@ -125,11 +132,13 @@ export function GradebookTab({ course }: { course: Course }) {
         <ScrollArea className="-mx-5 md:-mx-8"><table className="w-full border-separate border-spacing-0 pb-3 pl-5 md:pl-8">
           <thead><tr><th scope="col" className="sticky left-0 z-10 min-w-40 bg-background pr-3 text-left align-bottom font-normal text-muted-foreground shadow-[inset_0_-1px_0_var(--input)] md:bg-card">Student</th>{data.work.map(item => <th key={item.id} scope="col" className="max-w-32 min-w-24 px-2 pb-2 text-right align-bottom font-medium shadow-[inset_0_-1px_0_var(--input)]"><Link to={item.kind === 'quiz' ? `/work/${item.id}/results` : `/grade/${item.id}`} className="line-clamp-2 hover:underline">{item.title}</Link><span className="font-normal text-muted-foreground">of {points(item.points)}</span></th>)}<th scope="col" className="min-w-24 pr-5 pb-2 text-right align-bottom font-medium shadow-[inset_0_-1px_0_var(--input)] md:pr-8">So far</th></tr></thead>
           <tbody>
-            {data.students.map(student => <tr key={student.id} className="group"><th scope="row" className="sticky left-0 z-10 h-11 border-b bg-background pr-3 text-left font-medium group-hover:bg-muted md:h-9 md:bg-card">{student.name}</th>{student.cells.map((cell, index) => <td key={data.work[index]!.id} className={cn('border-b px-2 text-right group-hover:bg-muted', cell.missed ? 'text-destructive' : cell.given === null && 'text-faint')}>{cell.missed ? 'Missed' : cell.given === null ? '–' : points(cell.given)}</td>)}<td className="border-b pr-5 text-right font-semibold group-hover:bg-muted md:pr-8">{student.percent === null ? <span className="font-normal text-faint">–</span> : <>{points(student.percent)}<span className="ml-2 inline-block w-6 font-normal text-soft">{student.letter}</span></>}</td></tr>)}
+            {data.students.map(student => <tr key={student.id} className="group"><th scope="row" className="sticky left-0 z-10 h-11 border-b bg-background pr-3 text-left font-medium group-hover:bg-muted md:h-9 md:bg-card">{student.name}</th>{student.cells.map((cell, index) => <td key={data.work[index]!.id} className="border-b text-right group-hover:bg-muted"><GradeCell label={`${student.name}, ${data.work[index]!.title}`} note={cell.note} was={cell.was} onClick={() => setTarget({ userId: student.id, workId: data.work[index]!.id })} className={cn('px-2', cell.missed ? 'text-destructive' : cell.given === null && 'text-faint')}>{cell.missed ? 'Missed' : cell.given === null ? '–' : points(cell.given)}</GradeCell></td>)}<td className="border-b text-right font-semibold group-hover:bg-muted"><GradeCell label={`${student.name}, grade of the course`} note={student.note} was={student.was} onClick={() => setTarget({ userId: student.id, workId: null })} className="pr-5 pl-2 md:pr-8">{student.percent === null ? <span className="font-normal text-faint">–</span> : <>{points(student.percent)}<span className="ml-2 inline-block w-6 font-normal text-soft">{student.letter}</span></>}</GradeCell></td></tr>)}
             <tr className="text-muted-foreground"><th scope="row" className="sticky left-0 h-10 bg-background text-left font-normal md:bg-card">Average</th>{data.work.map((item, index) => { const value = average(index); return <td key={item.id} className="px-2 text-right">{value === null ? '–' : points(value)}</td>; })}<td /></tr>
           </tbody>
         </table><ScrollBar orientation="horizontal" /></ScrollArea>
       )}
+      {data.work.length > 0 && data.students.length > 0 && <p className="mt-1 text-muted-foreground">Click a grade to set it by hand. A pen marks those that somebody set.</p>}
+      {target && <GradeDialog target={{ courseId: course.id, ...target }} onClose={() => setTarget(null)} />}
       {weights && <Weights course={course} groups={data.groups} open onClose={() => setWeights(false)} />}
     </>
   );
@@ -173,7 +182,7 @@ export function AttendanceTab({ course }: { course: Course }) {
       )}
       <Dialog open={Boolean(noting)} onOpenChange={next => { if (!next) setNoting(null); }}>
         <DialogContent className="gap-4"><DialogTitle className="text-[17px] font-semibold">Note on {noting?.name}</DialogTitle><DialogDescription>The student can read it too.</DialogDescription>
-          {noting && <form className="space-y-3" onSubmit={event => { event.preventDefault(); mark.mutate({ id: noting.id, marks: [{ userId: noting.userId, status: noting.status, note: noting.note }] }); setNoting(null); }}><Input autoFocus aria-label="Note" maxLength={200} value={noting.note} onChange={event => setNoting({ ...noting, note: event.target.value })} placeholder="Brought a letter from the doctor" /><Button type="submit" size="lg" className="w-full">Save</Button></form>}
+          {noting && <form className="space-y-3" onSubmit={event => { event.preventDefault(); mark.mutate({ id: noting.id, marks: [{ userId: noting.userId, status: noting.status, note: noting.note }] }); setNoting(null); }}><Input autoFocus aria-label="Note" maxLength={200} value={noting.note} onChange={event => setNoting({ ...noting, note: event.target.value })} placeholder="Brought a letter from the doctor" /><Button type="submit" size="lg" className="ml-auto flex w-fit">Save</Button></form>}
         </DialogContent>
       </Dialog>
       <Dialog open={Boolean(shown)} onOpenChange={next => { if (!next) setWatching(null); }}>
@@ -260,7 +269,7 @@ export function NewCourse({ open, onClose }: { open: boolean; onClose: () => voi
             <div className="grid grid-cols-[120px_1fr] gap-2.5"><Field label="Code" error={errors.code}>{props => <Input {...props} autoFocus value={form.code} onChange={event => setForm({ ...form, code: event.target.value })} placeholder="MATH240" required />}</Field><Field label="Title" error={errors.title}>{props => <Input {...props} value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} placeholder="Numerical Methods" required />}</Field></div>
             <Field label="Term">{props => <Choice id={props.id} value={form.termId ?? current} onChange={termId => setForm({ ...form, termId })} items={school?.terms.map(term => ({ value: term.id as number | null, label: term.name })) ?? []} />}</Field>
             {make.error && !Object.keys(errors).length && <p role="alert" className="text-destructive">{messageOf(make.error)}</p>}
-            <Button type="submit" size="lg" className="w-full" disabled={make.isPending || !current}>Make the course</Button>
+            <Button type="submit" size="lg" className="ml-auto flex w-fit" disabled={make.isPending || !current}>Make the course</Button>
           </form>
         )}
       </DialogContent>

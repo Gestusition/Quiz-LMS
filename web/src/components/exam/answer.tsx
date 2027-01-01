@@ -145,7 +145,7 @@ const Mark = ({ right }: { right: boolean }) => right ? <Check aria-label="Right
 const blankText = (blank: Blank) => blank.kind === 'number' ? String(blank.value) : blank.kind === 'pick' ? blank.right : blank.accept[0]!;
 
 /** An answer after the exam. With the key it shows what was right, and without it only what was written. */
-export function AnswerReview({ content, answer, answerKey, full, bare }: { /** Only the key, without an answer next to it. */ bare?: boolean; content: OpenContent; answer: AnswerValue; answerKey: QuestionContent | null; /** All points were given. */ full: boolean | null }) {
+export function AnswerReview({ content, answer, answerKey, full, bare, teacher }: { /** Somebody else looks at the answer. */ teacher?: boolean; /** Only the key, without an answer next to it. */ bare?: boolean; content: OpenContent; answer: AnswerValue; answerKey: QuestionContent | null; /** All points were given. */ full: boolean | null }) {
   const nothing = bare ? null : <p className="text-muted-foreground">No answer.</p>;
   if (content.kind === 'choice' || content.kind === 'choices' || content.kind === 'truth') {
     const items = content.kind === 'truth' ? [{ id: 'true', text: 'True' }, { id: 'false', text: 'False' }] : content.options;
@@ -158,7 +158,7 @@ export function AnswerReview({ content, answer, answerKey, full, bare }: { /** O
           return (
             <li key={item.id} className={cn('flex min-h-10 items-center gap-3 rounded-lg px-3.5 py-2', good ? 'shadow-[inset_0_0_0_1.5px_var(--ok)]' : mine && right ? 'shadow-[inset_0_0_0_1.5px_var(--destructive)]' : mine ? 'bg-muted shadow-[inset_0_0_0_1.5px_var(--faint)]' : 'shadow-[inset_0_0_0_1px_var(--border)]')}>
               <span className="w-3 text-muted-foreground">{letter(index)}</span><span className="min-w-0 flex-1"><Inline pictures>{item.text}</Inline></span>
-              {mine && <span className="text-[13px] text-muted-foreground md:text-xs">Your answer</span>}{right && (good || mine) && <Mark right={good} />}
+              {mine && <span className="text-[13px] text-muted-foreground md:text-xs">{teacher ? 'Picked' : 'Your answer'}</span>}{right && (good || mine) && <Mark right={good} />}
             </li>
           );
         })}

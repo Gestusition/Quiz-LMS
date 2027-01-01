@@ -153,7 +153,7 @@ export function GradePage() {
         entries: data.answers.map(row => ({
           key: `a${row.attemptId}`, name: row.name, picture: row.picture, number: row.number, aside: content?.kind === 'essay' ? wordsIn(row.answer) : '', given: row.given, comment: row.comment, rubric: row.rubric ?? [], done: row.given !== null, path: `/attempts/${row.attemptId}/items/${row.position}/points`,
           suggested: row.suggested, note: row.suggested !== null && row.given === null ? `The computer would give ${points(row.suggested)}.` : undefined,
-          body: content?.kind === 'essay' ? <Prose className="text-[16px] leading-[27px] text-foreground">{typeof row.answer === 'string' && row.answer.trim() ? row.answer : '*No answer.*'}</Prose> : content && <AnswerReview content={withoutKey(content)} answer={row.answer ?? null} answerKey={content} full={row.given === null ? null : row.given >= (question?.points ?? 0)} />
+          body: content?.kind === 'essay' ? <Prose className="text-[16px] leading-[27px] text-foreground">{typeof row.answer === 'string' && row.answer.trim() ? row.answer : '*No answer.*'}</Prose> : content && <AnswerReview teacher content={withoutKey(content)} answer={row.answer ?? null} answerKey={content} full={row.given === null ? null : row.given >= (question?.points ?? 0)} />
         }))
       };
     }

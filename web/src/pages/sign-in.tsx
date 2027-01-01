@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { DotArt } from '@/components/app/dot-art';
 import { Field } from '@/components/app/field';
@@ -41,8 +41,9 @@ function PasswordInput(props: React.ComponentProps<typeof Input>) {
   );
 }
 
-const Submit = ({ children, busy }: { children: React.ReactNode; busy: boolean }) => (
-  <Button type="submit" size="lg" disabled={busy} className="w-full justify-between md:h-10">{children}<ArrowRight className="size-4" /></Button>
+/** The button, and next to it the other ways to go on. */
+const Submit = ({ children, busy, others }: { children: React.ReactNode; busy: boolean; others?: React.ReactNode }) => (
+  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pt-1"><Button type="submit" size="lg" disabled={busy}>{children}</Button>{others}</div>
 );
 
 export function SignIn() {
@@ -58,13 +59,12 @@ export function SignIn() {
   const change = () => { setWithCode(!withCode); sign.reset(); };
   if (asking) return (
     <Front title="Ask for a code" text={ask.isSuccess ? undefined : 'An administrator sees your message and gives you a code.'}>
-      {ask.isSuccess ? <><p role="status">If this account exists, an administrator has your message now. They hand the code over in person or through the school.</p><Button size="lg" className="mt-5 w-full md:h-10" onClick={() => { setAsking(false); setWithCode(true); }}>I have a code</Button></> : (
+      {ask.isSuccess ? <><p role="status">If this account exists, an administrator has your message now. They hand the code over in person or through the school.</p><Button size="lg" className="mt-5" onClick={() => { setAsking(false); setWithCode(true); }}>I have a code</Button></> : (
         <form className="space-y-4" onSubmit={event => { event.preventDefault(); ask.mutate(); }}>
           <Field label="Student number or email">{props => <Input {...props} value={form.login} onChange={set('login')} autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />}</Field>
           <Field label="Message" hint="Say where they can reach you. You may leave it empty.">{props => <Input {...props} value={form.note} onChange={set('note')} maxLength={500} />}</Field>
           <Problem error={ask.error} />
-          <Submit busy={ask.isPending}>Send</Submit>
-          <Button type="button" variant="ghost" className="w-full" onClick={() => setAsking(false)}>Back</Button>
+          <Submit busy={ask.isPending} others={<Button type="button" variant="ghost" onClick={() => setAsking(false)}>Back</Button>}>Send</Submit>
         </form>
       )}
     </Front>
@@ -77,9 +77,11 @@ export function SignIn() {
           ? <Field label="Code">{props => <Input {...props} value={form.code} onChange={set('code')} autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} placeholder="K7QM 4XRT 92" required className="font-mono tracking-[0.12em] uppercase" />}</Field>
           : <Field label="Password">{props => <PasswordInput {...props} value={form.password} onChange={set('password')} autoComplete="current-password" required />}</Field>}
         <Problem error={sign.error} />
-        <Submit busy={sign.isPending}>Sign in</Submit>
-        <Button type="button" variant="ghost" className="w-full" onClick={change}>{withCode ? 'Sign in with a password' : 'Forgot your password, or never had one?'}</Button>
-        {withCode && <Button type="button" variant="ghost" className="w-full" onClick={() => { ask.reset(); setAsking(true); }}>I have no code yet</Button>}
+        <Submit busy={sign.isPending} others={<>
+          <Button type="button" variant="ghost" onClick={change}>{withCode ? 'Use a password' : 'Use a code'}</Button>
+          {withCode && <Button type="button" variant="ghost" onClick={() => { ask.reset(); setAsking(true); }}>I have no code</Button>}
+        </>}>Sign in</Submit>
+        {!withCode && <p className="text-muted-foreground">Forgot your password, or never had one? A code from your administrator gets you in.</p>}
       </form>
     </Front>
   );

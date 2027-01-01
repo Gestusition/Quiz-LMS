@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db, type Tx } from '../../db';
 import {
-  attempts, courseMembers, courses, extraTime, files, gradeGroups, questions, quizQuestions, quizzes, readingsDone, submissionFiles, submissions,
+  attempts, courseMembers, courses, extraTime, files, gradeChanges, gradeGroups, questions, quizQuestions, quizzes, readingsDone, submissionFiles, submissions,
   users, weeks, work, worksheets
 } from '../../db/schema';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
@@ -11,6 +11,7 @@ import { round } from '../../lib/grading';
 import { idParam, moment, required, route, text } from '../../lib/route';
 import { courseFor, workReach, type Reach } from '../courses';
 import { record } from '../platform';
+import { changesIn } from './changes';
 import { attemptsOf, closeExpired, hasAttempts, live, moveEnds, resultsVisible } from './attempts';
 import type { CurrentUser } from '../identity';
 import { workFor } from './work-access';
@@ -84,7 +85,7 @@ export async function workOf(user: CurrentUser, courseIds: number[]) {
     .leftJoin(readingsDone, and(eq(readingsDone.workId, work.id), eq(readingsDone.userId, user.id)))
     .where(and(inArray(work.courseId, courseIds), isNotNull(work.publishedAt)))
     .orderBy(sql`${work.closesAt} nulls last`, asc(work.id));
-  const tries = await attemptsOf(user.id, rows.filter(row => row.kind === 'quiz').map(row => row.id));
+  const [tries, changes] = await Promise.all([attemptsOf(user.id, rows.filter(row => row.kind === 'quiz').map(row => row.id)), changesIn(courseIds, user.id)]);
   const now = new Date();
   return rows.map(({ submission, readAt, results, releasedAt, latePenalty, ...row }) => {
     const own = tries.filter(attempt => attempt.workId === row.id);
@@ -107,8 +108,13 @@ export async function workOf(user: CurrentUser, courseIds: number[]) {
       else if (closed && latePenalty === null) state = 'missed';
       else if (submission) state = 'started';
     } else if (readAt) state = 'done';
+    // What a teacher set by hand comes out together with the other results.
+    const change = changes.find(change => change.workId === row.id);
+    const out = row.kind === 'worksheet' || (resultsVisible({ results: results!, releasedAt }, row.closesAt) && !running && !own.some(attempt => attempt.held));
+    const note = change && out ? change.note : null;
+    if (change && out) { state = 'graded'; given = change.points; }
     return {
-      ...row, state, given, attemptId: running?.id ?? own[0]?.id ?? null, triesUsed: own.length, answered: running?.answered ?? null,
+      ...row, state, given, /** Not null when a teacher set the points by hand. */ changedNote: note, attemptId: running?.id ?? own[0]?.id ?? null, triesUsed: own.length, answered: running?.answered ?? null,
       canStart: row.kind === 'quiz' && !notYet && !closed && (Boolean(running) || row.tries === null || own.length < row.tries),
       late: state !== 'graded' && state !== 'handed_in' && closed
     };
@@ -218,7 +224,8 @@ export const workRoutes = Router()
     await db.transaction(async tx => {
       await tx.select({ id: work.id }).from(work).where(eq(work.id, params.id)).for('update');
       const [submission] = await tx.select({ id: submissions.id }).from(submissions).where(eq(submissions.workId, params.id)).limit(1);
-      if (submission || await hasAttempts(tx, params.id)) throw conflict('Students have worked on this. Hide it instead, so that their answers stay.');
+      const [change] = await tx.select({ id: gradeChanges.id }).from(gradeChanges).where(eq(gradeChanges.workId, params.id)).limit(1);
+      if (submission || change || await hasAttempts(tx, params.id)) throw conflict('Students have worked on this. Hide it instead, so that their answers stay.');
       await tx.delete(work).where(eq(work.id, params.id));
       await record(tx, user.id, `deleted a ${item.kind}`, 'work', params.id, { title: item.title });
     });

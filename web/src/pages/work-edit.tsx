@@ -177,7 +177,7 @@ function FromBank({ courseId, used, open, onClose, onAdd }: { courseId: number; 
           {data && !list.length && <li className="py-12 text-center text-muted-foreground">{data.items.length ? 'Nothing else fits.' : 'The bank is empty.'}</li>}
         </ul>
         {list.length > 2 && <div className="flex items-center gap-2 text-muted-foreground">Or pick at random from these {list.length}:{[3, 5, 10].filter(count => count < list.length).map(count => <Button key={count} variant="secondary" onClick={() => setIds([...list].map(row => [Math.random(), row.id] as const).sort((a, b) => a[0] - b[0]).slice(0, count).map(([, id]) => id))}>{count}</Button>)}</div>}
-        <Button size="lg" disabled={!ids.length} onClick={() => { onAdd(ids); setIds([]); onClose(); }}>Add {ids.length || ''} {ids.length === 1 ? 'question' : 'questions'}</Button>
+        <Button size="lg" className="ml-auto flex w-fit" disabled={!ids.length} onClick={() => { onAdd(ids); setIds([]); onClose(); }}>Add {ids.length || ''} {ids.length === 1 ? 'question' : 'questions'}</Button>
       </DialogContent>
     </Dialog>
   );

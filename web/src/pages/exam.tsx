@@ -231,9 +231,9 @@ function Running({ attempt }: { attempt: Attempt }) {
           <footer className="flex shrink-0 items-center gap-2.5 border-t px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:h-14 md:px-4 md:py-0">
             {phone ? (
               <>
-                <Button variant="secondary" className="size-12 px-0 [&_svg]:!size-5" aria-label="Back" disabled={at === 1} onClick={() => go(at - 1)}><ArrowLeft /></Button>
-                <Button variant="secondary" className="size-12 px-0 [&_svg]:!size-5" aria-label="All questions" onClick={() => setList(true)}><LayoutGrid /></Button>
-                <Button variant="secondary" className="size-12 px-0 [&_svg]:!size-5" aria-label="Come back later" aria-pressed={own.flagged} onClick={flag}><Flag className={cn(own.flagged && 'animate-pop fill-warn text-warn')} /></Button>
+                <Button variant="ghost" size="icon" aria-label="Back" disabled={at === 1} onClick={() => go(at - 1)}><ArrowLeft /></Button>
+                <Button variant="ghost" size="icon" aria-label="All questions" onClick={() => setList(true)}><LayoutGrid /></Button>
+                <Button variant="ghost" size="icon" aria-label="Come back later" aria-pressed={own.flagged} onClick={flag}><Flag className={cn(own.flagged && 'animate-pop fill-warn text-warn')} /></Button>
               </>
             ) : (
               <>
@@ -242,8 +242,8 @@ function Running({ attempt }: { attempt: Attempt }) {
               </>
             )}
             {at < items.length
-              ? <Button className="max-md:h-12 max-md:flex-1 max-md:justify-between md:ml-auto md:h-8 md:px-3.5 lg:ml-0" onClick={() => go(at + 1)}>Next<ArrowRight /></Button>
-              : <Button className="max-md:h-12 max-md:flex-1 max-md:justify-between md:ml-auto md:h-8 md:px-3.5 lg:ml-0" onClick={() => setAsking(true)}>Hand in<ArrowRight /></Button>}
+              ? <Button size="lg" className="ml-auto lg:ml-0" onClick={() => go(at + 1)}>Next<ArrowRight /></Button>
+              : <Button size="lg" className="ml-auto lg:ml-0" onClick={() => setAsking(true)}>Hand in</Button>}
           </footer>
         </main>
       </div>
@@ -253,7 +253,7 @@ function Running({ attempt }: { attempt: Attempt }) {
           <i aria-hidden className="mx-auto mt-2.5 mb-1 h-1 w-9 shrink-0 rounded-full bg-thumb" />
           <div className="flex h-12 shrink-0 items-center"><SheetTitle className="text-[18px] font-semibold">Questions</SheetTitle><span className="ml-auto text-muted-foreground">{answered} answered</span></div>
           <div className="min-h-0 overflow-y-auto pb-5">{grid}</div>
-          <Button size="lg" onClick={() => { setList(false); setAsking(true); }}>Hand in</Button>
+          <Button size="lg" className="ml-auto flex w-fit" onClick={() => { setList(false); setAsking(true); }}>Hand in</Button>
         </SheetContent>
       </Sheet>
 

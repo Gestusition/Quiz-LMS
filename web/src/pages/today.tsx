@@ -17,11 +17,11 @@ const cover = 'min-w-0 truncate font-medium outline-none after:absolute after:in
 
 const Course = ({ course }: { course: { course: string; icon: string; color: string } }) => <span className="hidden w-[170px] shrink-0 items-center gap-1.5 text-muted-foreground md:flex"><CourseIcon course={course} className="size-3.5" /><span className="truncate">{course.course}</span></span>;
 
-export const gradeLink = (item: Waiting[number]) => item.kind === 'question' ? `/grade/${item.workId}?question=${item.questionId}` : `/grade/${item.workId}`;
+export const gradeLink = (item: Waiting[number]) => item.kind === 'check' ? `/attempts/${item.attemptId}` : item.kind === 'question' ? `/grade/${item.workId}?question=${item.questionId}` : `/grade/${item.workId}`;
 export const WaitingRow = ({ item }: { item: Waiting[number] }) => (
   <div className={row}>
     <Ring state="sent" label="Waits for points" />
-    <div className="min-w-0 flex-1 md:flex md:items-center md:gap-3"><Link to={gradeLink(item)} className={`block shrink-0 ${cover}`}>{item.title}</Link><span className="block truncate text-[13px] text-muted-foreground md:text-ui">{item.prompt ? <Inline>{item.prompt}</Inline> : 'Hand-ins'}</span></div>
+    <div className="min-w-0 flex-1 md:flex md:items-center md:gap-3"><Link to={gradeLink(item)} className={`block shrink-0 ${cover}`}>{item.title}</Link><span className="block truncate text-[13px] text-muted-foreground md:text-ui">{item.person ? `${item.person}, check by hand` : item.prompt ? <Inline>{item.prompt}</Inline> : 'Hand-ins'}</span></div>
     <Course course={item} /><span className="w-16 shrink-0 text-right font-medium">{item.waiting}</span>
   </div>
 );
@@ -47,7 +47,7 @@ export function Today() {
               </section>
             );
           })}
-          {total > 0 && <><GroupHead title="To grade" count={total} />{waiting!.map(item => <WaitingRow key={`${item.workId}-${item.questionId}`} item={item} />)}</>}
+          {total > 0 && <><GroupHead title="To grade" count={total} />{waiting!.map(item => <WaitingRow key={`${item.workId}-${item.questionId}-${item.attemptId}`} item={item} />)}</>}
           {data.lectures.length > 0 && <><GroupHead title="Lectures" count={data.lectures.length} />{data.lectures.map(lecture => (
             <div key={lecture.id} className={row}><CourseIcon course={lecture.course} className="size-[19px] md:size-4" /><div className="min-w-0 flex-1 md:flex md:gap-3"><Link to={lecture.week ? `/weeks/${lecture.week.id}` : `/courses/${lecture.course.id}`} className={`block ${cover}`}>{lecture.course.title}</Link><span className="block truncate text-[13px] text-muted-foreground md:text-ui">{[lecture.room, lecture.week?.title].filter(Boolean).join(', ')}</span></div><span className="relative z-10 flex items-center gap-4 text-muted-foreground"><Link to={`/courses/${lecture.course.id}?tab=attendance`} className="hover:text-foreground hover:underline max-md:hidden">Attendance</Link>{lecture.startsAt}</span></div>
           ))}</>}
@@ -65,7 +65,7 @@ export function ToGrade() {
   return (
     <Page title="To grade" actions={<AccountButton />}>
       {error ? <Failed error={error} retry={refetch} /> : !data ? <Loading /> : !data.length ? <Empty title="Everything is graded">Essays and hand-ins show up here as soon as students hand them in.</Empty>
-        : <div className="pt-1 pb-8">{[...new Set(data.map(item => item.courseId))].map(id => { const items = data.filter(item => item.courseId === id); return <section key={id}><GroupHead title={items[0]!.course} count={items.reduce((sum, item) => sum + item.waiting, 0)} />{items.map(item => <WaitingRow key={`${item.workId}-${item.questionId}`} item={item} />)}</section>; })}</div>}
+        : <div className="pt-1 pb-8">{[...new Set(data.map(item => item.courseId))].map(id => { const items = data.filter(item => item.courseId === id); return <section key={id}><GroupHead title={items[0]!.course} count={items.reduce((sum, item) => sum + item.waiting, 0)} />{items.map(item => <WaitingRow key={`${item.workId}-${item.questionId}-${item.attemptId}`} item={item} />)}</section>; })}</div>}
     </Page>
   );
 }

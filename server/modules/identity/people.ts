@@ -47,7 +47,7 @@ const listQuery = z.object({
 });
 
 
-const blockedNow = sql<boolean>`exists (select 1 from ${blocks} b where b.user_id = ${users}.id and b.lifted_at is null and (b.ends_at is null or b.ends_at > now()))`;
+const blockedNow = sql<boolean>`exists (select 1 from ${blocks} b where b.user_id = ${users}.id and b.kind <> 'review' and b.lifted_at is null and (b.ends_at is null or b.ends_at > now()))`;
 
 const columns = {
   id: users.id, role: users.role, name: users.name, title: users.title, picture: users.picture, number: users.number, email: users.email, active: users.active,
@@ -191,13 +191,13 @@ export type SignInCode = Awaited<ReturnType<typeof giveCode>>;
 const blockBody = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('account'), reason: required(300), endsAt: moment.nullable().default(null) }),
   z.object({ kind: z.literal('course'), courseId: z.number().int(), reason: required(300), endsAt: moment.nullable().default(null) }),
-  z.object({ kind: z.enum(['quizzes', 'worksheets', 'messages']), courseId: z.number().int().nullable().default(null), /** One quiz or worksheet alone. */ workId: z.number().int().nullable().default(null), reason: required(300), endsAt: moment.nullable().default(null) })
+  z.object({ kind: z.enum(['quizzes', 'worksheets', 'messages', 'review']), courseId: z.number().int().nullable().default(null), /** One quiz or worksheet alone. */ workId: z.number().int().nullable().default(null), reason: required(300), endsAt: moment.nullable().default(null) })
 ]);
 
 async function addBlock(id: number, body: z.infer<typeof blockBody>, actor: CurrentUser) {
   const workId = 'workId' in body ? body.workId : null;
   const [only] = workId === null ? [] : await db.select({ courseId: work.courseId, kind: work.kind }).from(work).where(eq(work.id, workId));
-  if (workId !== null && only?.kind !== (body.kind === 'quizzes' ? 'quiz' : body.kind === 'worksheets' ? 'worksheet' : null)) throw badRequest('Choose a quiz or a worksheet that fits.');
+  if (workId !== null && only?.kind !== (body.kind === 'quizzes' || body.kind === 'review' ? 'quiz' : body.kind === 'worksheets' ? 'worksheet' : null)) throw badRequest('Choose a quiz or a worksheet that fits.');
   const courseId = body.kind === 'account' ? null : only?.courseId ?? body.courseId;
   if (body.endsAt && body.endsAt <= new Date()) throw badRequest('Choose an end in the future.', { endsAt: 'Choose an end in the future.' });
   await db.transaction(async tx => {
@@ -208,10 +208,11 @@ async function addBlock(id: number, body: z.infer<typeof blockBody>, actor: Curr
       eq(blocks.userId, id), eq(blocks.kind, body.kind), isNull(blocks.liftedAt), or(isNull(blocks.endsAt), gt(blocks.endsAt, new Date())),
       courseId === null ? isNull(blocks.courseId) : eq(blocks.courseId, courseId), workId === null ? isNull(blocks.workId) : eq(blocks.workId, workId)
     ));
-    if (old) throw conflict('This is blocked already.');
+    if (body.kind === 'review' && person.role !== 'student') throw badRequest('Only students take quizzes.');
+    if (old) throw conflict(body.kind === 'review' ? 'These quizzes are checked already.' : 'This is blocked already.');
     await tx.insert(blocks).values({ userId: id, kind: body.kind, courseId, workId, reason: body.reason, endsAt: body.endsAt, createdBy: actor.id });
     if (body.kind === 'account') await tx.delete(sessions).where(eq(sessions.userId, id));
-    await record(tx, actor.id, 'blocked a person', 'person', id, undefined, { kind: body.kind, courseId, workId, reason: body.reason, endsAt: body.endsAt });
+    await record(tx, actor.id, body.kind === 'review' ? 'asked to check quizzes by hand' : 'blocked a person', 'person', id, undefined, { kind: body.kind, courseId, workId, reason: body.reason, endsAt: body.endsAt });
   });
   return getPerson(id);
 }

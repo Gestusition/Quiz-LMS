@@ -5,7 +5,7 @@ import { work } from './assessment';
 import { courses } from './courses';
 import { departments, classes } from './school';
 
-export const blockKindEnum = pgEnum('block_kind', ['account', 'course', 'quizzes', 'worksheets', 'messages']);
+export const blockKindEnum = pgEnum('block_kind', ['account', 'course', 'quizzes', 'worksheets', 'messages', 'review']);
 export const roleEnum = pgEnum('role', ['student', 'teacher', 'admin']);
 
 export const users = pgTable('users', {
@@ -59,6 +59,10 @@ export const signInCodes = pgTable('sign_in_codes', {
   usedAt: at()
 }, t => [index('sign_in_codes_user').on(t.userId)]);
 
+/**
+ * What somebody may not do right now. The kind `review` blocks nothing: a teacher looks at the quizzes of this person
+ * before the results count and the student sees them.
+ */
 export const blocks = pgTable('blocks', {
   id: id(),
   userId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),

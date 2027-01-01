@@ -405,16 +405,16 @@ export async function moveOld(folder: string, uploads: string | null) {
       }
 
       // Blocks that still hold
-      const KINDS = { account_suspended: 'account', quiz_blocked: 'quizzes', assignment_blocked: 'worksheets', chat_muted: 'messages', course_access_blocked: 'course' } as const;
+      const KINDS = { account_suspended: 'account', quiz_blocked: 'quizzes', assignment_blocked: 'worksheets', chat_muted: 'messages', course_access_blocked: 'course', manual_review_required: 'review' } as const;
       for (const row of old.read('users', 'user_restrictions')) {
         const one = person.get(Number(row.userId));
         const kind = KINDS[row.restrictionType as keyof typeof KINDS];
         const endsAt = moment(row.endsAt);
-        if (!one || one.role === 'admin' || !kind || row.isActive !== 1 || (endsAt && endsAt <= new Date())) continue;
+        if (!one || one.role === 'admin' || !kind || (kind === 'review' && (one.role !== 'student' || row.scopeType === 'assignment')) || row.isActive !== 1 || (endsAt && endsAt <= new Date())) continue;
         const only = row.scopeType === 'quiz' || row.scopeType === 'assignment' ? placedWork.get(`${row.scopeType} ${row.scopeId}`) : undefined;
         const courseId = row.scopeType === 'course' ? byCourse.get(Number(row.scopeId)) : only?.courseId;
         if ((row.scopeType !== 'global' && !courseId) || (kind === 'course' && !courseId)) { notes.push(`A block of ${text(row.reason, 60) || 'somebody'} had no place any more and was left out.`); continue; }
-        await tx.insert(blocks).values({ userId: one.id, kind, courseId: kind === 'account' ? null : courseId ?? null, workId: kind === 'quizzes' || kind === 'worksheets' ? only?.id ?? null : null, reason: text(row.reason, 300) || 'Moved from version 1', endsAt, createdBy: who(row.createdBy) });
+        await tx.insert(blocks).values({ userId: one.id, kind, courseId: kind === 'account' ? null : courseId ?? null, workId: kind === 'quizzes' || kind === 'worksheets' || kind === 'review' ? only?.id ?? null : null, reason: text(row.reason, 300) || 'Moved from version 1', endsAt, createdBy: who(row.createdBy) });
         count('blocks');
       }
 

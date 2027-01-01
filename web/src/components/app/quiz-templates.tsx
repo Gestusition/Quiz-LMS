@@ -36,7 +36,7 @@ export function Templates({ courseId, settings, onApply }: { courseId: number; s
           <form className="space-y-3" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
             <Field label="Name">{props => <Input {...props} autoFocus required maxLength={80} value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} placeholder="Weekly quiz" />}</Field>
             <Toggle label="For every teacher of this course" hint="Otherwise it is yours, in all your courses" checked={form.forCourse} onChange={forCourse => setForm({ ...form, forCourse })} />
-            <Button type="submit" size="lg" className="w-full" disabled={!form.name.trim() || save.isPending}>Keep</Button>
+            <Button type="submit" size="lg" className="ml-auto flex w-fit" disabled={!form.name.trim() || save.isPending}>Keep</Button>
           </form>
           {own.length > 0 && <ul className="max-h-56 overflow-y-auto border-t pt-2">{own.map(template => <li key={template.id} className="flex min-h-12 items-center gap-2 md:min-h-9"><span className="min-w-0 flex-1 truncate">{template.name}{template.courseId !== null && <span className="text-muted-foreground">, this course</span>}</span><Button variant="secondary" disabled={change.isPending} onClick={() => change.mutate(template)}>Replace</Button><Button variant="ghost" size="icon" aria-label={`Delete ${template.name}`} disabled={remove.isPending} onClick={() => remove.mutate(template.id)}><Trash2 /></Button></li>)}</ul>}
         </DialogContent>
