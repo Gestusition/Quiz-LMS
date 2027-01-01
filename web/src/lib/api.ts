@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
+import { sebHeaders } from './seb';
 
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string, readonly fields: Record<string, string> = {}) {
@@ -17,7 +18,7 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
     response = await fetch(`/api${path}`, {
       // A page that closes may still finish small requests. Browsers refuse large ones of this kind.
       method, signal: signal ?? (form ? undefined : AbortSignal.timeout(TIMEOUT_MS)), keepalive: method === 'PUT' && typeof text === 'string' && text.length < 15_000,
-      headers: body !== undefined && !form ? { 'Content-Type': 'application/json' } : undefined,
+      headers: { ...(body !== undefined && !form && { 'Content-Type': 'application/json' }), ...sebHeaders() },
       body: text
     });
   } catch (error) {

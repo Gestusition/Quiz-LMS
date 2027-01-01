@@ -41,6 +41,7 @@ interface Answer { status: number; body: any; headers: Headers }
 /** Talks to the real server over http and keeps its cookie, as a browser does. */
 export class Browser {
   cookie = '';
+  get base() { return base; }
   /** What says that somebody has signed in with this browser before. Only tests about it send it. */
   device = '';
   constructor(private readonly address = `10.0.0.${Math.ceil(Math.random() * 250)}`) {}

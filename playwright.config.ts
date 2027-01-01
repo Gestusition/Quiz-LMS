@@ -5,6 +5,8 @@ const PORT = 4173;
 export default defineConfig({
   testDir: 'e2e', timeout: 45_000, fullyParallel: true, forbidOnly: Boolean(process.env.CI), retries: process.env.CI ? 1 : 0, reporter: process.env.CI ? 'github' : 'list',
   use: {
+    // CI runs the engines of Firefox and Safari as well.
+    browserName: (process.env.BROWSER || 'chromium') as 'chromium' | 'firefox' | 'webkit',
     baseURL: `http://localhost:${PORT}`, timezoneId: 'Europe/Istanbul', locale: 'en-GB', trace: 'retain-on-failure',
     ...(process.env.CHROMIUM && { launchOptions: { executablePath: process.env.CHROMIUM } })
   },

@@ -5,6 +5,8 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { Shell } from './components/app/shell';
 import { Empty, Failed } from './components/app/state';
+import { askSeb } from './lib/seb';
+import { Broken } from './components/app/broken';
 import { Page } from './components/app/page';
 import { Toaster } from './components/ui/sonner';
 import { TooltipProvider } from './components/ui/tooltip';
@@ -97,13 +99,13 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(
+void askSeb().then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={client}>
       <TooltipProvider delayDuration={300}>
-        <BrowserRouter><App /></BrowserRouter>
+        <Broken><BrowserRouter><App /></BrowserRouter></Broken>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
   </StrictMode>
-);
+));

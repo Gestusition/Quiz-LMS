@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Laptop, LogOut, Smartphone } from 'lucide-react';
+import { Download, Laptop, LogOut, Smartphone } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Field } from '@/components/app/field';
@@ -54,6 +54,7 @@ export function Account() {
         <Part title="Devices" text="Where you are signed in right now.">
           <ul>{me.devices.map(device => { const Icon = /iPhone|Android|Mobile/.test(device.device) ? Smartphone : Laptop; return <li key={device.id} className="flex min-h-14 items-center gap-3 border-b md:min-h-11"><Icon aria-hidden className="size-[18px] shrink-0 text-muted-foreground" strokeWidth={1.8} /><span className="truncate">{deviceName(device.device)}</span><span className="ml-auto text-muted-foreground">{device.here ? 'This one' : ago(device.lastSeenAt)}</span>{!device.here && <Button variant="ghost" size="icon" aria-label={`Sign out ${deviceName(device.device)}`} onClick={() => out.mutate(device.id)}><LogOut /></Button>}</li>; })}</ul>
         </Part>
+        <Part title="Your data" text="Everything that is stored about you, with your answers and files."><Button variant="secondary" asChild><a href="/api/me/export" download><Download />Download</a></Button></Part>
       </div>
     </Page>
   );
