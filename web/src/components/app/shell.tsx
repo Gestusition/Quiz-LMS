@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Activity, BookOpen, Building2, Calendar, ChartNoAxesColumn, CircleDashed, House, LogOut, Monitor, Moon, PanelLeft, PenLine, Settings2, Sun, Users, type LucideIcon } from 'lucide-react';
 import { motion, MotionConfig } from 'motion/react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,7 @@ import { daysFromNow, readDay } from '@/lib/time';
 import type { Course, CourseList, User } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { Avatar, CourseIcon, Logo, Ring } from './glyphs';
-import { PlaceContext, TabsContext, type Place } from './page';
+import { CrowdedContext, PlaceContext, TabsContext, type Place } from './page';
 
 interface NavItem { to: string; label: string; icon: LucideIcon; tab?: string }
 const NAV: Record<User['role'], NavItem[]> = {
@@ -110,15 +110,18 @@ function WeekTree({ courseId, weekId }: { courseId: number; weekId?: number }) {
   );
 }
 
-function Sidebar({ place, courses }: { place: Place; courses: CourseList }) {
+function Sidebar({ place, courses, crowded }: { place: Place; courses: CourseList; crowded: boolean }) {
   const user = useUser();
   const { pathname } = useLocation();
   const narrow = useMedia('(max-width: 1023px)');
   const [closed, setClosed] = useStored<boolean>('menu-closed', false);
-  const small = closed || narrow;
+  // On a crowded page the choice counts only until somebody leaves it.
+  const [opened, setOpened] = useState(false);
+  useEffect(() => { if (!crowded) setOpened(false); }, [crowded]);
+  const small = narrow || (crowded ? !opened : closed);
   const current = courses.filter(course => course.current && course.role);
   const toggle = !narrow && (
-    <Button variant="ghost" size="icon" aria-label={small ? 'Open the menu' : 'Close the menu'} aria-expanded={!small} className="aria-expanded:bg-transparent aria-expanded:text-soft aria-expanded:hover:bg-accent" onClick={() => setClosed(!closed)}><PanelLeft /></Button>
+    <Button variant="ghost" size="icon" aria-label={small ? 'Open the menu' : 'Close the menu'} aria-expanded={!small} className="aria-expanded:bg-transparent aria-expanded:text-soft aria-expanded:hover:bg-accent" onClick={() => crowded ? setOpened(!opened) : setClosed(!closed)}><PanelLeft /></Button>
   );
   return (
     <div className={cn('shrink-0 overflow-hidden transition-[width] duration-300 ease-panel motion-reduce:transition-none', small ? 'w-[52px]' : 'w-[206px]')}>
@@ -184,18 +187,19 @@ export function Shell() {
   const phone = usePhone();
   const [place, setPlace] = useState<Place>({});
   const [tabsHidden, hideTabs] = useState(false);
+  const [crowded, setCrowded] = useState(false);
   const { data: courses = [] } = useQuery<CourseList>({ queryKey: ['/courses'], staleTime: 60_000 });
   const keep = useMemo(() => (next: Place) => setPlace(old => old.courseId === next.courseId && old.weekId === next.weekId ? old : next), []);
   return (
     <MotionConfig reducedMotion="user">
       <PlaceContext value={keep}>
-        <TabsContext value={hideTabs}>
+        <TabsContext value={hideTabs}><CrowdedContext value={setCrowded}>
           <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] md:flex-row">
-            {!phone && <Sidebar place={place} courses={courses} />}
+            {!phone && <Sidebar place={place} courses={courses} crowded={crowded} />}
             <Outlet />
             {phone && !tabsHidden && <TabBar />}
           </div>
-        </TabsContext>
+        </CrowdedContext></TabsContext>
       </PlaceContext>
     </MotionConfig>
   );

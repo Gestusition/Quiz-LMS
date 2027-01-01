@@ -12,11 +12,12 @@ import { activeBlock, type CurrentUser } from './session';
 
 const CODE_MINUTES = 60;
 
-const number = required(60).regex(/^[^\s@]+$/, 'Leave out spaces and the @ sign.');
+export const number = required(60).regex(/^[\p{L}\d._-]{2,}$/u, 'Use at least two letters, numbers, dots, hyphens or underscores.');
 const email = z.union([z.literal(''), z.null(), z.email('This is not an email address.').max(200)]).transform(value => value || null);
 const personBody = z.object({
   role: z.enum(['student', 'teacher', 'admin']),
   name: required(120),
+  title: text(40).default(''),
   number,
   email: email.default(null),
   departmentId: z.number().int().nullable().default(null),
@@ -26,7 +27,7 @@ const personBody = z.object({
 });
 // A default would overwrite what a change leaves out, so the fields are listed again without one.
 const personPatch = z.object({
-  role: z.enum(['student', 'teacher', 'admin']), name: required(120), number, email,
+  role: z.enum(['student', 'teacher', 'admin']), name: required(120), title: text(40), number, email,
   departmentId: z.number().int().nullable(), classId: z.number().int().nullable(),
   extraMinutes: z.number().int().min(0).max(600), active: z.boolean()
 }).partial();
@@ -46,7 +47,7 @@ export const like = (value: string) => `%${value.replace(/[\\%_]/g, '\\$&')}%`;
 const blockedNow = sql<boolean>`exists (select 1 from ${blocks} b where b.user_id = ${users}.id and b.lifted_at is null and (b.ends_at is null or b.ends_at > now()))`;
 
 const columns = {
-  id: users.id, role: users.role, name: users.name, number: users.number, email: users.email, active: users.active,
+  id: users.id, role: users.role, name: users.name, title: users.title, number: users.number, email: users.email, active: users.active,
   lastSeenAt: users.lastSeenAt, extraMinutes: users.extraMinutes, classId: users.classId,
   departmentId: sql<number | null>`coalesce(${classes.departmentId}, ${users.departmentId})`.mapWith(Number),
   department: departments.name, year: classes.year, section: classes.section, blocked: blockedNow
@@ -98,8 +99,8 @@ async function getPerson(id: number, conn: Conn = db) {
 }
 export type Person = Awaited<ReturnType<typeof getPerson>>;
 
-const plain = ({ role, name, number: no, email: mail, departmentId, classId, extraMinutes, active }: typeof users.$inferSelect) =>
-  ({ role, name, number: no, email: mail, departmentId, classId, extraMinutes, active });
+const plain = ({ role, name, title, number: no, email: mail, departmentId, classId, extraMinutes, active }: typeof users.$inferSelect) =>
+  ({ role, name, title, number: no, email: mail, departmentId, classId, extraMinutes, active });
 
 /** A student belongs to a class, and the class says which department. Others belong to a department. */
 const placed = <T extends { role?: string; departmentId?: number | null; classId?: number | null }>(person: T) =>

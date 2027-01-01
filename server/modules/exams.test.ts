@@ -454,3 +454,19 @@ test('people outside the course cannot reach its work', async () => {
   }
   await person('student');
 });
+
+test('a quiz can be copied as a draft, also into another course', async () => {
+  const { teacher, student, courseId, id } = await exam([CHOICE, NUMBER], { minutes: 45, penalty: 0.25 });
+  const here = (await teacher.post(`/work/${id}/copy`, {})).body;
+  expect(here).toMatchObject({ title: 'Midterm (copy)', publishedAt: null, points: 6, quiz: { minutes: 45, penalty: 0.25 } });
+  expect(here.questions).toHaveLength(2);
+  const other = await course({ teacher: teacher.user });
+  const there = (await teacher.post(`/work/${id}/copy`, { courseId: other.id })).body;
+  expect(there.questions.map((row: any) => row.prompt)).toEqual(['Pick b', 'One?']);
+  // The other course has questions of its own now, so that changing them does not reach back.
+  expect((await teacher.get(`/courses/${other.id}/questions`)).body.items).toHaveLength(2);
+  expect((await teacher.get(`/courses/${courseId}/questions`)).body.items).toHaveLength(2);
+  const foreign = await course();
+  expect((await teacher.post(`/work/${id}/copy`, { courseId: foreign.id })).status).toBe(404);
+  expect((await student.post(`/work/${id}/copy`, {})).status).toBe(403);
+});

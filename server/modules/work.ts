@@ -136,11 +136,14 @@ async function teacherList(courseId: number) {
 }
 export type TeacherWork = Awaited<ReturnType<typeof teacherList>>;
 
+interface Listed { questionId: number; points: number; prompt: string; topic: string; kind: string; level: 'easy' | 'medium' | 'hard' }
+interface Extra { userId: number; name: string; minutes: number }
+
 async function getWork(user: CurrentUser, id: number) {
   const { item, quiz, worksheet, course } = await workFor(user, id, 'view');
   const base = { ...item, course: { id: course.id, title: course.title, icon: course.icon, color: course.color }, teaches: course.teaches, worksheet };
   if (course.teaches) {
-    const [list, extra, started] = await Promise.all([
+    const [list, extra, started]: [Listed[], Extra[], { id: number }[]] = await Promise.all([
       quiz ? db.select({
         questionId: quizQuestions.questionId, points: quizQuestions.points, prompt: questions.prompt, topic: questions.topic,
         kind: sql<string>`${questions.content}->>'kind'`, level: questions.level
@@ -149,16 +152,17 @@ async function getWork(user: CurrentUser, id: number) {
         .innerJoin(users, eq(users.id, extraTime.userId)).where(eq(extraTime.workId, id)).orderBy(asc(users.name)) : [],
       db.select({ id: attempts.id }).from(attempts).where(eq(attempts.workId, id)).limit(1)
     ]);
-    return { ...base, quiz, questions: list, extraTime: extra, started: started.length > 0, mine: null, submission: null };
+    const full = quiz && { ...quiz, needsSeb: quiz.sebKey !== null, questionCount: list.length };
+    return { ...base, quiz: full, questions: list, extraTime: extra, started: started.length > 0, mine: null, submission: null };
   }
   const [mine] = (await workOf(user, [item.courseId])).filter(row => row.id === id);
   const [[total], submission] = await Promise.all([
     db.select({ count: count() }).from(quizQuestions).where(eq(quizQuestions.workId, id)), worksheet ? getSubmission(user.id, id) : null
   ]);
-  const { sebKey, ...open } = quiz ?? { sebKey: null };
   return {
-    ...base, quiz: quiz ? { ...(open as Omit<typeof quiz, 'sebKey'>), needsSeb: sebKey !== null, questionCount: total!.count } : null,
-    questions: [], extraTime: [], started: false, mine: mine ?? null, submission
+    // Students learn that the quiz needs Safe Exam Browser, but not the key.
+    ...base, quiz: quiz && { ...quiz, sebKey: null, needsSeb: quiz.sebKey !== null, questionCount: total!.count },
+    questions: [] as Listed[], extraTime: [] as Extra[], started: false, mine: mine ?? null, submission
   };
 }
 export type Work = Awaited<ReturnType<typeof getWork>>;
@@ -239,6 +243,38 @@ export const workRoutes = Router()
       await record(tx, user.id, `hid a ${item.kind}`, 'work', params.id, undefined, { title: item.title });
     });
     return getWork(user, params.id);
+  }))
+
+  /** A new draft with the same questions and settings, here or in another course of the same teacher. */
+  .post('/work/:id/copy', route({ params: idParam, body: z.object({ courseId: z.number().int().optional(), weekId: z.number().int().nullable().default(null) }), status: 201 }, async ({ params, body, user }) => {
+    const { item, quiz, worksheet } = await workFor(user, params.id, 'teach');
+    const courseId = body.courseId ?? item.courseId;
+    await courseFor(user, courseId, 'teach');
+    await inSameCourse(courseId, body);
+    const same = courseId === item.courseId;
+    const id = await db.transaction(async tx => {
+      const { id: _id, createdAt: _c, updatedAt: _u, ...values } = item;
+      const [copy] = await tx.insert(work).values({
+        ...values, courseId, weekId: body.weekId, gradeGroupId: same ? item.gradeGroupId : null, title: same ? `${item.title} (copy)`.slice(0, 160) : item.title, publishedAt: null, opensAt: null, closesAt: null, createdBy: user.id
+      }).returning();
+      if (worksheet) await tx.insert(worksheets).values({ ...worksheet, workId: copy!.id, helpful: same ? worksheet.helpful : [] });
+      if (quiz) {
+        await tx.insert(quizzes).values({ ...quiz, workId: copy!.id, releasedAt: null });
+        const list = await tx.select({ question: questions, points: quizQuestions.points, position: quizQuestions.position }).from(quizQuestions)
+          .innerJoin(questions, eq(questions.id, quizQuestions.questionId)).where(eq(quizQuestions.workId, item.id)).orderBy(asc(quizQuestions.position));
+        for (const { question, points, position } of list) {
+          let questionId = question.id;
+          if (!same) {
+            const { id: _q, createdAt: _qc, updatedAt: _qu, archivedAt: _qa, ...own } = question;
+            questionId = (await tx.insert(questions).values({ ...own, courseId, createdBy: user.id }).returning())[0]!.id;
+          }
+          await tx.insert(quizQuestions).values({ workId: copy!.id, questionId, points, position });
+        }
+      }
+      await record(tx, user.id, `copied a ${item.kind}`, 'work', copy!.id, undefined, { from: item.id, title: item.title });
+      return copy!.id;
+    });
+    return getWork(user, id);
   }))
 
   .put('/work/:id/questions', route({

@@ -17,6 +17,7 @@ import { due, left, moment } from '@/lib/time';
 import type { Course, Work } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { size } from './week';
+import { WorkEdit } from './work-edit';
 
 type Mine = NonNullable<Work['mine']>;
 const reload = (work: Work) => refresh(`/work/${work.id}`, '/my/', `/courses/${work.course.id}`);
@@ -27,7 +28,7 @@ function QuizFront({ work, mine, art }: { work: Work; mine: Mine; art: Course['a
   const quiz = work.quiz!;
   const facts: [string, string, string][] = [
     ['Time', quiz.minutes ? `${quiz.minutes} minutes` : 'No limit', quiz.minutes ? 'The clock starts with the first question and does not stop' : 'Take the time you need'],
-    ['Questions', `${'questionCount' in quiz ? quiz.questionCount : 0} for ${points(work.points)} points`, quiz.penalty ? `A wrong guess costs ${Math.round(quiz.penalty * 100)}% of the points of a question` : 'Answer them in any order'],
+    ['Questions', `${quiz.questionCount} for ${points(work.points)} points`, quiz.penalty ? `A wrong guess costs ${Math.round(quiz.penalty * 100)}% of the points of a question` : 'Answer them in any order'],
     ['You may use', quiz.allowed || 'Nothing else', quiz.tries === null ? 'You can take it as often as you like' : quiz.tries === 1 ? 'You have one try' : `You have ${quiz.tries - mine.triesUsed} of ${quiz.tries} tries left`],
     work.opensAt && mine.state === 'soon' ? ['Opens', due(work.opensAt), moment(work.opensAt)]
       : ['Open until', work.closesAt ? due(work.closesAt) : 'Any time', work.closesAt && quiz.minutes ? `Start before ${due(new Date(Date.parse(work.closesAt) - quiz.minutes * 60_000).toISOString())} to have the full time` : '']
@@ -71,7 +72,7 @@ function Worksheet({ work, mine }: { work: Work; mine: Mine }) {
   const [text, setText] = useState(submission?.text ?? '');
   const [over, setOver] = useState(false);
   const path = `/work/${work.id}/submission`;
-  const keep = (next: Work['submission']) => { client.setQueryData<Work>([`/work/${work.id}`], old => old && { ...old, submission: next } as Work); void reload(work); };
+  const keep = (next: Work['submission']) => { client.setQueryData<Work>([`/work/${work.id}`], old => old && ({ ...old, submission: next } as Work)); void reload(work); };
   const fail = (error: unknown) => { toast.error(messageOf(error)); };
   const upload = useMutation({
     mutationFn: (files: File[]) => { const form = new FormData(); files.forEach(file => form.append('files', file)); return api.post<Work['submission']>(`${path}/files`, form); }, onSuccess: keep, onError: fail
@@ -179,6 +180,7 @@ export function WorkPage() {
   const { data: work, error, refetch } = useQuery<Work>({ queryKey: [`/work/${id}`] });
   const { data: course } = useQuery<Course>({ queryKey: [`/courses/${work?.course.id}`], enabled: Boolean(work) });
   if (error) return <Page title="Work" back="/"><Failed error={error} retry={refetch} /></Page>;
+  if (work?.teaches) return <WorkEdit work={work} />;
   if (!work || !work.mine) return <Page title="Work" back="/"><Loading /></Page>;
   if (work.kind === 'worksheet') return <Worksheet key={id} work={work} mine={work.mine} />;
   if (work.kind === 'reading') return <Reading work={work} mine={work.mine} />;

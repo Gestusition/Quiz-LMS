@@ -38,16 +38,22 @@ export const letterFor = (percent: number | null, letters: { letter: string; fro
 const groupsOf = (courseIds: number[]) => db.select({ id: gradeGroups.id, courseId: gradeGroups.courseId, name: gradeGroups.name, weight: gradeGroups.weight })
   .from(gradeGroups).where(inArray(gradeGroups.courseId, courseIds)).orderBy(asc(gradeGroups.id));
 
+/** The letters of the course, or those of the school. */
+async function lettersOf(courseId: number) {
+  const [course] = await db.select({ letters: courses.letters }).from(courses).where(eq(courses.id, courseId));
+  return course?.letters ?? (await getSettings()).letters;
+}
+
 /** The gradebook of a teacher: every student with every graded piece of work. It shows results before students see them. */
 async function gradebook(courseId: number) {
   await closeExpired();
-  const [students, items, groups, { letters }] = await Promise.all([
+  const [students, items, groups, letters] = await Promise.all([
     db.select({ id: users.id, name: users.name, number: users.number }).from(courseMembers).innerJoin(users, eq(users.id, courseMembers.userId))
       .where(and(eq(courseMembers.courseId, courseId), eq(courseMembers.role, 'student'), isNull(courseMembers.leftAt))).orderBy(asc(users.name)),
     db.select({ id: work.id, title: work.title, kind: work.kind, points: work.points, gradeGroupId: work.gradeGroupId, closesAt: work.closesAt, latePenalty: worksheets.latePenalty })
       .from(work).leftJoin(worksheets, eq(worksheets.workId, work.id))
       .where(and(eq(work.courseId, courseId), isNotNull(work.publishedAt), inArray(work.kind, ['quiz', 'worksheet']))).orderBy(asc(work.closesAt), asc(work.id)),
-    groupsOf([courseId]), getSettings()
+    groupsOf([courseId]), lettersOf(courseId)
   ]);
   const ids = items.map(item => item.id);
   const [tries, sheets] = ids.length ? await Promise.all([
@@ -91,18 +97,18 @@ export const gradeRoutes = Router()
   }))
   .get('/courses/:id/grades', route({ access: 'student', params: idParam }, async ({ params, user }) => {
     await courseFor(user, params.id, 'view');
-    const [items, groups, { letters }] = await Promise.all([workOf(user, [params.id]), groupsOf([params.id]), getSettings()]);
+    const [items, groups, letters] = await Promise.all([workOf(user, [params.id]), groupsOf([params.id]), lettersOf(params.id)]);
     return { groups, letters, items: items.filter(item => item.kind !== 'reading'), ...summarise(items, groups, letters) };
   }))
   .get('/my/grades', route({ access: 'student' }, async ({ user }) => {
-    const list = await db.select({ id: courses.id, code: courses.code, title: courses.title, icon: courses.icon, color: courses.color, term: terms.name, current: terms.current })
+    const list = await db.select({ id: courses.id, code: courses.code, title: courses.title, icon: courses.icon, color: courses.color, credits: courses.credits, letters: courses.letters, term: terms.name, current: terms.current })
       .from(courseMembers).innerJoin(courses, eq(courses.id, courseMembers.courseId)).innerJoin(terms, eq(terms.id, courses.termId))
       .where(and(eq(courseMembers.userId, user.id), eq(courseMembers.role, 'student'), isNull(courseMembers.leftAt), courses.published)).orderBy(asc(terms.startsOn), asc(courses.title));
     const ids = list.map(course => course.id);
     if (!ids.length) return [];
     const [items, groups, { letters }] = await Promise.all([workOf(user, ids), groupsOf(ids), getSettings()]);
-    return list.map(course => ({
-      ...course, ...summarise(items.filter(item => item.courseId === course.id), groups.filter(group => group.courseId === course.id), letters),
+    return list.map(({ letters: own, ...course }) => ({
+      ...course, ...summarise(items.filter(item => item.courseId === course.id), groups.filter(group => group.courseId === course.id), own ?? letters),
       graded: items.filter(item => item.courseId === course.id && item.state === 'graded').length
     }));
   }));
