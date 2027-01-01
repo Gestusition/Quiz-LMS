@@ -18,3 +18,4 @@ playwright-report/
 *.sqlite-wal
 public/uploads/
 web/next-env.d.ts
+*.tsbuildinfo

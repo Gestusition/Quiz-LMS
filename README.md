@@ -79,10 +79,10 @@ never sent. [How to use it](AI-Assistant.md).
 
 ## Videos
 
-- **[A walk through Quiz LMS](output/video/quiz-lms-comprehensive-demo.mp4)**: a teacher makes a quiz, a student takes it,
+- **[A walk through Quiz LMS](output/video/quiz-lms-comprehensive-demo.mp4)** (3 minutes): a teacher makes a quiz, a student takes it,
   and an admin looks after the school.
-- **[The assistant](output/video/quiz-lms-ai-chat-generation.mp4)**: documents, a plan for questions, the sources behind
-  them, and the way into a quiz.
+- **[The assistant](output/video/quiz-lms-ai-chat-generation.mp4)** (1:20): documents, a plan for questions, the sources behind
+  them, and the way into a quiz. The answers in it are samples.
 
 ## Pictures
 

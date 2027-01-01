@@ -225,6 +225,7 @@ export async function say(user: CurrentUser, input: Say, send: (event: ChatEvent
         )
         .map(passage => [passage.id, passage])
     );
+    const cards = (old?.messages ?? []).flatMap(message => message.parts);
     const scene: Scene = {
       user,
       courseId: course.id,
@@ -233,6 +234,7 @@ export async function say(user: CurrentUser, input: Say, send: (event: ChatEvent
       seen,
       sourceIds: input.sourceIds,
       plan: input.plan,
+      minutes: input.plan ? input.plan.minutes : (cards.findLast(part => part.kind === 'questions')?.minutes ?? null),
       refused: 0
     };
     const messages: ModelMessage[] = [
