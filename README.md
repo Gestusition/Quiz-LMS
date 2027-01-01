@@ -743,6 +743,19 @@ erDiagram
 
 Quiz LMS implements SEB-compatible request checks for quiz start restrictions. It does not claim full production-grade Safe Exam Browser hard security integration.
 
-## License
+## Licence
 
-MIT. See [LICENSE](LICENSE).
+Quiz LMS is **not open source**. The code is public to read, under the
+[PolyForm Strict License 1.0.0](LICENSE). In short, and the full text is what counts:
+
+- You may run it for noncommercial purposes: privately, to learn, at a school, in a charity.
+- You may not use it commercially, pass it on, change it or build something new from it.
+
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) allows the changes
+that a pull request needs, and says what you agree to with it.
+
+For anything else, a commercial licence included, ask the author first:
+[kiracpolatkan.com](https://kiracpolatkan.com). Versions up to January 1, 2027 were
+published under the MIT licence, and copies of those keep it.
+
+The packages that it installs keep their own licences.

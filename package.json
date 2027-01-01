@@ -2,6 +2,7 @@
   "name": "quiz-lms",
   "version": "1.1.0+3",
   "description": "A role-based quiz LMS with secure accounts, course management, quiz attempts, REST API, and vanilla JavaScript SPA.",
+  "private": true,
   "main": "server.js",
   "engines": {
     "node": ">=22.13.0"
@@ -27,8 +28,8 @@
     "rest-api",
     "express"
   ],
-  "author": "",
-  "license": "MIT",
+  "author": "Kıraç Polatkan (Gestusition)",
+  "license": "SEE LICENSE IN LICENSE",
   "dependencies": {
     "@tanstack/react-query": "^5.101.2",
     "cors": "^2.8.5",
