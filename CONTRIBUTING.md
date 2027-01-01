@@ -44,6 +44,7 @@ A pull request without the tick is not merged. Nobody has to merge one with it e
    bun install
    bun run test
    bun run verify:ai
+   docker compose up -d && bun run test:server
    ```
 3. Add a test for what you change. For a bug, one that fails without the fix.
 4. Fill in the form of the pull request. CI runs every test again.

@@ -1,0 +1,54 @@
+import express, { Router, type RequestHandler } from 'express';
+import { sql } from 'drizzle-orm';
+import { config } from './config';
+import { db } from './db';
+import { AppError, errorHandler, forbidden } from './lib/errors';
+import { activityRoutes } from './modules/activity';
+import { authRoutes } from './modules/auth';
+import { courseRoutes } from './modules/courses';
+import { fileRoutes } from './modules/files';
+import { peopleRoutes, pickerRoutes } from './modules/people';
+import { schoolRoutes } from './modules/school';
+import { loadUser } from './modules/session';
+import { settingsRoutes } from './modules/settings';
+
+const securityHeaders: RequestHandler = (_req, res, next) => {
+  res.set({
+    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'",
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'same-origin',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    ...(config.secureCookies && { 'Strict-Transport-Security': 'max-age=31536000' })
+  });
+  next();
+};
+
+/** Another website can make a browser send a request with our cookie, but it cannot hide where the request comes from. */
+const sameOrigin: RequestHandler = (req, _res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const site = req.headers['sec-fetch-site'];
+  if (site && site !== 'same-origin' && site !== 'none') throw forbidden('This request came from another website.');
+  const { origin } = req.headers;
+  if (origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.host)) throw forbidden('This request came from another website.');
+  next();
+};
+
+export function createApp() {
+  const api = Router()
+    .use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); })
+    .get('/health', async (_req, res) => {
+      await db.execute(sql`select 1`).catch(() => { throw new AppError(503, 'database', 'The database does not answer.'); });
+      res.json({ ok: true });
+    })
+    .use(sameOrigin, express.json({ limit: '2mb' }), loadUser)
+    .use(authRoutes, settingsRoutes, activityRoutes, peopleRoutes, pickerRoutes, schoolRoutes, courseRoutes, fileRoutes)
+    .use(() => { throw new AppError(404, 'not_found', 'This address does not exist.'); });
+
+  return express()
+    .disable('x-powered-by')
+    .set('trust proxy', config.trustProxy)
+    .use(securityHeaders)
+    .use('/api', api)
+    .use(errorHandler);
+}
