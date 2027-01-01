@@ -5,7 +5,10 @@ import { db } from '../../db';
 import { activity, departments, faculties, users } from '../../db/schema';
 
 const department = async () => {
-  const [faculty] = await db.insert(faculties).values({ name: `Faculty ${crypto.randomUUID()}` }).returning();
+  const [faculty] = await db
+    .insert(faculties)
+    .values({ name: `Faculty ${crypto.randomUUID()}` })
+    .returning();
   const [row] = await db.insert(departments).values({ facultyId: faculty!.id, name: 'Computer' }).returning();
   return row!;
 };
@@ -39,7 +42,9 @@ describe('people', () => {
     const number = await admin.post('/people', { ...body, number: '2026X', email: null });
     expect(number.status).toBe(409);
     expect(number.body.error.fields.number).toBe('Somebody else has this number.');
-    expect((await admin.post('/people', { ...body, number: 'other', email: 'AYSE@uni.example' })).body.error.fields.email).toBeString();
+    expect(
+      (await admin.post('/people', { ...body, number: 'other', email: 'AYSE@uni.example' })).body.error.fields.email
+    ).toBeString();
     // Two people without an email are fine.
     expect((await admin.post('/people', { ...body, number: 'n1', email: '' })).status).toBe(201);
     expect((await admin.post('/people', { ...body, number: 'n2', email: '' })).status).toBe(201);
@@ -49,11 +54,25 @@ describe('people', () => {
     const admin = await signedIn('admin');
     const { id: departmentId } = await department();
     const room = (await admin.post('/classes', { departmentId, year: 2, section: 'B' })).body;
-    const created = await admin.post('/people', { role: 'student', name: 'Kaan Doğan', number: 'kaan', classId: room.id });
+    const created = await admin.post('/people', {
+      role: 'student',
+      name: 'Kaan Doğan',
+      number: 'kaan',
+      classId: room.id
+    });
     expect(created.body).toMatchObject({ departmentId, department: 'Computer', year: 2, section: 'B' });
-    await admin.post('/people', { role: 'teacher', name: 'Deniz Karaca', number: 'deniz', departmentId, classId: room.id });
+    await admin.post('/people', {
+      role: 'teacher',
+      name: 'Deniz Karaca',
+      number: 'deniz',
+      departmentId,
+      classId: room.id
+    });
     const inDepartment = (await admin.get(`/people?department=${departmentId}`)).body;
-    expect(inDepartment.items.map((row: any) => [row.name, row.classId])).toEqual([['Deniz Karaca', null], ['Kaan Doğan', room.id]]);
+    expect(inDepartment.items.map((row: any) => [row.name, row.classId])).toEqual([
+      ['Deniz Karaca', null],
+      ['Kaan Doğan', room.id]
+    ]);
     expect((await admin.get(`/people?class=${room.id}`)).body.total).toBe(1);
   });
 
@@ -69,7 +88,8 @@ describe('people', () => {
     const [never, blocked, closed] = [await person('student'), await signedIn('student'), await signedIn('student')];
     await admin.post(`/people/${blocked.user.id}/blocks`, { kind: 'account', reason: 'x' });
     await admin.patch(`/people/${closed.user.id}`, { active: false });
-    const ids = async (state: string) => (await admin.get(`/people?state=${state}`)).body.items.map((row: any) => row.id);
+    const ids = async (state: string) =>
+      (await admin.get(`/people?state=${state}`)).body.items.map((row: any) => row.id);
     expect(await ids('unused')).toContain(never.id);
     expect(await ids('blocked')).toEqual([blocked.user.id]);
     expect(await ids('closed')).toEqual([closed.user.id]);
@@ -135,7 +155,9 @@ describe('a block in one course', () => {
   test('a time without a time zone is refused', async () => {
     const [admin, student] = [await signedIn('admin'), await person('student')];
     const body = { kind: 'account', reason: 'x' };
-    expect((await admin.post(`/people/${student.id}/blocks`, { ...body, endsAt: '2099-01-15T14:00' })).status).toBe(400);
+    expect((await admin.post(`/people/${student.id}/blocks`, { ...body, endsAt: '2099-01-15T14:00' })).status).toBe(
+      400
+    );
     const right = await admin.post(`/people/${student.id}/blocks`, { ...body, endsAt: '2099-01-15T14:00:00+03:00' });
     expect(right.body.blocks[0].endsAt).toBe('2099-01-15T11:00:00.000Z');
   });
@@ -149,7 +171,8 @@ describe('school', () => {
     expect((await admin.post('/classes', { departmentId: id, year: 1, section: 'a' })).status).toBe(409);
     expect((await admin.delete(`/faculties/${facultyId}`)).status).toBe(409);
     expect((await admin.delete(`/departments/${id}`)).status).toBe(409);
-    for (const path of [`/classes/${room.id}`, `/departments/${id}`, `/faculties/${facultyId}`]) expect((await admin.delete(path)).status).toBe(204);
+    for (const path of [`/classes/${room.id}`, `/departments/${id}`, `/faculties/${facultyId}`])
+      expect((await admin.delete(path)).status).toBe(204);
   });
 
   test('exactly one term is the current one', async () => {
@@ -158,7 +181,10 @@ describe('school', () => {
     for (const { id } of [a, b]) expect((await admin.post(`/terms/${id}/current`)).status).toBe(204);
     const { terms } = (await admin.get('/school')).body;
     expect(terms.filter((row: any) => row.current).map((row: any) => row.id)).toEqual([b.id]);
-    expect((await admin.post('/terms', { name: 'Wrong', startsOn: '2027-02-01', endsOn: '2027-01-01' })).body.error.fields.endsOn).toBeString();
+    expect(
+      (await admin.post('/terms', { name: 'Wrong', startsOn: '2027-02-01', endsOn: '2027-01-01' })).body.error.fields
+        .endsOn
+    ).toBeString();
   });
 });
 
@@ -169,9 +195,19 @@ test('the password that a test person has is a real one', async () => {
 
 test('filters count what each choice would show, and several values of one filter add up', async () => {
   const admin = await signedIn('admin');
-  const made = await Promise.all([person('student', { name: 'Filtertest One' }), person('student', { name: 'Filtertest Two', active: false }), person('teacher', { name: 'Filtertest Three', passwordHash: null })]);
+  const made = await Promise.all([
+    person('student', { name: 'Filtertest One' }),
+    person('student', { name: 'Filtertest Two', active: false }),
+    person('teacher', { name: 'Filtertest Three', passwordHash: null })
+  ]);
   const page = (await admin.get('/people?q=filtertest&role=student')).body;
-  expect([page.total, page.counts['role:student'], page.counts['role:teacher'], page.counts['state:closed'], page.counts['state:noway']]).toEqual([2, 2, 1, 1, 0]);
+  expect([
+    page.total,
+    page.counts['role:student'],
+    page.counts['role:teacher'],
+    page.counts['state:closed'],
+    page.counts['state:noway']
+  ]).toEqual([2, 2, 1, 1, 0]);
   expect((await admin.get('/people?q=filtertest&state=closed~noway')).body.total).toBe(2);
   expect((await admin.get('/people?q=one+filtertest')).body.items[0].id).toBe(made[0]!.id);
 });
@@ -189,7 +225,10 @@ test('a change for many people happens for all of them or for nobody', async () 
 
 test('a class gets its codes at once, and each code opens one account', async () => {
   const admin = await signedIn('admin');
-  const some = await Promise.all([person('student', { passwordHash: null }), person('student', { passwordHash: null })]);
+  const some = await Promise.all([
+    person('student', { passwordHash: null }),
+    person('student', { passwordHash: null })
+  ]);
   const { codes } = (await admin.post('/people/codes', { ids: some.map(one => one.id), days: 7 })).body;
   expect(new Set(codes.map((row: { code: string }) => row.code)).size).toBe(2);
   const [first, second] = codes;

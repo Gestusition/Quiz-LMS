@@ -38,18 +38,32 @@ import { WorkPage } from './pages/work';
 
 /** When the session ends somewhere else, every page goes back to the sign-in. */
 function useSignedOut() {
-  useEffect(() => client.getQueryCache().subscribe(({ type, query }) => {
-    const { error } = query.state;
-    if (type === 'updated' && error instanceof ApiError && ['signed_out', 'needs_password', 'maintenance', 'blocked', 'inactive'].includes(error.code) && query.queryKey[0] !== '/session') {
-      if (error.code !== 'blocked' || !String(query.queryKey[0]).startsWith('/courses/')) void restart();
-    }
-  }), []);
+  useEffect(
+    () =>
+      client.getQueryCache().subscribe(({ type, query }) => {
+        const { error } = query.state;
+        if (
+          type === 'updated' &&
+          error instanceof ApiError &&
+          ['signed_out', 'needs_password', 'maintenance', 'blocked', 'inactive'].includes(error.code) &&
+          query.queryKey[0] !== '/session'
+        ) {
+          if (error.code !== 'blocked' || !String(query.queryKey[0]).startsWith('/courses/')) void restart();
+        }
+      }),
+    []
+  );
 }
 
 function App() {
   const { data, error, refetch } = useSession();
   useSignedOut();
-  if (error) return <div className="grid h-dvh place-items-center"><Failed error={error} retry={refetch} /></div>;
+  if (error)
+    return (
+      <div className="grid h-dvh place-items-center">
+        <Failed error={error} retry={refetch} />
+      </div>
+    );
   if (!data) return null;
   if (!data.user) return data.needsSetup ? <Setup /> : <SignIn />;
   if (data.user.needsPassword) return <ChoosePassword />;
@@ -57,7 +71,12 @@ function App() {
     <Routes>
       <Route path="/exam/:id" element={<Exam />} />
       <Route element={<Shell />}>
-        <Route path="/" element={data.user.role === 'student' ? <MyWork /> : data.user.role === 'teacher' ? <Today /> : <OverviewPage />} />
+        <Route
+          path="/"
+          element={
+            data.user.role === 'student' ? <MyWork /> : data.user.role === 'teacher' ? <Today /> : <OverviewPage />
+          }
+        />
         <Route path="/inbox" element={<InboxPage />} />
         <Route path="/inbox/:id" element={<InboxPage />} />
         <Route path="/account" element={<Account />} />
@@ -93,19 +112,32 @@ function App() {
           </>
         )}
         <Route path="/sign-in" element={<Navigate to="/" replace />} />
-        <Route path="*" element={<Page title="Not found" back="/"><Empty title="This page does not exist">Use the menu to go on.</Empty></Page>} />
+        <Route
+          path="*"
+          element={
+            <Page title="Not found" back="/">
+              <Empty title="This page does not exist">Use the menu to go on.</Empty>
+            </Page>
+          }
+        />
       </Route>
     </Routes>
   );
 }
 
-void askSeb().then(() => createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <QueryClientProvider client={client}>
-      <TooltipProvider delayDuration={300}>
-        <Broken><BrowserRouter><App /></BrowserRouter></Broken>
-        <Toaster />
-      </TooltipProvider>
-    </QueryClientProvider>
-  </StrictMode>
-));
+void askSeb().then(() =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <QueryClientProvider client={client}>
+        <TooltipProvider delayDuration={300}>
+          <Broken>
+            <BrowserRouter>
+              <App />
+            </BrowserRouter>
+          </Broken>
+          <Toaster />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </StrictMode>
+  )
+);

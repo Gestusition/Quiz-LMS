@@ -38,7 +38,10 @@ export function DotArt({ art, className }: { art: Art; className?: string }) {
         }
       };
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      if (from === null) { context.clearRect(0, 0, width, height); draw(drawing.dots, style.getPropertyValue('--brand'), 0, drawing.dots.length); }
+      if (from === null) {
+        context.clearRect(0, 0, width, height);
+        draw(drawing.dots, style.getPropertyValue('--brand'), 0, drawing.dots.length);
+      }
       const end = Math.round(drawing.path.length * share);
       draw(drawing.path, style.getPropertyValue('--now'), from ?? 0, end);
       return end;
@@ -55,10 +58,20 @@ export function DotArt({ art, className }: { art: Art; className?: string }) {
       frame = requestAnimationFrame(step);
     }
     // The colours change with the theme.
-    const theme = new MutationObserver(() => { cancelAnimationFrame(frame); paint(1); });
+    const theme = new MutationObserver(() => {
+      cancelAnimationFrame(frame);
+      paint(1);
+    });
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => { cancelAnimationFrame(frame); theme.disconnect(); };
+    return () => {
+      cancelAnimationFrame(frame);
+      theme.disconnect();
+    };
   }, [art, width, height, still]);
 
-  return <div ref={box} aria-hidden className={cn('pointer-events-none', className)}><canvas ref={canvas} className="size-full" /></div>;
+  return (
+    <div ref={box} aria-hidden className={cn('pointer-events-none', className)}>
+      <canvas ref={canvas} className="size-full" />
+    </div>
+  );
 }

@@ -1,7 +1,11 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 const PASSWORD = 'demo school 2027';
-async function signedIn(browser: Browser, login: string, options: Parameters<Browser['newContext']>[0] = {}): Promise<Page> {
+async function signedIn(
+  browser: Browser,
+  login: string,
+  options: Parameters<Browser['newContext']>[0] = {}
+): Promise<Page> {
   const context = await browser.newContext(options);
   const page = await context.newPage();
   const problems: string[] = [];
@@ -51,9 +55,12 @@ test('a teacher makes a quiz, a student takes it, and the grade comes back', asy
   const essay = student.getByLabel('Your answer').and(student.locator('textarea'));
   const number = student.locator('main input');
   await expect(essay.or(number)).toBeVisible();
-  const fill = { essay: () => essay.fill('No number times zero gives anything but zero.'), number: () => number.fill('3/4') };
+  const fill = {
+    essay: () => essay.fill('No number times zero gives anything but zero.'),
+    number: () => number.fill('3/4')
+  };
   // The questions come in a different order for everybody.
-  const order = await essay.isVisible() ? ['essay', 'number'] as const : ['number', 'essay'] as const;
+  const order = (await essay.isVisible()) ? (['essay', 'number'] as const) : (['number', 'essay'] as const);
   await fill[order[0]]();
   await expect(student.getByText(/Saved \d/)).toBeVisible();
   await student.getByRole('button', { name: 'Next' }).last().click();
@@ -87,19 +94,26 @@ test('the exam keeps answers that are given without a connection', async ({ brow
   await student.goto('/work/3');
   await student.getByRole('button', { name: /^(Start|Go on)$/ }).click();
   await student.waitForURL(/\/exam\//);
-  const first = student.getByRole('radio').or(student.getByRole('checkbox')).or(student.locator('main input, main textarea')).first();
+  const first = student
+    .getByRole('radio')
+    .or(student.getByRole('checkbox'))
+    .or(student.locator('main input, main textarea'))
+    .first();
   const next = student.getByRole('button', { name: 'Next' }).last();
   await expect(next).toBeVisible();
   // Steps to put in order have no such field, so that question is passed over.
   while (!(await first.isVisible())) await next.click();
   await student.context().setOffline(true);
-  if (await first.getAttribute('role')) await first.click(); else await first.fill('12');
+  if (await first.getAttribute('role')) await first.click();
+  else await first.fill('12');
   await expect(student.getByText(/not saved yet|no connection/i).first()).toBeVisible({ timeout: 15_000 });
   await student.context().setOffline(false);
   await expect(student.getByText('Saved')).toBeVisible({ timeout: 20_000 });
 
   // Somebody else ends the session in the middle of the exam. The answer waits in the browser and goes out afterwards.
-  const { items } = await (await student.request.get(`/api/attempts/${student.url().split('/').pop()}`)).json() as { items: { position: number; content: { kind: string } }[] };
+  const { items } = (await (await student.request.get(`/api/attempts/${student.url().split('/').pop()}`)).json()) as {
+    items: { position: number; content: { kind: string } }[];
+  };
   const { position } = items.find(item => item.content.kind === 'text')!;
   await student.getByRole('button', { name: new RegExp(`Question ${position}\\b`) }).click();
   await expect(student.getByText(`Question ${position} of`)).toBeVisible();
@@ -110,7 +124,10 @@ test('the exam keeps answers that are given without a connection', async ({ brow
   await expect(student.getByRole('heading', { name: 'Sign in' })).toBeVisible({ timeout: 15_000 });
   await student.getByLabel('Student number or email').fill('20260114');
   await student.getByLabel('Password', { exact: true }).fill('demo school 2027');
-  const sent = student.waitForResponse(response => response.request().method() === 'PUT' && response.request().postData()?.includes(words) === true && response.ok());
+  const sent = student.waitForResponse(
+    response =>
+      response.request().method() === 'PUT' && response.request().postData()?.includes(words) === true && response.ok()
+  );
   await student.getByRole('button', { name: 'Sign in', exact: true }).click();
   await sent;
 });
@@ -122,7 +139,11 @@ test('the window for search finds a week by keyboard, and the menu works on a ph
   await expect(teacher.getByRole('option', { name: /Root finding.*week 13/ })).toBeVisible();
   await teacher.keyboard.press('Enter');
   await expect(teacher).toHaveURL(/\/(work|weeks)\/\d+/);
-  const phone = await signedIn(browser, '20260114', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const phone = await signedIn(browser, '20260114', {
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true
+  });
   for (const name of ['Calendar', 'Grades', 'Courses', 'Inbox']) {
     const link = phone.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: new RegExp(name) });
     await link.click();

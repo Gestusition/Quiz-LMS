@@ -16,7 +16,11 @@ if (!config.databaseUrl.endsWith(databaseName)) throw new Error('Import the harn
 const onServer = async (statement: string) => {
   const client = new Client({ connectionString: adminUrl });
   await client.connect();
-  try { await client.query(statement); } finally { await client.end(); }
+  try {
+    await client.query(statement);
+  } finally {
+    await client.end();
+  }
 };
 
 let server: Server;
@@ -25,7 +29,9 @@ let base = '';
 beforeAll(async () => {
   await onServer(`create database ${databaseName}`);
   await migrateDb();
-  await new Promise<void>(ready => { server = createApp().listen(0, () => ready()); });
+  await new Promise<void>(ready => {
+    server = createApp().listen(0, () => ready());
+  });
   base = `http://localhost:${(server.address() as AddressInfo).port}`;
 });
 
@@ -36,23 +42,38 @@ afterAll(async () => {
   await rm(config.uploadDir, { recursive: true, force: true });
 });
 
-interface Answer { status: number; body: any; headers: Headers }
+interface Answer {
+  status: number;
+  body: any;
+  headers: Headers;
+}
 
 /** Talks to the real server over http and keeps its cookie, as a browser does. */
 export class Browser {
   cookie = '';
-  get base() { return base; }
+  get base() {
+    return base;
+  }
   /** What says that somebody has signed in with this browser before. Only tests about it send it. */
   device = '';
   constructor(private readonly address = `10.0.0.${Math.ceil(Math.random() * 250)}`) {}
 
-  async send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}, signal?: AbortSignal): Promise<Answer> {
+  async send(
+    method: string,
+    path: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+    signal?: AbortSignal
+  ): Promise<Answer> {
     const form = body instanceof FormData;
     const response = await fetch(`${base}/api${path}`, {
-      method, signal,
+      method,
+      signal,
       headers: {
-        'X-Forwarded-For': this.address, ...(this.cookie && { Cookie: this.cookie }),
-        ...(body !== undefined && !form && { 'Content-Type': 'application/json' }), ...headers
+        'X-Forwarded-For': this.address,
+        ...(this.cookie && { Cookie: this.cookie }),
+        ...(body !== undefined && !form && { 'Content-Type': 'application/json' }),
+        ...headers
       },
       body: body === undefined ? undefined : form ? body : JSON.stringify(body)
     });
@@ -62,7 +83,11 @@ export class Browser {
     }
     const raw = await response.text();
     let parsed: unknown = raw;
-    try { parsed = raw ? JSON.parse(raw) : undefined; } catch { /* a file */ }
+    try {
+      parsed = raw ? JSON.parse(raw) : undefined;
+    } catch {
+      /* a file */
+    }
     return { status: response.status, body: parsed, headers: response.headers };
   }
 
@@ -80,9 +105,16 @@ let counter = 0;
 export async function person(role: 'student' | 'teacher' | 'admin', values: Partial<typeof users.$inferInsert> = {}) {
   passwordHash ??= hashSecret(PASSWORD);
   counter += 1;
-  const [row] = await db.insert(users).values({
-    role, name: `${role} ${counter}`, number: `${role[0]}${1000 + counter}`, passwordHash: await passwordHash, ...values
-  }).returning();
+  const [row] = await db
+    .insert(users)
+    .values({
+      role,
+      name: `${role} ${counter}`,
+      number: `${role[0]}${1000 + counter}`,
+      passwordHash: await passwordHash,
+      ...values
+    })
+    .returning();
   return row!;
 }
 
@@ -96,14 +128,23 @@ export async function signedIn(role: 'student' | 'teacher' | 'admin', values: Pa
 
 export async function term(values: Partial<typeof terms.$inferInsert> = {}) {
   counter += 1;
-  const [row] = await db.insert(terms).values({ name: `Term ${counter}`, startsOn: '2026-10-05', endsOn: '2027-01-29', ...values }).returning();
+  const [row] = await db
+    .insert(terms)
+    .values({ name: `Term ${counter}`, startsOn: '2026-10-05', endsOn: '2027-01-29', ...values })
+    .returning();
   return row!;
 }
 
-export async function course(members: { teacher?: { id: number }; students?: { id: number }[] } = {}, values: Partial<typeof courses.$inferInsert> = {}) {
+export async function course(
+  members: { teacher?: { id: number }; students?: { id: number }[] } = {},
+  values: Partial<typeof courses.$inferInsert> = {}
+) {
   counter += 1;
   const termId = values.termId ?? (await term()).id;
-  const [row] = await db.insert(courses).values({ code: `C${counter}`, title: `Course ${counter}`, published: true, ...values, termId }).returning();
+  const [row] = await db
+    .insert(courses)
+    .values({ code: `C${counter}`, title: `Course ${counter}`, published: true, ...values, termId })
+    .returning();
   const list = [
     ...(members.teacher ? [{ userId: members.teacher.id, role: 'teacher' as const }] : []),
     ...(members.students ?? []).map(({ id }) => ({ userId: id, role: 'student' as const }))

@@ -4,15 +4,23 @@ import { isAway, report, tellAway } from './alerts';
 
 /** An error that the person can read and do something about. */
 export class AppError extends Error {
-  constructor(readonly status: number, readonly code: string, message: string, readonly fields?: Record<string, string>, /** Seconds until it makes sense to try again. */ readonly retryAfter?: number) {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly fields?: Record<string, string>,
+    /** Seconds until it makes sense to try again. */ readonly retryAfter?: number
+  ) {
     super(message);
   }
 }
 
-export const badRequest = (message: string, fields?: Record<string, string>) => new AppError(400, 'invalid', message, fields);
+export const badRequest = (message: string, fields?: Record<string, string>) =>
+  new AppError(400, 'invalid', message, fields);
 export const forbidden = (message = 'You do not have access to this.') => new AppError(403, 'forbidden', message);
 export const notFound = (what: string) => new AppError(404, 'not_found', `${what} was not found.`);
-export const conflict = (message: string, fields?: Record<string, string>) => new AppError(409, 'conflict', message, fields);
+export const conflict = (message: string, fields?: Record<string, string>) =>
+  new AppError(409, 'conflict', message, fields);
 
 /** What to say when a unique index refuses a value, by the name of the index. */
 const TAKEN: Record<string, [field: string, message: string]> = {
@@ -57,7 +65,12 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
     known = new AppError(413, 'too_large', 'This is too large.');
   } else known = databaseError(error);
 
-  if (!known) known = new AppError(500, 'server', `Something went wrong on our side. Please try again. If it stays, tell your administrator this number: ${report(`${req.method} ${req.route?.path ?? 'request'}`, error)}`);
+  if (!known)
+    known = new AppError(
+      500,
+      'server',
+      `Something went wrong on our side. Please try again. If it stays, tell your administrator this number: ${report(`${req.method} ${req.route?.path ?? 'request'}`, error)}`
+    );
   if (known.retryAfter) res.set('Retry-After', String(known.retryAfter));
   res.status(known.status).json({ error: { code: known.code, message: known.message, fields: known.fields } });
 };

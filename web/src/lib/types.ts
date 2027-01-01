@@ -1,8 +1,37 @@
 import type { Chat as CHT, ChatList as CHL, KeyState as KS, SourceList as SL } from '../../../server/modules/assistant';
-import type { Found as FO, CalendarPage as CP, MyWork as MW, Overview as OV, TeacherToday as TT } from '../../../server/modules/pages';
+import type {
+  Found as FO,
+  CalendarPage as CP,
+  MyWork as MW,
+  Overview as OV,
+  TeacherToday as TT,
+  ImportDetail as ID,
+  ImportList as IL
+} from '../../../server/modules/pages';
 import type { Json } from '../../../server/lib/json';
-import type { Attempt as A, Work as WK, WorkItem as WI, WorkState, Live as LV, Gradebook as GB, Answers as AN, Results as RS, Sheets as SH, Waiting as WT, Question as Q, QuestionList as QL, TeacherWork as TW } from '../../../server/modules/assessment';
-import type { Course as C, CourseList as CL, Week as W, Attendance as AT, SharedWithMe as SM, Shares as SS } from '../../../server/modules/courses';
+import type {
+  Attempt as A,
+  Work as WK,
+  WorkItem as WI,
+  WorkState,
+  Live as LV,
+  Gradebook as GB,
+  Answers as AN,
+  Results as RS,
+  Sheets as SH,
+  Waiting as WT,
+  Question as Q,
+  QuestionList as QL,
+  TeacherWork as TW
+} from '../../../server/modules/assessment';
+import type {
+  Course as C,
+  CourseList as CL,
+  Week as W,
+  Attendance as AT,
+  SharedWithMe as SM,
+  Shares as SS
+} from '../../../server/modules/courses';
 import type { CurrentUser, PeoplePage as PP, Person as PE, SignInCodes as SI } from '../../../server/modules/identity';
 import type { ActivityPage as AP, Backups as BU, Settings as ST, School as SC } from '../../../server/modules/platform';
 import type { Inbox as IN, Thread as TH } from '../../../server/modules/messages';
@@ -19,7 +48,12 @@ export type Work = Json<WK>;
 export type WorkItem = Json<WI>;
 export type { WorkState };
 export type User = CurrentUser;
-export interface Session { user: User | null; schoolName: string; timeZone: string; needsSetup: boolean }
+export interface Session {
+  user: User | null;
+  schoolName: string;
+  timeZone: string;
+  needsSetup: boolean;
+}
 
 export type Live = Json<LV>;
 export type Gradebook = Json<GB>;
@@ -34,9 +68,17 @@ export type School = Json<SC>;
 export type Shares = Json<SS>;
 export type SharedWithMe = Json<SM>;
 export type TeacherWork = Json<TW>;
-export interface Picked { id: number; name: string; picture: string | null; number: string; role: string }
+export interface Picked {
+  id: number;
+  name: string;
+  picture: string | null;
+  number: string;
+  role: string;
+}
 export type Attendance = Json<AT>;
 export type ActivityPage = Json<AP>;
+export type ImportList = Json<IL>;
+export type ImportDetail = Json<ID>;
 export type Inbox = Json<IN>;
 export type Thread = Json<TH>;
 export type Overview = Json<OV>;
@@ -46,7 +88,16 @@ export type SignInCodes = Json<SI>;
 export type Settings = Json<ST>;
 export type Backups = Json<BU>;
 export interface Me {
-  name: string; title: string; picture: string | null; number: string; email: string | null; role: User['role']; department: string | null; year: number | null; section: string | null; extraMinutes: number;
+  name: string;
+  title: string;
+  picture: string | null;
+  number: string;
+  email: string | null;
+  role: User['role'];
+  department: string | null;
+  year: number | null;
+  section: string | null;
+  extraMinutes: number;
   devices: { id: number; device: string; createdAt: string; lastSeenAt: string; here: boolean }[];
 }
 export type { Api } from '../../../server/openapi';

@@ -1,0 +1,13 @@
+server/db/migrations
+bun.lock
+web/dist
+data
+output
+public
+frontend
+docs
+node_modules
+test-results
+*.md
+*.yml
+*.html

@@ -7,7 +7,13 @@ export type Step = [tries: number, waitMs: number];
 const tooMany = (ms: number, what: string) => {
   const seconds = Math.ceil(ms / 1000);
   const [count, unit] = seconds < 90 ? [seconds, 'second'] : [Math.ceil(seconds / 60), 'minute'];
-  return new AppError(429, 'too_many', `${what} Try again in ${count} ${unit}${count === 1 ? '' : 's'}.`, undefined, seconds);
+  return new AppError(
+    429,
+    'too_many',
+    `${what} Try again in ${count} ${unit}${count === 1 ? '' : 's'}.`,
+    undefined,
+    seconds
+  );
 };
 
 /**
@@ -15,7 +21,10 @@ const tooMany = (ms: number, what: string) => {
  * somebody who goes on all day waits longer and longer. Right answers are never counted.
  */
 export class Throttle {
-  private readonly entries = new Map<string, { total: number; since: number; last: number; /** When the try before the last one was. */ before: number }>();
+  private readonly entries = new Map<
+    string,
+    { total: number; since: number; last: number; /** When the try before the last one was. */ before: number }
+  >();
 
   constructor(private readonly steps: Step[]) {}
 
@@ -38,7 +47,8 @@ export class Throttle {
 
   /** Counts a wrong try. Returns true when the next one has to wait. */
   fail(key: string) {
-    if (this.entries.size > 20_000) for (const old of this.entries.keys()) if (!this.entry(old)) this.entries.delete(old);
+    if (this.entries.size > 20_000)
+      for (const old of this.entries.keys()) if (!this.entry(old)) this.entries.delete(old);
     const entry = this.entry(key) ?? { total: 0, since: Date.now(), last: 0, before: 0 };
     this.entries.set(key, { ...entry, total: entry.total + 1, before: entry.last, last: Date.now() });
     return this.wait(key) > 0;
@@ -60,18 +70,22 @@ export class Throttle {
 export class RateLimit {
   private readonly buckets = new Map<string, { left: number; at: number }>();
 
-  constructor(private readonly burst: number, private readonly perSecond: number) {}
+  constructor(
+    private readonly burst: number,
+    private readonly perSecond: number
+  ) {}
 
   private left(key: string) {
     const bucket = this.buckets.get(key);
-    return bucket ? Math.min(this.burst, bucket.left + (Date.now() - bucket.at) / 1000 * this.perSecond) : this.burst;
+    return bucket ? Math.min(this.burst, bucket.left + ((Date.now() - bucket.at) / 1000) * this.perSecond) : this.burst;
   }
 
   take(key: string, what = 'Too many requests.') {
     // A bucket that is full again says nothing, so it can go.
-    if (this.buckets.size > 20_000) for (const old of this.buckets.keys()) if (this.left(old) >= this.burst) this.buckets.delete(old);
+    if (this.buckets.size > 20_000)
+      for (const old of this.buckets.keys()) if (this.left(old) >= this.burst) this.buckets.delete(old);
     const left = this.left(key);
-    if (left < 1) throw tooMany((1 - left) / this.perSecond * 1000, what);
+    if (left < 1) throw tooMany(((1 - left) / this.perSecond) * 1000, what);
     this.buckets.set(key, { left: left - 1, at: Date.now() });
   }
 }

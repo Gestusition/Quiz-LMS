@@ -47,29 +47,53 @@ export const API_TEXTS: Record<string, Text> = {
   'PUT /materials/{id}/done': ['Ticks a file or link off for yourself', MEMBERS],
   'GET /files/{id}': ['Sends a file to everybody who may see the place where it is used', 'Whoever may see it'],
   // Questions
-  'GET /courses/{id}/questions': ['The question bank with how often each question was used and how well it went', TEACH],
+  'GET /courses/{id}/questions': [
+    'The question bank with how often each question was used and how well it went',
+    TEACH
+  ],
   'POST /courses/{id}/questions': ['Adds a question to the bank', TEACH],
   'POST /courses/{id}/questions/many': ['Adds up to 50 questions, and puts them into a quiz if one is named', TEACH],
   'PATCH /courses/{id}/topics': ['Renames a topic for all its questions', TEACH],
   'POST /courses/{id}/pictures': ['Uploads a picture for a question', TEACH],
-  'POST /courses/{id}/questions/copies': ['Copies questions from other courses, also those that were shared with you', TEACH],
-  'GET /questions/{id}': ['A question with its right answer and what students picked', `${TEACH}, and those it was shared with`],
-  'PUT /questions/{id}': ['Changes a question. Exams that were taken keep the old one', `${TEACH}, and those who may edit it`],
+  'POST /courses/{id}/questions/copies': [
+    'Copies questions from other courses, also those that were shared with you',
+    TEACH
+  ],
+  'GET /questions/{id}': [
+    'A question with its right answer and what students picked',
+    `${TEACH}, and those it was shared with`
+  ],
+  'PUT /questions/{id}': [
+    'Changes a question. Exams that were taken keep the old one',
+    `${TEACH}, and those who may edit it`
+  ],
   // Sharing and templates
   'GET /courses/{id}/shares': ['What teachers of other courses may use from this one, and how that came about', TEACH],
-  'POST /courses/{id}/shares': ['Shares the question bank, a topic, a question or a quiz with a teacher, to read or to edit', TEACH],
+  'POST /courses/{id}/shares': [
+    'Shares the question bank, a topic, a question or a quiz with a teacher, to read or to edit',
+    TEACH
+  ],
   'DELETE /shares/{id}': ['Takes a share back', `${TEACH}, or the person it was given to`],
   'GET /my/shares': ['What others shared with you', 'Yourself'],
   'GET /my/shares/{id}/questions': ['The questions that one share opens', 'Yourself'],
-  'GET /courses/{id}/quiz-templates': ['Settings to start a quiz with: those of Quiz LMS, of the course and your own', TEACH],
+  'GET /courses/{id}/quiz-templates': [
+    'Settings to start a quiz with: those of Quiz LMS, of the course and your own',
+    TEACH
+  ],
   'POST /courses/{id}/quiz-templates': ['Saves settings as a template', TEACH],
   'PUT /quiz-templates/{id}': ['Changes a template', 'Whoever it belongs to'],
-  'DELETE /quiz-templates/{id}': ['Deletes a template. Quizzes that started from it stay as they are', 'Whoever it belongs to'],
+  'DELETE /quiz-templates/{id}': [
+    'Deletes a template. Quizzes that started from it stay as they are',
+    'Whoever it belongs to'
+  ],
   'DELETE /questions/{id}': ['Takes a question out of the bank', TEACH],
   'POST /questions/{id}/copy': ['Copies a question, also into another course', TEACH],
   'POST /questions/{id}/regrade': ['Grades every answer again with the key as it is now', TEACH],
   // Work and grading
-  'GET /courses/{id}/work': ['Quizzes, worksheets and readings. Teachers see how many students are done, and students their own state', MEMBERS],
+  'GET /courses/{id}/work': [
+    'Quizzes, worksheets and readings. Teachers see how many students are done, and students their own state',
+    MEMBERS
+  ],
   'POST /courses/{id}/work': ['Starts a quiz, worksheet or reading as a draft', TEACH],
   'GET /work/{id}': ['One quiz, worksheet or reading, and for a student the own state', MEMBERS],
   'PATCH /work/{id}': ['Changes texts, times and settings', TEACH],
@@ -93,7 +117,10 @@ export const API_TEXTS: Record<string, Text> = {
   'POST /submissions/{id}/return': ['Gives a worksheet back with a comment, so that the student can change it', TEACH],
   'PUT /submissions/{id}/points': ['Gives points and a comment for a hand-in', TEACH],
   'POST /work/{id}/attempts': ['Starts a quiz, or goes on with the one that is open'],
-  'GET /attempts/{id}': ['An attempt. The key is in it only after the results are out', 'The student, and teachers of the course'],
+  'GET /attempts/{id}': [
+    'An attempt. The key is in it only after the results are out',
+    'The student, and teachers of the course'
+  ],
   'PUT /attempts/{id}/items/{position}': ['Saves the answer to one question'],
   'POST /attempts/{id}/ping': ['Says that the student is still there, and how much time is left'],
   'POST /attempts/{id}/hand-in': ['Hands the quiz in'],
@@ -102,7 +129,10 @@ export const API_TEXTS: Record<string, Text> = {
   'POST /attempts/{id}/reopen': ['Lets a student go on with a quiz that was handed in', TEACH],
   'GET /to-grade': ['Everything that waits for points, over all courses'],
   // Grades
-  'PUT /courses/{id}/grades/{userId}': ['Sets a grade by hand, for one quiz or worksheet or for the course in percent, or takes it back', TEACH],
+  'PUT /courses/{id}/grades/{userId}': [
+    'Sets a grade by hand, for one quiz or worksheet or for the course in percent, or takes it back',
+    TEACH
+  ],
   'GET /courses/{id}/gradebook': ['Every grade of the course', TEACH],
   'GET /courses/{id}/grades': ['Your own grades in this course'],
   'GET /courses/{id}/grade-groups': ['The groups of grades and their weights', MEMBERS],
@@ -137,21 +167,35 @@ export const API_TEXTS: Record<string, Text> = {
   'GET /people/{id}/export': ['Everything that is known about a person, as a zip with their files'],
   'POST /people/{id}/erase': ['Takes a person out for good. Their points stay without a name, or nothing stays'],
   'DELETE /people/{id}': ['Deletes somebody who has never used Quiz LMS'],
-  'POST /people/{id}/blocks': ['Blocks somebody from everything, a course, quizzes, worksheets or messages, or has a teacher check their quizzes'],
+  'POST /people/{id}/blocks': [
+    'Blocks somebody from everything, a course, quizzes, worksheets or messages, or has a teacher check their quizzes'
+  ],
   'DELETE /people/{id}/blocks/{blockId}': ['Lifts a block'],
   'POST /people/{id}/code': ['Makes a sign-in code that works for an hour'],
   'POST /people/codes': ['Makes sign-in codes for many people at once'],
   'DELETE /people/{id}/devices': ['Signs somebody out everywhere'],
   'GET /people-picker': ['Finds people by name, number or class to add them to a course'],
+  'GET /imports': ['The last 50 tables that were read in, with how many rows were left out'],
+  'GET /imports/{id}': ['One of them, with the rows that were left out and why'],
+  'POST /imports/{id}/done': ['Forgets the rows that were left out'],
   'POST /import': ['Reads in people, courses, members or questions. With "check" it only says what would happen'],
   'POST /pictures': ['Uploads a picture for a text, a person or a course'],
   'GET /pictures/{key}': ['Sends a picture to whoever knows its key'],
   // School
   'GET /school': ['Faculties with their departments and classes, and the terms'],
-  'POST /faculties': ['Adds a faculty'], 'PATCH /faculties/{id}': ['Renames a faculty'], 'DELETE /faculties/{id}': ['Deletes a faculty without departments'],
-  'POST /departments': ['Adds a department'], 'PATCH /departments/{id}': ['Renames a department'], 'DELETE /departments/{id}': ['Deletes a department that nobody uses'],
-  'POST /classes': ['Adds a class'], 'PATCH /classes/{id}': ['Changes the year or section of a class'], 'DELETE /classes/{id}': ['Deletes an empty class'],
-  'POST /terms': ['Adds a term'], 'PATCH /terms/{id}': ['Changes the name or the dates of a term'], 'DELETE /terms/{id}': ['Deletes a term without courses'], 'POST /terms/{id}/current': ['Starts a term. The one before ends'],
+  'POST /faculties': ['Adds a faculty'],
+  'PATCH /faculties/{id}': ['Renames a faculty'],
+  'DELETE /faculties/{id}': ['Deletes a faculty without departments'],
+  'POST /departments': ['Adds a department'],
+  'PATCH /departments/{id}': ['Renames a department'],
+  'DELETE /departments/{id}': ['Deletes a department that nobody uses'],
+  'POST /classes': ['Adds a class'],
+  'PATCH /classes/{id}': ['Changes the year or section of a class'],
+  'DELETE /classes/{id}': ['Deletes an empty class'],
+  'POST /terms': ['Adds a term'],
+  'PATCH /terms/{id}': ['Changes the name or the dates of a term'],
+  'DELETE /terms/{id}': ['Deletes a term without courses'],
+  'POST /terms/{id}/current': ['Starts a term. The one before ends'],
   'GET /backups': ['The backups, whether the last one worked, and how much room the disk has'],
   'POST /backups': ['Makes a backup right now'],
   'GET /settings': ['Name of the school, time zone, letter grades and maintenance'],
@@ -167,6 +211,7 @@ export const API_TEXTS: Record<string, Text> = {
   'GET /chats': ['Your own talks with the assistant', 'Yourself'],
   'GET /chats/{id}': ['One of your talks', 'Yourself'],
   'DELETE /chats/{id}': ['Deletes one of your talks', 'Yourself'],
+  'POST /assistant/explanation': ['Writes why the answer of a question is right. Nothing is saved'],
   'POST /chats/say': ['Asks the assistant. The answer comes as lines of JSON while it is written', TEACH],
   'GET /courses/{id}/sources': ['What the assistant can read in a course', TEACH],
   'POST /courses/{id}/sources': ['Gives the assistant a text', TEACH],
@@ -180,5 +225,9 @@ export const API_TEXTS: Record<string, Text> = {
 
 /** Uploads arrive as a form and not as JSON. The value is the name of the field. */
 export const UPLOADS: Record<string, string> = {
-  'POST /pictures': 'picture', 'POST /courses/{id}/pictures': 'files', 'POST /weeks/{id}/files': 'files', 'POST /work/{id}/submission/files': 'files', 'POST /courses/{id}/sources/file': 'file'
+  'POST /pictures': 'picture',
+  'POST /courses/{id}/pictures': 'files',
+  'POST /weeks/{id}/files': 'files',
+  'POST /work/{id}/submission/files': 'files',
+  'POST /courses/{id}/sources/file': 'file'
 };

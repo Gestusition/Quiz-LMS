@@ -1,9 +1,9 @@
 /* The only style sheet. It loads Tailwind and names the colours, sizes and movements that the classes use. */
-@import "tailwindcss";
-@import "tw-animate-css";
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/geist-mono";
-@import "katex/dist/katex.min.css";
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import 'katex/dist/katex.min.css';
 
 @custom-variant dark (&:is(.dark *));
 /* Short names for the states that the components write into their attributes. */
@@ -85,8 +85,8 @@
 }
 
 @theme inline {
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-soft: var(--soft);
@@ -133,18 +133,36 @@
   --animate-pop: pop 480ms var(--ease-spring);
   --animate-think: think 1.2s ease-in-out infinite;
   @keyframes pop {
-    30% { transform: scale(0.8); }
-    65% { transform: scale(1.14); }
+    30% {
+      transform: scale(0.8);
+    }
+    65% {
+      transform: scale(1.14);
+    }
   }
   @keyframes think {
-    50% { opacity: 0.25; transform: translateY(-2px); }
+    50% {
+      opacity: 0.25;
+      transform: translateY(-2px);
+    }
   }
 }
 
 @layer base {
-  * { @apply border-border outline-ring/60; }
-  html { @apply h-full; }
-  body { @apply h-full bg-background font-sans text-[15px] leading-5 text-foreground tabular-nums antialiased md:text-ui; }
-  #root { @apply isolate h-full; }
-  button:not(:disabled), [role="button"]:not(:disabled) { @apply cursor-pointer; }
+  * {
+    @apply border-border outline-ring/60;
+  }
+  html {
+    @apply h-full;
+  }
+  body {
+    @apply h-full bg-background font-sans text-[15px] leading-5 text-foreground tabular-nums antialiased md:text-ui;
+  }
+  #root {
+    @apply isolate h-full;
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    @apply cursor-pointer;
+  }
 }

@@ -8,8 +8,13 @@ import { needsSetup, setupKey, tidyPeople } from './modules/identity';
 import { freeSpace, getSettings, sweepPictures, tidyLog } from './modules/platform';
 
 // One broken request must not take the exams of everybody else with it.
-process.on('unhandledRejection', error => { report('a task in the background', error); });
-process.on('uncaughtException', error => { report('the server', error); setTimeout(() => process.exit(1), 2_000); });
+process.on('unhandledRejection', error => {
+  report('a task in the background', error);
+});
+process.on('uncaughtException', error => {
+  report('the server', error);
+  setTimeout(() => process.exit(1), 2_000);
+});
 
 if (await needsUpdate()) {
   if (config.backupDir && process.env.SKIP_BACKUP !== 'true') {
@@ -44,7 +49,8 @@ const timers = [
   every(10 * MINUTE, 'the backup', async () => backUpAtNight((await getSettings()).timeZone)),
   every(HOUR, 'looking at the disk', async () => {
     const { free } = await freeSpace();
-    if (free < config.minFreeBytes * 3) await alert('disk', `Only ${Math.round(free / 1e6)} MB are free on the disk.`); else calm('disk');
+    if (free < config.minFreeBytes * 3) await alert('disk', `Only ${Math.round(free / 1e6)} MB are free on the disk.`);
+    else calm('disk');
   }),
   // Pictures that were taken out of their text again, sessions that are over, and very old entries of the log.
   every(24 * HOUR, 'cleaning up', () => Promise.all([sweepPictures(), tidyPeople(), tidyLog()]))

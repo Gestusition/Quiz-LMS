@@ -3,15 +3,34 @@ import { questionContent, type QuestionContent } from '../../shared/questions';
 import { grade, penaltyFor, readNumber, shareRight } from './grading';
 
 const make = (content: unknown): QuestionContent => questionContent.parse(content);
-const choice = make({ kind: 'choice', right: 'b', options: [{ id: 'a', text: '1' }, { id: 'b', text: '2' }] });
+const choice = make({
+  kind: 'choice',
+  right: 'b',
+  options: [
+    { id: 'a', text: '1' },
+    { id: 'b', text: '2' }
+  ]
+});
 
 describe('readNumber', () => {
-  test.each([['1.5', 1.5], ['1,5', 1.5], [' -3e-4 ', -3e-4], ['.5', 0.5], ['1/2', 0.5], ['−2', -2], ['1,5/3', 0.5], ['+7', 7]])('%s is a number', (text, value) => {
+  test.each([
+    ['1.5', 1.5],
+    ['1,5', 1.5],
+    [' -3e-4 ', -3e-4],
+    ['.5', 0.5],
+    ['1/2', 0.5],
+    ['−2', -2],
+    ['1,5/3', 0.5],
+    ['+7', 7]
+  ])('%s is a number', (text, value) => {
     expect(readNumber(text)).toBeCloseTo(value, 12);
   });
-  test.each(['1 elephant', '', '1.2.3', '1/0', '1/2/3', '1,234.5', 'NaN', 'Infinity', '0x10', '--1'])('"%s" is not', text => {
-    expect(readNumber(text)).toBeNaN();
-  });
+  test.each(['1 elephant', '', '1.2.3', '1/0', '1/2/3', '1,234.5', 'NaN', 'Infinity', '0x10', '--1'])(
+    '"%s" is not',
+    text => {
+      expect(readNumber(text)).toBeNaN();
+    }
+  );
 });
 
 describe('numbers', () => {
@@ -43,7 +62,11 @@ describe('text', () => {
 });
 
 describe('choices', () => {
-  const question = make({ kind: 'choices', right: ['a', 'b'], options: ['a', 'b', 'c', 'd'].map(id => ({ id, text: id })) });
+  const question = make({
+    kind: 'choices',
+    right: ['a', 'b'],
+    options: ['a', 'b', 'c', 'd'].map(id => ({ id, text: id }))
+  });
   test('picking everything gives nothing', () => {
     expect(grade(question, ['a', 'b', 'c', 'd'], 4)).toBe(0);
     expect(grade(question, ['a', 'b'], 4)).toBe(4);
@@ -57,13 +80,35 @@ test('order, table and parts give a share of the points', () => {
   const order = make({ kind: 'order', items: ['a', 'b', 'c', 'd'].map(id => ({ id, text: id })) });
   expect(grade(order, ['a', 'b', 'd', 'c'], 4)).toBe(2);
   const table = make({
-    kind: 'table', columns: [{ id: 'x', label: 'x' }, { id: 'y', label: 'y' }], rows: 2, given: { '0:x': '1' },
-    blanks: { '0:y': { kind: 'number', value: 1 }, '1:x': { kind: 'number', value: 1.5, tolerance: 0.01 }, '1:y': { kind: 'text', accept: ['yes'] } }
+    kind: 'table',
+    columns: [
+      { id: 'x', label: 'x' },
+      { id: 'y', label: 'y' }
+    ],
+    rows: 2,
+    given: { '0:x': '1' },
+    blanks: {
+      '0:y': { kind: 'number', value: 1 },
+      '1:x': { kind: 'number', value: 1.5, tolerance: 0.01 },
+      '1:y': { kind: 'text', accept: ['yes'] }
+    }
   });
   expect(grade(table, { '0:y': '1', '1:x': '1,5', '1:y': 'no' }, 3)).toBe(2);
-  const parts = make({ kind: 'parts', parts: [{ id: 'p', label: 'a', blank: { kind: 'number', value: 2 } }, { id: 'q', label: 'b', blank: { kind: 'text', accept: ['x'] } }] });
+  const parts = make({
+    kind: 'parts',
+    parts: [
+      { id: 'p', label: 'a', blank: { kind: 'number', value: 2 } },
+      { id: 'q', label: 'b', blank: { kind: 'text', accept: ['x'] } }
+    ]
+  });
   expect(grade(parts, { p: '2', q: '' }, 1)).toBe(0.5);
-  const weighted = make({ kind: 'parts', parts: [{ id: 'p', label: 'a', weight: 3, blank: { kind: 'number', value: 2 } }, { id: 'q', label: 'b', blank: { kind: 'text', accept: ['x'] } }] });
+  const weighted = make({
+    kind: 'parts',
+    parts: [
+      { id: 'p', label: 'a', weight: 3, blank: { kind: 'number', value: 2 } },
+      { id: 'q', label: 'b', blank: { kind: 'text', accept: ['x'] } }
+    ]
+  });
   expect(grade(weighted, { p: '2', q: 'no' }, 4)).toBe(3);
 });
 
@@ -73,7 +118,12 @@ test('a wrong guess costs points, an empty answer does not', () => {
   expect(grade(choice, 'b', 4, 0.25)).toBe(4);
   // The penalty of a quiz is for guesses. One that belongs to the question always counts.
   const number = make({ kind: 'number', value: 1 });
-  expect([penaltyFor(choice, null, 0.25), penaltyFor(number, null, 0.25), penaltyFor(number, 0.5, 0.25), penaltyFor(choice, 0, 0.25)]).toEqual([0.25, 0, 0.5, 0]);
+  expect([
+    penaltyFor(choice, null, 0.25),
+    penaltyFor(number, null, 0.25),
+    penaltyFor(number, 0.5, 0.25),
+    penaltyFor(choice, 0, 0.25)
+  ]).toEqual([0.25, 0, 0.5, 0]);
   expect(grade(number, '2', 4, 0.5)).toBe(-2);
 });
 
@@ -89,9 +139,30 @@ test('an answer of the wrong shape is wrong and does not stop the server', () =>
 
 test('questions that cannot be answered are refused', () => {
   const bad = [
-    { kind: 'choice', right: 'z', options: [{ id: 'a', text: '1' }, { id: 'b', text: '2' }] },
-    { kind: 'choice', right: 'a', options: [{ id: 'a', text: '1' }, { id: 'a', text: '2' }] },
-    { kind: 'choice', right: 'a', options: [{ id: 'a', text: 'same' }, { id: 'b', text: ' same ' }] },
+    {
+      kind: 'choice',
+      right: 'z',
+      options: [
+        { id: 'a', text: '1' },
+        { id: 'b', text: '2' }
+      ]
+    },
+    {
+      kind: 'choice',
+      right: 'a',
+      options: [
+        { id: 'a', text: '1' },
+        { id: 'a', text: '2' }
+      ]
+    },
+    {
+      kind: 'choice',
+      right: 'a',
+      options: [
+        { id: 'a', text: 'same' },
+        { id: 'b', text: ' same ' }
+      ]
+    },
     { kind: 'table', columns: [{ id: 'x', label: 'x' }], rows: 1, blanks: {} },
     { kind: 'table', columns: [{ id: 'x', label: 'x' }], rows: 1, blanks: { '5:x': { kind: 'number', value: 1 } } }
   ];

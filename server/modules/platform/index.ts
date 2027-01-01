@@ -1,5 +1,5 @@
 /** What every other part stands on: settings of the school, its structure, the log, and stored files and pictures. */
-export { activityRoutes, record, tidyLog } from './activity';
+export { activityRoutes, record, recordFailedSignIn, tidyLog } from './activity';
 export type { ActivityPage } from './activity';
 export { ownPicture, pictureKey, pictureRoutes, sweepPictures } from './pictures';
 export { schoolRoutes } from './school';

@@ -2,8 +2,12 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { useDraft } from './use-draft';
 
-beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { vi.useRealTimers(); });
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 test('saves once after the last change, and nothing when nothing changed', async () => {
@@ -19,7 +23,15 @@ test('saves once after the last change, and nothing when nothing changed', async
 
 test('a change during a save is saved right after it', async () => {
   let finish = () => {};
-  const save = vi.fn().mockImplementationOnce(() => new Promise<void>(done => { finish = done; })).mockResolvedValue(undefined);
+  const save = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise<void>(done => {
+          finish = done;
+        })
+    )
+    .mockResolvedValue(undefined);
   const { result } = renderHook(() => useDraft({ title: 'a' }, save, 100));
   act(() => result.current.change({ title: 'b' }));
   await wait(150);

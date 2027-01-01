@@ -5,7 +5,12 @@ import { db } from '../../db';
 import { threadReads } from '../../db/schema';
 
 const setUp = async () => {
-  const [teacher, one, two, stranger] = await Promise.all([signedIn('teacher'), signedIn('student'), signedIn('student'), signedIn('student')]);
+  const [teacher, one, two, stranger] = await Promise.all([
+    signedIn('teacher'),
+    signedIn('student'),
+    signedIn('student'),
+    signedIn('student')
+  ]);
   const { id } = await course({ teacher: teacher.user, students: [one.user, two.user] });
   return { teacher, one, two, stranger, id };
 };
@@ -16,7 +21,9 @@ test('news reach the course, count as unread once, and only teachers write them'
   const news = { kind: 'news', courseId: id, title: 'No lecture on Friday', body: 'See you on **Monday**.' };
   expect((await one.post('/threads', news)).status).toBe(403);
   const made = (await teacher.post('/threads', news)).body;
-  expect([await waiting(one), await waiting(two), await waiting(stranger), await waiting(teacher)]).toEqual([1, 1, 0, 0]);
+  expect([await waiting(one), await waiting(two), await waiting(stranger), await waiting(teacher)]).toEqual([
+    1, 1, 0, 0
+  ]);
   expect((await stranger.get(`/threads/${made.id}`)).status).toBe(404);
   await one.post(`/threads/${made.id}/read`);
   expect(await waiting(one)).toBe(0);
@@ -28,19 +35,37 @@ test('news reach the course, count as unread once, and only teachers write them'
 
 test('a private question is for the teachers and its author alone', async () => {
   const { teacher, one, two, id } = await setUp();
-  const made = (await one.post('/threads', { kind: 'question', courseId: id, title: 'My grade', body: 'Could you look again?', private: true })).body;
+  const made = (
+    await one.post('/threads', {
+      kind: 'question',
+      courseId: id,
+      title: 'My grade',
+      body: 'Could you look again?',
+      private: true
+    })
+  ).body;
   expect((await two.get(`/threads/${made.id}`)).status).toBe(404);
   expect((await two.get(`/inbox?courseId=${id}`)).body.items).toHaveLength(0);
   expect((await two.post(`/threads/${made.id}/posts`, { body: 'Hello' })).status).toBe(404);
   expect((await teacher.post(`/threads/${made.id}/posts`, { body: 'Yes.' })).status).toBe(201);
-  const letter = (await teacher.post('/threads', { kind: 'question', courseId: id, title: 'Your project', body: 'Come by.', personId: two.user.id })).body;
+  const letter = (
+    await teacher.post('/threads', {
+      kind: 'question',
+      courseId: id,
+      title: 'Your project',
+      body: 'Come by.',
+      personId: two.user.id
+    })
+  ).body;
   expect((await two.get(`/threads/${letter.id}`)).status).toBe(200);
   expect((await one.get(`/threads/${letter.id}`)).status).toBe(404);
 });
 
 test('people change and delete what they wrote, and teachers may delete the rest', async () => {
   const { teacher, one, two, id } = await setUp();
-  const made = (await one.post('/threads', { kind: 'question', courseId: id, title: 'Secant', body: 'Why two points?' })).body;
+  const made = (
+    await one.post('/threads', { kind: 'question', courseId: id, title: 'Secant', body: 'Why two points?' })
+  ).body;
   const own = made.posts[0].id;
   expect((await two.patch(`/posts/${own}`, { body: 'x' })).status).toBe(403);
   expect((await two.delete(`/posts/${own}`)).status).toBe(403);
@@ -71,7 +96,10 @@ test('somebody who cannot sign in reaches the admins, and a code answers the req
   expect((await outside.post('/auth/help', { login: who.number, note: 'New phone' })).status).toBe(204);
   await outside.post('/auth/help', { login: who.number, note: 'Please hurry' });
   expect((await outside.post('/auth/help', { login: 'nobody-here' })).status).toBe(204);
-  const mine = async (show: string) => (await admin.get(`/inbox?show=${show}`)).body.items.filter((item: { personId: number }) => item.personId === who.id);
+  const mine = async (show: string) =>
+    (await admin.get(`/inbox?show=${show}`)).body.items.filter(
+      (item: { personId: number }) => item.personId === who.id
+    );
   const [request] = await mine('open');
   expect(request.answers).toBe(1);
   expect((await teacher.get(`/threads/${request.id}`)).status).toBe(404);

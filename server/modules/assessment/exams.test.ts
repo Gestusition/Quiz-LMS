@@ -8,10 +8,23 @@ import { closeExpired } from './attempts';
 import { gradeSoFar } from './grades';
 
 const option = (id: string) => ({ id, text: `Option ${id}`, note: `secret note ${id}` });
-const CHOICE = { prompt: 'Pick b', points: 4, content: { kind: 'choice', right: 'b', options: ['a', 'b', 'c', 'd'].map(option) }, explanation: 'secret explanation' };
+const CHOICE = {
+  prompt: 'Pick b',
+  points: 4,
+  content: { kind: 'choice', right: 'b', options: ['a', 'b', 'c', 'd'].map(option) },
+  explanation: 'secret explanation'
+};
 const NUMBER = { prompt: 'One?', points: 2, content: { kind: 'number', value: 1 } };
-const ORDER = { prompt: 'Sort', points: 4, content: { kind: 'order', items: ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, text: `Step ${id}` })) } };
-const ESSAY = { prompt: 'Why?', points: 5, content: { kind: 'essay', key: 'secret key', rubric: [{ id: 'r', label: 'A reason', points: 2 }] } };
+const ORDER = {
+  prompt: 'Sort',
+  points: 4,
+  content: { kind: 'order', items: ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, text: `Step ${id}` })) }
+};
+const ESSAY = {
+  prompt: 'Why?',
+  points: 5,
+  content: { kind: 'essay', key: 'secret key', rubric: [{ id: 'r', label: 'A reason', points: 2 }] }
+};
 const minutes = (count: number) => new Date(Date.now() + count * 60_000).toISOString();
 
 /** A published quiz with these questions, its teacher and a student. */
@@ -21,7 +34,9 @@ async function exam(list: object[], settings: Record<string, unknown> = {}, body
   const { id } = (await teacher.post(`/courses/${courseId}/work`, { kind: 'quiz', title: 'Midterm', ...body })).body;
   const made = [];
   for (const question of list) made.push((await teacher.post(`/courses/${courseId}/questions`, question)).body);
-  const put = await teacher.put(`/work/${id}/questions`, { questions: made.map(question => ({ id: question.id, points: question.points })) });
+  const put = await teacher.put(`/work/${id}/questions`, {
+    questions: made.map(question => ({ id: question.id, points: question.points }))
+  });
   if (put.status !== 200) throw new Error(JSON.stringify(put.body));
   await teacher.patch(`/work/${id}`, { quiz: { mixQuestions: false, results: 'at_once', ...settings } });
   const published = await teacher.post(`/work/${id}/publish`);
@@ -33,24 +48,36 @@ const begin = async (student: Browser, id: number) => {
   if (answer.status !== 201) throw new Error(JSON.stringify(answer.body));
   return answer.body.id as number;
 };
-const join = async (courseId: number, count = 1) => Promise.all(Array.from({ length: count }, async () => {
-  const student = await signedIn('student');
-  await db.insert(courseMembers).values({ courseId, userId: student.user.id, role: 'student' });
-  return student;
-}));
+const join = async (courseId: number, count = 1) =>
+  Promise.all(
+    Array.from({ length: count }, async () => {
+      const student = await signedIn('student');
+      await db.insert(courseMembers).values({ courseId, userId: student.user.id, role: 'student' });
+      return student;
+    })
+  );
 /** Moves the end of an attempt into the past, as if the time had gone by. */
-const runOut = (attemptId: number, secondsAgo: number) => db.update(attempts).set({ endsAt: new Date(Date.now() - secondsAgo * 1000) }).where(eq(attempts.id, attemptId));
+const runOut = (attemptId: number, secondsAgo: number) =>
+  db
+    .update(attempts)
+    .set({ endsAt: new Date(Date.now() - secondsAgo * 1000) })
+    .where(eq(attempts.id, attemptId));
 
 describe('during an exam', () => {
   test('answers survive a closed page: they are saved one by one', async () => {
     const { student, id } = await exam([CHOICE, NUMBER]);
     const attempt = await begin(student, id);
     expect((await student.put(`/attempts/${attempt}/items/1`, { answer: 'b' })).status).toBe(200);
-    expect((await student.put(`/attempts/${attempt}/items/2`, { answer: '1', flagged: true })).body.savedAt).toBeString();
+    expect(
+      (await student.put(`/attempts/${attempt}/items/2`, { answer: '1', flagged: true })).body.savedAt
+    ).toBeString();
     // The same person comes back on another device and goes on with the same attempt.
     expect(await begin(student, id)).toBe(attempt);
     const { items } = (await student.get(`/attempts/${attempt}`)).body;
-    expect(items.map((item: any) => [item.answer, item.flagged])).toEqual([['b', false], ['1', true]]);
+    expect(items.map((item: any) => [item.answer, item.flagged])).toEqual([
+      ['b', false],
+      ['1', true]
+    ]);
   });
 
   test('nothing that the browser receives gives an answer away', async () => {
@@ -58,7 +85,8 @@ describe('during an exam', () => {
     const attempt = await begin(student, id);
     for (const path of [`/attempts/${attempt}`, `/work/${id}`]) {
       const text = JSON.stringify((await student.get(path)).body);
-      for (const secret of ['secret', '"right"', '"value"', '"tolerance"', 'rubric":[{']) expect(text).not.toContain(secret);
+      for (const secret of ['secret', '"right"', '"value"', '"tolerance"', 'rubric":[{'])
+        expect(text).not.toContain(secret);
     }
   });
 
@@ -79,11 +107,16 @@ describe('during an exam', () => {
   test('questions and options are mixed for every student when the teacher wants it', async () => {
     const many = Array.from({ length: 8 }, (_, index) => ({ ...CHOICE, prompt: `Question ${index}` }));
     const { courseId, id } = await exam(many, { mixQuestions: true });
-    const orders = await Promise.all((await join(courseId, 6)).map(async student => {
-      const { items } = (await student.get(`/attempts/${await begin(student, id)}`)).body;
-      expect(items.map((item: any) => item.prompt).sort()).toEqual(many.map(question => question.prompt));
-      return [items.map((item: any) => item.prompt).join(), items.map((item: any) => item.content.options.map((o: any) => o.id).join('')).join()];
-    }));
+    const orders = await Promise.all(
+      (await join(courseId, 6)).map(async student => {
+        const { items } = (await student.get(`/attempts/${await begin(student, id)}`)).body;
+        expect(items.map((item: any) => item.prompt).sort()).toEqual(many.map(question => question.prompt));
+        return [
+          items.map((item: any) => item.prompt).join(),
+          items.map((item: any) => item.content.options.map((o: any) => o.id).join('')).join()
+        ];
+      })
+    );
     expect(new Set(orders.map(order => order[0])).size).toBeGreaterThan(3);
     expect(new Set(orders.map(order => order[1])).size).toBeGreaterThan(3);
   });
@@ -104,9 +137,18 @@ describe('during an exam', () => {
   });
 
   test('changing a question does not touch an exam that runs', async () => {
-    const { student, teacher, id, questions: [question] } = await exam([CHOICE]);
+    const {
+      student,
+      teacher,
+      id,
+      questions: [question]
+    } = await exam([CHOICE]);
     const attempt = await begin(student, id);
-    await teacher.put(`/questions/${question.id}`, { ...CHOICE, prompt: 'Something else', content: { ...CHOICE.content, right: 'a' } });
+    await teacher.put(`/questions/${question.id}`, {
+      ...CHOICE,
+      prompt: 'Something else',
+      content: { ...CHOICE.content, right: 'a' }
+    });
     await student.put(`/attempts/${attempt}/items/1`, { answer: 'b' });
     await student.post(`/attempts/${attempt}/hand-in`);
     const { body } = await student.get(`/attempts/${attempt}`);
@@ -115,7 +157,12 @@ describe('during an exam', () => {
   });
 
   test('the list of questions is fixed once somebody has started, and a used quiz stays', async () => {
-    const { student, teacher, id, questions: [question] } = await exam([CHOICE]);
+    const {
+      student,
+      teacher,
+      id,
+      questions: [question]
+    } = await exam([CHOICE]);
     await begin(student, id);
     expect((await teacher.put(`/work/${id}/questions`, { questions: [] })).status).toBe(409);
     expect((await teacher.delete(`/work/${id}`)).status).toBe(409);
@@ -174,12 +221,13 @@ describe('time', () => {
     const { student, teacher, courseId, id } = await exam([CHOICE], { minutes: 30 });
     const [other] = await join(courseId);
     const [first, second] = [await begin(student, id), await begin(other!, id)];
-    const end = async (browser: Browser, attempt: number) => Date.parse((await browser.post(`/attempts/${attempt}/ping`)).body.endsAt);
+    const end = async (browser: Browser, attempt: number) =>
+      Date.parse((await browser.post(`/attempts/${attempt}/ping`)).body.endsAt);
     const before = [await end(student, first), await end(other!, second)];
     await teacher.post(`/work/${id}/extra-time`, { userIds: [student.user.id], minutes: 10 });
     await teacher.post(`/work/${id}/extra-time`, { userIds: null, minutes: 5 });
-    expect((await end(student, first) - before[0]!) / 60_000).toBeCloseTo(15, 1);
-    expect((await end(other!, second) - before[1]!) / 60_000).toBeCloseTo(5, 1);
+    expect(((await end(student, first)) - before[0]!) / 60_000).toBeCloseTo(15, 1);
+    expect(((await end(other!, second)) - before[1]!) / 60_000).toBeCloseTo(5, 1);
   });
 
   test('a quiz cannot be started before it opens, after it closes, or more often than allowed', async () => {
@@ -188,14 +236,19 @@ describe('time', () => {
     const once = await exam([CHOICE], { tries: 1 });
     await once.student.post(`/attempts/${await begin(once.student, once.id)}/hand-in`);
     expect((await once.student.post(`/work/${once.id}/attempts`)).status).toBe(409);
-    await once.teacher.patch(`/work/${once.id}`, { closesAt: new Date(Date.now() - 1000).toISOString(), quiz: { tries: 3 } });
+    await once.teacher.patch(`/work/${once.id}`, {
+      closesAt: new Date(Date.now() - 1000).toISOString(),
+      quiz: { tries: 3 }
+    });
     expect((await once.student.post(`/work/${once.id}/attempts`)).body.error.message).toContain('closed');
   });
 
   test('times need a time zone', async () => {
     const { teacher, id } = await exam([CHOICE]);
     expect((await teacher.patch(`/work/${id}`, { opensAt: '2027-01-15T14:00' })).status).toBe(400);
-    expect((await teacher.patch(`/work/${id}`, { opensAt: '2027-01-15T14:00:00+03:00' })).body.opensAt).toBe('2027-01-15T11:00:00.000Z');
+    expect((await teacher.patch(`/work/${id}`, { opensAt: '2027-01-15T14:00:00+03:00' })).body.opensAt).toBe(
+      '2027-01-15T11:00:00.000Z'
+    );
   });
 });
 
@@ -227,7 +280,12 @@ describe('results', () => {
   });
 
   test('an essay waits for the teacher, and the score appears after the last one', async () => {
-    const { student, teacher, id, questions: [, essay] } = await exam([CHOICE, ESSAY]);
+    const {
+      student,
+      teacher,
+      id,
+      questions: [, essay]
+    } = await exam([CHOICE, ESSAY]);
     const attempt = await begin(student, id);
     await student.put(`/attempts/${attempt}/items/1`, { answer: 'b' });
     await student.put(`/attempts/${attempt}/items/2`, { answer: 'Because the slope is zero.' });
@@ -248,7 +306,13 @@ describe('results', () => {
   });
 
   test('correcting the key grades everybody again, except what a teacher graded by hand', async () => {
-    const { student, teacher, courseId, id, questions: [question] } = await exam([CHOICE]);
+    const {
+      student,
+      teacher,
+      courseId,
+      id,
+      questions: [question]
+    } = await exam([CHOICE]);
     const [other] = await join(courseId);
     const ids: number[] = [];
     for (const browser of [student, other!]) {
@@ -306,14 +370,27 @@ test('the live view shows who writes, who is gone and who has not started, witho
   const [gone, done, never] = await join(courseId, 3);
   const attempt = await begin(student, id);
   await student.put(`/attempts/${attempt}/items/1`, { answer: 'b' });
-  await db.update(attempts).set({ lastSeenAt: new Date(Date.now() - 4 * 60_000) }).where(eq(attempts.id, await begin(gone!, id)));
+  await db
+    .update(attempts)
+    .set({ lastSeenAt: new Date(Date.now() - 4 * 60_000) })
+    .where(eq(attempts.id, await begin(gone!, id)));
   await done!.post(`/attempts/${await begin(done!, id)}/hand-in`);
   const { body } = await teacher.get(`/work/${id}/live`);
   const states = Object.fromEntries(body.people.map((row: any) => [row.userId, row.state]));
-  expect(states).toEqual({ [student.user.id]: 'writing', [gone!.user.id]: 'lost', [done!.user.id]: 'handed_in', [never!.user.id]: 'not_started' });
+  expect(states).toEqual({
+    [student.user.id]: 'writing',
+    [gone!.user.id]: 'lost',
+    [done!.user.id]: 'handed_in',
+    [never!.user.id]: 'not_started'
+  });
   expect(body.people.find((row: any) => row.userId === student.user.id).answered).toBe(1);
   expect(Object.keys(body.people[0])).not.toContain('answer');
-  expect((await teacher.get('/my/today')).body.running[0]).toMatchObject({ writing: 1, handedIn: 1, notStarted: 1, lost: [gone!.user.name] });
+  expect((await teacher.get('/my/today')).body.running[0]).toMatchObject({
+    writing: 1,
+    handedIn: 1,
+    notStarted: 1,
+    lost: [gone!.user.name]
+  });
 });
 
 test('a quiz with a Safe Exam Browser key opens nowhere else', async () => {
@@ -322,14 +399,30 @@ test('a quiz with a Safe Exam Browser key opens nowhere else', async () => {
   expect((await student.post(`/work/${id}/attempts`)).body.error.code).toBe('seb');
   expect(JSON.stringify((await student.get(`/work/${id}`)).body)).not.toContain(key);
   const url = `http://exam.example/api/work/${id}/attempts`;
-  const hash = createHash('sha256').update(url + key).digest('hex');
-  expect((await student.send('POST', `/work/${id}/attempts`, undefined, { Host: 'exam.example', 'X-SafeExamBrowser-ConfigKeyHash': hash })).status).toBe(201);
+  const hash = createHash('sha256')
+    .update(url + key)
+    .digest('hex');
+  expect(
+    (
+      await student.send('POST', `/work/${id}/attempts`, undefined, {
+        Host: 'exam.example',
+        'X-SafeExamBrowser-ConfigKeyHash': hash
+      })
+    ).status
+  ).toBe(201);
 });
 
 test('on Mac and iPad, Safe Exam Browser proves itself through the page', async () => {
   const key = 'b'.repeat(64);
   const { student, id } = await exam([CHOICE], { sebKey: key });
-  const proof = (page: string, sign = page) => student.send('POST', `/work/${id}/attempts`, undefined, { Host: 'exam.example', 'X-Seb-Page': page, 'X-Seb-Hash': createHash('sha256').update(sign + key).digest('hex') });
+  const proof = (page: string, sign = page) =>
+    student.send('POST', `/work/${id}/attempts`, undefined, {
+      Host: 'exam.example',
+      'X-Seb-Page': page,
+      'X-Seb-Hash': createHash('sha256')
+        .update(sign + key)
+        .digest('hex')
+    });
   // A page of somebody else, and a hash for another page
   expect((await proof('https://evil.example/')).status).toBe(403);
   expect((await proof('https://exam.example/work/1', 'https://exam.example/')).status).toBe(403);
@@ -340,18 +433,31 @@ describe('worksheets', () => {
   const sheet = async (body: Record<string, unknown> = {}, worksheet: Record<string, unknown> = {}) => {
     const [teacher, student] = [await signedIn('teacher'), await signedIn('student')];
     const { id: courseId } = await course({ teacher: teacher.user, students: [student.user] });
-    const { id } = (await teacher.post(`/courses/${courseId}/work`, { kind: 'worksheet', title: 'Convergence', closesAt: minutes(60), ...body })).body;
+    const { id } = (
+      await teacher.post(`/courses/${courseId}/work`, {
+        kind: 'worksheet',
+        title: 'Convergence',
+        closesAt: minutes(60),
+        ...body
+      })
+    ).body;
     await teacher.patch(`/work/${id}`, { worksheet });
     await teacher.post(`/work/${id}/publish`);
     return { teacher, student, courseId, id };
   };
-  const file = () => { const form = new FormData(); form.append('files', new File(['my work'], 'work.pdf')); return form; };
+  const file = () => {
+    const form = new FormData();
+    form.append('files', new File(['my work'], 'work.pdf'));
+    return form;
+  };
 
   test('a teacher sees files only after they are handed in, and classmates never do', async () => {
     const { teacher, student, courseId, id } = await sheet();
     const [classmate] = await join(courseId);
     expect((await student.post(`/work/${id}/submission/hand-in`)).status).toBe(400);
-    const { files: [stored] } = (await student.post(`/work/${id}/submission/files`, file())).body;
+    const {
+      files: [stored]
+    } = (await student.post(`/work/${id}/submission/files`, file())).body;
     expect((await teacher.get(`/files/${stored.id}`)).status).toBe(404);
     expect((await student.post(`/work/${id}/submission/hand-in`)).body.daysLate).toBe(0);
     expect((await teacher.get(`/files/${stored.id}`)).body).toBe('my work');
@@ -365,7 +471,9 @@ describe('worksheets', () => {
     await student.put(`/work/${id}/submission`, { text: 'My answer' });
     const { body } = await student.post(`/work/${id}/submission/hand-in`);
     expect((await teacher.put(`/submissions/${body.id}/points`, { given: 11 })).status).toBe(400);
-    expect((await teacher.put(`/submissions/${body.id}/points`, { given: 8.5, comment: 'Clean work' })).status).toBe(204);
+    expect((await teacher.put(`/submissions/${body.id}/points`, { given: 8.5, comment: 'Clean work' })).status).toBe(
+      204
+    );
     const seen = (await student.get(`/work/${id}`)).body;
     expect(seen.submission).toMatchObject({ given: 8.5, comment: 'Clean work' });
     expect(seen.mine).toMatchObject({ state: 'graded', given: 8.5 });
@@ -389,17 +497,48 @@ describe('worksheets', () => {
 
 describe('grades', () => {
   test('weights, missing groups and letters', () => {
-    const groups = [{ id: 1, name: 'Midterm', weight: 40 }, { id: 2, name: 'Final', weight: 60 }];
-    expect(gradeSoFar([{ points: 50, given: 40, gradeGroupId: 1 }, { points: 100, given: null, gradeGroupId: 2 }], groups)).toBe(80);
-    expect(gradeSoFar([{ points: 50, given: 40, gradeGroupId: 1 }, { points: 100, given: 50, gradeGroupId: 2 }], groups)).toBe(62);
-    expect(gradeSoFar([{ points: 10, given: 5, gradeGroupId: null }, { points: 30, given: 30, gradeGroupId: null }], [])).toBe(87.5);
+    const groups = [
+      { id: 1, name: 'Midterm', weight: 40 },
+      { id: 2, name: 'Final', weight: 60 }
+    ];
+    expect(
+      gradeSoFar(
+        [
+          { points: 50, given: 40, gradeGroupId: 1 },
+          { points: 100, given: null, gradeGroupId: 2 }
+        ],
+        groups
+      )
+    ).toBe(80);
+    expect(
+      gradeSoFar(
+        [
+          { points: 50, given: 40, gradeGroupId: 1 },
+          { points: 100, given: 50, gradeGroupId: 2 }
+        ],
+        groups
+      )
+    ).toBe(62);
+    expect(
+      gradeSoFar(
+        [
+          { points: 10, given: 5, gradeGroupId: null },
+          { points: 30, given: 30, gradeGroupId: null }
+        ],
+        []
+      )
+    ).toBe(87.5);
     expect(gradeSoFar([], groups)).toBeNull();
   });
 
   test('the student and the gradebook of the teacher agree', async () => {
     const { student, teacher, courseId, id } = await exam([CHOICE], {}, { closesAt: minutes(30) });
-    const groups = (await teacher.put(`/courses/${courseId}/grade-groups`, { groups: [{ name: 'Exams', weight: 100 }] })).body;
-    expect((await teacher.put(`/courses/${courseId}/grade-groups`, { groups: [{ name: 'Exams', weight: 90 }] })).status).toBe(400);
+    const groups = (
+      await teacher.put(`/courses/${courseId}/grade-groups`, { groups: [{ name: 'Exams', weight: 100 }] })
+    ).body;
+    expect(
+      (await teacher.put(`/courses/${courseId}/grade-groups`, { groups: [{ name: 'Exams', weight: 90 }] })).status
+    ).toBe(400);
     await teacher.patch(`/work/${id}`, { gradeGroupId: groups[0].id });
     const [absent] = await join(courseId);
     const attempt = await begin(student, id);
@@ -418,7 +557,9 @@ describe('grades', () => {
 test('my work lists what is open and the lectures of today', async () => {
   const { student, teacher, courseId, id } = await exam([CHOICE], {}, { closesAt: minutes(60) });
   await teacher.post(`/courses/${courseId}/work`, { kind: 'worksheet', title: 'Draft that nobody should see' });
-  await teacher.patch(`/courses/${courseId}`, { meetings: [1, 2, 3, 4, 5, 6, 7].map(weekday => ({ weekday, startsAt: '13:30', endsAt: '15:15', room: 'B-204' })) });
+  await teacher.patch(`/courses/${courseId}`, {
+    meetings: [1, 2, 3, 4, 5, 6, 7].map(weekday => ({ weekday, startsAt: '13:30', endsAt: '15:15', room: 'B-204' }))
+  });
   const { body } = await student.get('/my/work');
   expect(body.items.map((item: any) => [item.id, item.state, item.canStart])).toEqual([[id, 'todo', true]]);
   expect(body.lectures).toHaveLength(1);
@@ -431,15 +572,18 @@ test('my work lists what is open and the lectures of today', async () => {
 test('sixty students start, answer and hand in at the same time', async () => {
   const { courseId, id } = await exam([CHOICE, NUMBER, ORDER], { mixQuestions: true, minutes: 30 });
   const students = await join(courseId, 60);
-  await Promise.all(students.map(async student => {
-    const attempt = await begin(student, id);
-    const { items } = (await student.get(`/attempts/${attempt}`)).body;
-    for (const item of items) {
-      const answer = item.content.kind === 'choice' ? 'b' : item.content.kind === 'number' ? '1' : ['a', 'b', 'c', 'd', 'e'];
-      expect((await student.put(`/attempts/${attempt}/items/${item.position}`, { answer })).status).toBe(200);
-    }
-    expect((await student.post(`/attempts/${attempt}/hand-in`)).status).toBe(204);
-  }));
+  await Promise.all(
+    students.map(async student => {
+      const attempt = await begin(student, id);
+      const { items } = (await student.get(`/attempts/${attempt}`)).body;
+      for (const item of items) {
+        const answer =
+          item.content.kind === 'choice' ? 'b' : item.content.kind === 'number' ? '1' : ['a', 'b', 'c', 'd', 'e'];
+        expect((await student.put(`/attempts/${attempt}/items/${item.position}`, { answer })).status).toBe(200);
+      }
+      expect((await student.post(`/attempts/${attempt}/hand-in`)).status).toBe(204);
+    })
+  );
   const rows = await db.select().from(attempts).where(eq(attempts.workId, id));
   expect(rows).toHaveLength(60);
   expect(rows.every(row => row.score === 10)).toBe(true);
@@ -449,17 +593,32 @@ test('a save and a hand-in at the same moment never lose each other', async () =
   const { student, id } = await exam([NUMBER], { tries: null });
   for (let i = 0; i < 15; i++) {
     const attempt = await begin(student, id);
-    const [saved] = await Promise.all([student.put(`/attempts/${attempt}/items/1`, { answer: '1' }), student.post(`/attempts/${attempt}/hand-in`)]);
-    const [item] = await db.select().from(attemptItems).where(and(eq(attemptItems.attemptId, attempt), eq(attemptItems.position, 1)));
+    const [saved] = await Promise.all([
+      student.put(`/attempts/${attempt}/items/1`, { answer: '1' }),
+      student.post(`/attempts/${attempt}/hand-in`)
+    ]);
+    const [item] = await db
+      .select()
+      .from(attemptItems)
+      .where(and(eq(attemptItems.attemptId, attempt), eq(attemptItems.position, 1)));
     // Either the answer came first and counts, or the student was told that it was too late.
     expect(item!.given).toBe(saved.status === 200 ? 2 : 0);
   }
 });
 
 test('people outside the course cannot reach its work', async () => {
-  const { id, questions: [question] } = await exam([CHOICE]);
+  const {
+    id,
+    questions: [question]
+  } = await exam([CHOICE]);
   const stranger = await signedIn('teacher');
-  for (const path of [`/work/${id}`, `/work/${id}/live`, `/work/${id}/results`, `/questions/${question.id}`, `/work/${id}/answers?questionId=${question.id}`]) {
+  for (const path of [
+    `/work/${id}`,
+    `/work/${id}/live`,
+    `/work/${id}/results`,
+    `/questions/${question.id}`,
+    `/work/${id}/answers?questionId=${question.id}`
+  ]) {
     expect((await stranger.get(path)).status).toBe(404);
   }
   await person('student');
@@ -468,7 +627,12 @@ test('people outside the course cannot reach its work', async () => {
 test('a quiz can be copied as a draft, also into another course', async () => {
   const { teacher, student, courseId, id } = await exam([CHOICE, NUMBER], { minutes: 45, penalty: 0.25 });
   const here = (await teacher.post(`/work/${id}/copy`, {})).body;
-  expect(here).toMatchObject({ title: 'Midterm (copy)', publishedAt: null, points: 6, quiz: { minutes: 45, penalty: 0.25 } });
+  expect(here).toMatchObject({
+    title: 'Midterm (copy)',
+    publishedAt: null,
+    points: 6,
+    quiz: { minutes: 45, penalty: 0.25 }
+  });
   expect(here.questions).toHaveLength(2);
   const other = await course({ teacher: teacher.user });
   const there = (await teacher.post(`/work/${id}/copy`, { courseId: other.id })).body;

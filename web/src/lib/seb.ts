@@ -2,8 +2,14 @@
  * Safe Exam Browser proves itself with a hash of the page address and its settings. On Windows it puts the hash into
  * every request. On Mac and iPad it only gives it to the page, so the page has to pass it on.
  */
-interface Seb { security?: { configKey?: string; updateKeys?: (done: () => void) => void } }
-declare global { interface Window { SafeExamBrowser?: Seb } }
+interface Seb {
+  security?: { configKey?: string; updateKeys?: (done: () => void) => void };
+}
+declare global {
+  interface Window {
+    SafeExamBrowser?: Seb;
+  }
+}
 
 const clean = () => location.href.split('#')[0]!;
 // The hash belongs to the address that was loaded, and the address changes while somebody moves through the app.
@@ -16,7 +22,14 @@ export function askSeb() {
   const asked = clean();
   return new Promise<void>(done => {
     setTimeout(done, 1500);
-    try { security.updateKeys!(() => { page = asked; done(); }); } catch { done(); }
+    try {
+      security.updateKeys!(() => {
+        page = asked;
+        done();
+      });
+    } catch {
+      done();
+    }
   });
 }
 
