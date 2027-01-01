@@ -198,7 +198,7 @@ app.use('/api', (req, res) => {
 });
 
 // SPA fallback — serve index.html for any non-API route
-app.get('*', (req, res) => {
+app.get('/{*path}', (req, res) => {
   if (!req.path.startsWith('/api')) {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
   }
