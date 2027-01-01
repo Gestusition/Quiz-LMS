@@ -1,9 +1,12 @@
+import { Image } from 'lucide-react';
 import { memo } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
+import { isPicture } from '@/lib/pictures';
 import { cn } from '@/lib/utils';
+import { Picture } from './picture';
 
 const block: Components = {
   a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer" className="text-brand underline-offset-4 hover:underline">{children}</a>,
@@ -19,9 +22,15 @@ const block: Components = {
   table: ({ children }) => <div className="mt-3 overflow-x-auto"><table className="text-[0.95em]">{children}</table></div>,
   th: ({ children }) => <th className="border-b border-input px-3 py-1.5 text-left font-medium first:pl-0">{children}</th>,
   td: ({ children }) => <td className="border-b px-3 py-1.5 first:pl-0">{children}</td>,
-  img: ({ alt }) => <span className="text-muted-foreground">[{alt}]</span>
+  img: ({ src, alt = '' }) => typeof src === 'string' && isPicture(src) ? <Picture src={src} alt={alt} /> : <span className="text-muted-foreground">[{alt || 'picture'}]</span>
 };
-const inline: Components = { ...block, p: ({ children }) => <>{children}</> };
+const inline: Components = {
+  ...block, p: ({ children }) => <>{children}</>,
+  // Lists have rows of one height, so a picture is only mentioned there.
+  img: ({ alt }) => <span className="inline-flex items-center gap-1 align-[-0.15em] text-muted-foreground"><Image aria-hidden className="size-[1em]" />{alt || 'Picture'}</span>
+};
+/** For answers to choose. The picture belongs to the button around it, so it does not open on its own. */
+const shown: Components = { ...inline, img: ({ src, alt = '' }) => typeof src === 'string' && isPicture(src) ? <img src={src} alt={alt} decoding="async" className="my-1 block max-h-52 w-auto max-w-full rounded-md bg-white" /> : <>{alt}</> };
 const plugins = { remarkPlugins: [remarkMath, remarkGfm], rehypePlugins: [[rehypeKatex, { throwOnError: false, strict: false }] as [typeof rehypeKatex, object]] };
 
 /** Text with Markdown and formulas between dollar signs. HTML inside the text is shown as text. */
@@ -32,4 +41,4 @@ export const Prose = memo(({ children, className }: { children: string; classNam
 ));
 
 /** The same in one line, for titles and answers. */
-export const Inline = memo(({ children }: { children: string }) => <Markdown {...plugins} components={inline}>{children}</Markdown>);
+export const Inline = memo(({ children, pictures }: { children: string; pictures?: boolean }) => <Markdown {...plugins} components={pictures ? shown : inline}>{children}</Markdown>);

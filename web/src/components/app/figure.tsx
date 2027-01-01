@@ -3,6 +3,7 @@ import type { Figure as FigureData } from '../../../../shared/questions';
 import { useSize } from '@/hooks/use-size';
 import { parseExpression, slope } from '@/lib/expression';
 import { cn } from '@/lib/utils';
+import { Picture } from './picture';
 
 type Plot = Extract<FigureData, { kind: 'plot' }>;
 
@@ -92,7 +93,7 @@ function PlotView({ plot, width, height }: { plot: Plot; width: number; height: 
 export function Figure({ figure, className }: { figure: FigureData; className?: string }) {
   const [ref, { width, height }] = useSize<HTMLDivElement>();
   if (figure.kind === 'image') {
-    return <img src={`/api/files/${figure.fileId}`} alt={figure.alt} className={cn('max-h-[420px] w-auto max-w-full rounded-lg shadow-[inset_0_0_0_1px_var(--border)]', className)} />;
+    return <Picture src={`/api/files/${figure.fileId}`} alt={figure.alt} className={cn('max-h-[420px] w-auto max-w-full rounded-lg shadow-[inset_0_0_0_1px_var(--border)]', className)} />;
   }
   return (
     <div

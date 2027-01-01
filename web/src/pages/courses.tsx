@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { api, client, refresh } from '@/lib/api';
 import { due, readDay, shortDay, span } from '@/lib/time';
 import type { Course, CourseList, WorkItem } from '@/lib/types';
+import { pictureUrl } from '@/lib/pictures';
 import { cn } from '@/lib/utils';
 import { useUser } from '@/lib/session';
 import { toast } from 'sonner';
@@ -107,12 +108,12 @@ function GradesTab({ grades }: { grades?: Grades }) {
 }
 
 function People({ course }: { course: Course }) {
-  const { data } = useQuery<{ id: number; name: string; role: string; number: string | null; email: string | null }[]>({ queryKey: [`/courses/${course.id}/people`] });
+  const { data } = useQuery<{ id: number; name: string; picture: string | null; role: string; number: string | null; email: string | null }[]>({ queryKey: [`/courses/${course.id}/people`] });
   if (!data) return <Loading className="px-0" />;
   return (
     <ul className="grid gap-x-8 sm:grid-cols-2 xl:grid-cols-3">
       {data.map(person => (
-        <li key={person.id} className="flex h-14 items-center gap-3 md:h-11"><Avatar name={person.name} className="md:size-6 md:text-[9.5px]" /><span className="min-w-0"><span className="block truncate font-medium">{person.name}</span>{(person.role === 'teacher' || person.number) && <span className="block truncate text-[13px] text-muted-foreground md:text-xs">{person.role === 'teacher' ? person.email ?? 'Teacher' : person.number}</span>}</span></li>
+        <li key={person.id} className="flex h-14 items-center gap-3 md:h-11"><Avatar name={person.name} picture={person.picture} className="md:size-6 md:text-[9.5px]" /><span className="min-w-0"><span className="block truncate font-medium">{person.name}</span>{(person.role === 'teacher' || person.number) && <span className="block truncate text-[13px] text-muted-foreground md:text-xs">{person.role === 'teacher' ? person.email ?? 'Teacher' : person.number}</span>}</span></li>
       ))}
     </ul>
   );
@@ -136,7 +137,7 @@ export function CoursePage() {
   return (
     <Page title={course.title} crumbs={[{ label: course.title, icon: <CourseIcon course={course} /> }]} actions={starButton} back="/courses" place={{ courseId: id }}>
       {tab === 'weeks' && <div className="relative h-[150px] overflow-hidden border-b bg-muted md:h-[212px]">
-          <DotArt art={course.art} className="absolute top-[-6%] right-[-30%] h-[165%] w-[100%] [mask-image:linear-gradient(90deg,transparent_6%,#000_46%)] md:top-[2%] md:right-[-9%] md:h-[185%] md:w-[62%]" />
+          {course.cover ? <img src={pictureUrl(course.cover)} alt="" className="absolute inset-y-0 right-0 h-full w-full object-cover [mask-image:linear-gradient(#000_20%,transparent_72%)] md:w-[64%] md:[mask-image:linear-gradient(90deg,transparent_4%,#000_56%)]" /> : <DotArt art={course.art} className="absolute top-[-6%] right-[-30%] h-[165%] w-[100%] [mask-image:linear-gradient(90deg,transparent_6%,#000_46%)] md:top-[2%] md:right-[-9%] md:h-[185%] md:w-[62%]" />}
           <div className="absolute bottom-4 left-5 md:bottom-7 md:left-8"><p className="text-[14px] text-soft md:mb-1 md:text-ui">{course.code}, {course.term.name}</p><h2 className="text-[28px] leading-9 font-medium tracking-[-0.03em] md:text-[32px] md:leading-10">{course.title}</h2></div>
         </div>}
       <div className="px-5 md:px-8">
@@ -147,7 +148,7 @@ export function CoursePage() {
         </div>
         {!course.teaches && <CheckIn id={id} />}
         {tab === 'weeks' && <dl className="mb-3 grid grid-cols-2 border-y border-input md:grid-cols-4">
-          {([['Teacher', course.teachers.length ? <><Avatar name={course.teachers[0]!.name} className="size-5 text-[8px]" /><span className="truncate">{course.teachers.map(teacher => teacher.name).join(', ')}</span></> : 'Not set'], ['Lectures', lectureTimes(course)], ['Office hours', course.officeHours || 'Ask your teacher'],
+          {([['Teacher', course.teachers.length ? <><Avatar name={course.teachers[0]!.name} picture={course.teachers[0]!.picture} className="size-5 text-[8px]" /><span className="truncate">{course.teachers.map(teacher => teacher.name).join(', ')}</span></> : 'Not set'], ['Lectures', lectureTimes(course)], ['Office hours', course.officeHours || 'Ask your teacher'],
             course.teaches ? ['Students', course.students] : ['Your grade', grades?.percent === null || !grades ? 'Nothing graded yet' : `${points(grades.percent)}, ${grades.letter} so far`]] as [string, React.ReactNode][]).map(([name, value], index) => (
             <div key={name} className={cn('min-w-0 py-3 pr-3', index % 2 && 'border-l pl-4', index > 1 && 'max-md:border-t', index > 0 && 'md:border-l md:pl-5')}><dt className="text-muted-foreground">{name}</dt><dd className="mt-0.5 flex min-w-0 items-center gap-2 font-medium">{value}</dd></div>
           ))}

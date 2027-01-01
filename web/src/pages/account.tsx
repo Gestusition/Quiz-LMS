@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Field } from '@/components/app/field';
 import { Avatar } from '@/components/app/glyphs';
+import { PicturePick } from '@/components/app/picture';
 import { Page } from '@/components/app/page';
 import { Failed, Loading } from '@/components/app/state';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,7 @@ export function Account() {
   const [email, setEmail] = useState<string | null>(null);
   const [form, setForm] = useState({ current: '', password: '' });
   const saveEmail = useMutation({ mutationFn: () => api.patch('/me', { email }), onSuccess: () => { void refresh('/me', '/session'); setEmail(null); toast.success('Saved.'); } });
+  const savePicture = useMutation({ mutationFn: (picture: string | null) => api.patch('/me', { picture }), onSuccess: () => refresh('/me', '/session', '/people', '/courses/', '/inbox', '/threads/'), onError: failure => toast.error(messageOf(failure)) });
   const savePassword = useMutation({ mutationFn: () => api.post('/auth/password', form), onSuccess: () => { setForm({ current: '', password: '' }); void refresh('/me'); toast.success('Your password is new. Other devices are signed out.'); } });
   const out = useMutation({ mutationFn: (id: number) => api.delete(`/me/devices/${id}`), onSuccess: () => refresh('/me'), onError: failure => toast.error(messageOf(failure)) });
   const fields = (failure: unknown) => failure instanceof ApiError ? failure.fields : {};
@@ -35,7 +37,7 @@ export function Account() {
   return (
     <Page title="Your account" back="/">
       <div className="mx-auto max-w-[820px] px-5 pt-6 md:px-8 md:pt-9">
-        <div className="mb-8 flex items-center gap-4"><Avatar name={me.name} className="size-14 text-[20px] md:size-14 md:text-[20px]" /><div><p className="text-[21px] leading-7 font-medium tracking-[-0.02em]">{[me.title, me.name].filter(Boolean).join(' ')}</p><p className="text-muted-foreground">{[ROLE[me.role], me.number, me.department, me.year && `class ${me.year}${me.section}`].filter(Boolean).join(', ')}{me.extraMinutes > 0 && `. You get ${me.extraMinutes} extra minutes in every quiz.`}</p></div></div>
+        <div className="mb-8 flex items-start gap-4"><Avatar name={me.name} picture={me.picture} className="size-20 text-[28px] md:size-20 md:text-[28px]" /><div><p className="text-[21px] leading-7 font-medium tracking-[-0.02em]">{[me.title, me.name].filter(Boolean).join(' ')}</p><p className="text-muted-foreground">{[ROLE[me.role], me.number, me.department, me.year && `class ${me.year}${me.section}`].filter(Boolean).join(', ')}{me.extraMinutes > 0 && `. You get ${me.extraMinutes} extra minutes in every quiz.`}</p><div className="mt-2.5 flex gap-1.5"><PicturePick square most={384} onPick={key => savePicture.mutate(key)}>{me.picture ? 'Another picture' : 'Add a picture'}</PicturePick>{me.picture && <Button variant="ghost" onClick={() => savePicture.mutate(null)}>Take it away</Button>}</div></div></div>
         <Part title="Email" text="You can sign in with it instead of your number.">
           <form className="flex items-start gap-2" onSubmit={event => { event.preventDefault(); saveEmail.mutate(); }}><Field label="Email" error={fields(saveEmail.error).email} className="min-w-0 flex-1">{props => <Input {...props} type="email" value={email ?? me.email ?? ''} onChange={event => setEmail(event.target.value)} autoComplete="email" />}</Field><Button type="submit" variant="secondary" className="mt-[27px] h-12 md:mt-[25px] md:h-9" disabled={email === null || email === (me.email ?? '') || saveEmail.isPending}>Save</Button></form>
         </Part>

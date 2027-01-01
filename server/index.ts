@@ -3,6 +3,7 @@ import { config } from './config';
 import { migrateDb, pool } from './db';
 import { closeExpired } from './modules/attempts';
 import { needsSetup, setupKey } from './modules/auth';
+import { sweepPictures } from './modules/pictures';
 
 await migrateDb();
 
@@ -14,8 +15,14 @@ const server = createApp().listen(config.port, async () => {
 // Hands in exams whose time is over, also when nobody is looking.
 const timer = setInterval(() => closeExpired().catch(error => console.error('Closing exams failed:', error.message)), 15_000);
 
+// Removes pictures that were added to a text and then taken out of it again.
+const sweep = () => sweepPictures().catch(error => console.error('Removing old pictures failed:', error.message));
+const sweeper = setInterval(sweep, 24 * 3_600_000);
+void sweep();
+
 const stop = () => {
   clearInterval(timer);
+  clearInterval(sweeper);
   server.close(async () => {
     await pool.end();
     process.exit(0);

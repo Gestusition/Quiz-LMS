@@ -11,9 +11,11 @@ import { Figure } from '@/components/app/figure';
 import { Prose } from '@/components/app/prose';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PictureInput, PictureTextarea } from '@/components/app/picture';
 import { Textarea } from '@/components/ui/textarea';
 import { api, messageOf } from '@/lib/api';
 import { parseExpression } from '@/lib/expression';
+import { shrink } from '@/lib/pictures';
 import { cn } from '@/lib/utils';
 import { AnswerInput, letter } from './answer';
 
@@ -54,7 +56,7 @@ function OptionsEdit({ content, onChange }: Edit<'choice' | 'choices'>) {
               className={cn('grid size-5 shrink-0 place-items-center outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:size-4', content.kind === 'choice' ? 'rounded-full' : 'rounded-sm', on ? 'bg-ok text-white dark:text-background' : 'shadow-[inset_0_0_0_1.5px_var(--faint)] hover:shadow-[inset_0_0_0_1.5px_var(--ok)]')}
             >{on && <Check className="size-3" />}</button>
             <div className="min-w-0 flex-1 md:flex md:items-center">
-              <input aria-label={`Answer ${letter(index)}`} value={option.text} onChange={event => onChange({ ...content, options: replace(content.options, index, { text: event.target.value }) })} placeholder={`Answer ${letter(index)}`} className="h-11 w-full min-w-0 bg-transparent text-base outline-none placeholder:text-faint md:h-10 md:flex-1 md:text-[14.5px]" />
+              <PictureInput aria-label={`Answer ${letter(index)}`} value={option.text} onChange={event => onChange({ ...content, options: replace(content.options, index, { text: event.target.value }) })} placeholder={`Answer ${letter(index)}`} className="h-11 rounded-none bg-transparent px-0 shadow-none placeholder:text-faint focus-visible:shadow-none md:h-10 md:px-0 md:text-[14.5px]" wrap={cn(option.text.includes('/api/pictures/') && 'pb-3')} />
               <input aria-label={`Note on answer ${letter(index)}, only for teachers`} value={option.note} onChange={event => onChange({ ...content, options: replace(content.options, index, { note: event.target.value }) })} placeholder={on ? '' : 'Why somebody picks this'} className="h-8 w-full min-w-0 bg-transparent text-[13px] text-muted-foreground outline-none placeholder:text-faint max-md:-mt-1.5 md:h-10 md:w-[210px] md:text-right md:text-[12.5px]" />
             </div>
             <RowButton aria-label={`Remove answer ${letter(index)}`} disabled={content.options.length < 3} onClick={() => remove(index)}><X /></RowButton>
@@ -139,7 +141,7 @@ function ContentEdit({ content, onChange }: { content: QuestionContent; onChange
     case 'order': return (
       <div className="space-y-2">
         <p className="text-muted-foreground">Write the steps in the right order. Students get them mixed.</p>
-        {content.items.map((item, index) => <div key={item.id} className="flex items-center gap-2"><span className="w-4 text-right text-muted-foreground">{index + 1}</span><Input aria-label={`Step ${index + 1}`} value={item.text} onChange={event => onChange({ ...content, items: replace(content.items, index, { text: event.target.value }) })} /><RowButton aria-label={`Remove step ${index + 1}`} disabled={content.items.length < 3} onClick={() => onChange({ ...content, items: without(content.items, index) })}><X /></RowButton></div>)}
+        {content.items.map((item, index) => <div key={item.id} className="flex items-center gap-2"><span className="w-4 text-right text-muted-foreground">{index + 1}</span><PictureInput aria-label={`Step ${index + 1}`} value={item.text} onChange={event => onChange({ ...content, items: replace(content.items, index, { text: event.target.value }) })} /><RowButton aria-label={`Remove step ${index + 1}`} disabled={content.items.length < 3} onClick={() => onChange({ ...content, items: without(content.items, index) })}><X /></RowButton></div>)}
         <AddRow disabled={content.items.length >= 12} onClick={() => onChange({ ...content, items: [...content.items, { id: newId(), text: '' }] })}>Add a step</AddRow>
       </div>
     );
@@ -148,7 +150,7 @@ function ContentEdit({ content, onChange }: { content: QuestionContent; onChange
       <div className="space-y-3">
         {content.parts.map((part, index) => (
           <div key={part.id} className="flex gap-2"><span className="w-4 pt-3.5 text-right text-muted-foreground md:pt-2.5">{letter(index).toLowerCase()})</span>
-            <div className="min-w-0 flex-1 space-y-1.5"><Input aria-label={`Text of part ${index + 1}`} value={part.label} onChange={event => onChange({ ...content, parts: replace(content.parts, index, { label: event.target.value }) })} placeholder="What is asked" /><BlankEdit label={`Part ${index + 1}`} blank={part.blank} onChange={blank => onChange({ ...content, parts: replace(content.parts, index, { blank }) })} /></div>
+            <div className="min-w-0 flex-1 space-y-1.5"><PictureInput aria-label={`Text of part ${index + 1}`} value={part.label} onChange={event => onChange({ ...content, parts: replace(content.parts, index, { label: event.target.value }) })} placeholder="What is asked" /><BlankEdit label={`Part ${index + 1}`} blank={part.blank} onChange={blank => onChange({ ...content, parts: replace(content.parts, index, { blank }) })} /></div>
             <NumberInput aria-label={`Weight of part ${index + 1}`} title="How much it counts, compared with the other parts" min={0.5} step={0.5} value={part.weight ?? 1} onChange={weight => onChange({ ...content, parts: replace(content.parts, index, { weight: weight ?? 1 }) })} className="w-16 shrink-0 text-center" />
             <RowButton aria-label={`Remove part ${index + 1}`} disabled={content.parts.length < 2} onClick={() => onChange({ ...content, parts: without(content.parts, index) })}><X /></RowButton>
           </div>
@@ -173,7 +175,7 @@ const problemOf = (f: string) => { try { parseExpression(f); return undefined; }
 function FigureEdit({ courseId, figure, onChange }: { courseId: number; figure: FigureData | null; onChange: (figure: FigureData | null) => void }) {
   const picker = useRef<HTMLInputElement>(null);
   const upload = useMutation({
-    mutationFn: (file: File) => { const form = new FormData(); form.append('files', file); return api.post<{ id: number }>(`/courses/${courseId}/pictures`, form); },
+    mutationFn: async (file: File) => { const small = await shrink(file); const form = new FormData(); form.append('files', small, `${file.name.replace(/\.[^.]+$/, '')}.${small.type.split('/')[1]!.replace('jpeg', 'jpg')}`); return api.post<{ id: number }>(`/courses/${courseId}/pictures`, form); },
     onSuccess: ({ id }, file) => onChange({ kind: 'image', fileId: id, alt: file.name.replace(/\.[^.]+$/, '') }), onError: error => toast.error(messageOf(error))
   });
   if (!figure) return (
@@ -223,14 +225,14 @@ export function QuestionForm({ courseId, question, onChange, topics }: { courseI
         <Choice label="Kind of question" value={question.content.kind} onChange={kind => onChange({ content: blankContent(kind, question.content) })} className="w-auto pr-2.5" items={(Object.entries(QUESTION_KIND) as [QuestionKind, { label: string; icon: LucideIcon }][]).map(([value, { label, icon: Icon }]) => ({ value, label: <span className="flex items-center gap-2"><Icon className="size-4 text-muted-foreground md:size-3.5" />{label}</span> }))} />
       </div>
       <div>
-        <Textarea aria-label="Question" value={question.prompt} onChange={event => onChange({ prompt: event.target.value })} placeholder="What do you ask? Formulas go between dollar signs, such as $x^2$." className="min-h-20 text-[17px] leading-[26px] font-medium md:text-[16px] md:leading-[25px]" />
+        <PictureTextarea aria-label="Question" value={question.prompt} onChange={event => onChange({ prompt: event.target.value })} placeholder="What do you ask? Formulas go between dollar signs, such as $x^2$." className="min-h-20 text-[17px] leading-[26px] font-medium md:text-[16px] md:leading-[25px]" />
         {math && <div aria-label="How it looks" className="mt-2 rounded-lg bg-muted px-3.5 py-2.5"><Prose className="text-[16px] font-medium text-foreground">{question.prompt}</Prose></div>}
       </div>
       <FigureEdit courseId={courseId} figure={question.figure} onChange={figure => onChange({ figure })} />
       <ContentEdit key={question.content.kind} content={question.content} onChange={content => onChange({ content })} />
       <div className="grid gap-4 border-t pt-5 md:grid-cols-2">
-        <Field label="Hint during the quiz">{props => <Textarea {...props} value={question.hint} onChange={event => onChange({ hint: event.target.value })} className="min-h-16" />}</Field>
-        <Field label="Explanation after the quiz">{props => <Textarea {...props} value={question.explanation} onChange={event => onChange({ explanation: event.target.value })} className="min-h-16" />}</Field>
+        <Field label="Hint during the quiz">{props => <PictureTextarea {...props} value={question.hint} onChange={event => onChange({ hint: event.target.value })} className="min-h-16" />}</Field>
+        <Field label="Explanation after the quiz">{props => <PictureTextarea {...props} value={question.explanation} onChange={event => onChange({ explanation: event.target.value })} className="min-h-16" />}</Field>
       </div>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
         <Field label="Topic" className="max-md:col-span-2">{props => <><Input {...props} list="topics" value={question.topic} onChange={event => onChange({ topic: event.target.value })} placeholder="None" /><datalist id="topics">{topics.filter(Boolean).map(topic => <option key={topic} value={topic} />)}</datalist></>}</Field>

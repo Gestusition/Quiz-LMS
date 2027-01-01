@@ -38,7 +38,7 @@ async function answersTo(user: CurrentUser, workId: number, questionId: number) 
   const { item, course } = await workFor(user, workId, 'teach');
   await closeExpired(workId);
   const rows = await db.select({
-    attemptId: attempts.id, position: attemptItems.position, userId: users.id, name: users.name, number: users.number, submittedAt: attempts.submittedAt,
+    attemptId: attempts.id, position: attemptItems.position, userId: users.id, name: users.name, picture: users.picture, number: users.number, submittedAt: attempts.submittedAt,
     answer: attemptItems.answer, given: attemptItems.given, comment: attemptItems.comment, rubric: attemptItems.rubric, gradedAt: attemptItems.gradedAt,
     points: attemptItems.points, prompt: attemptItems.prompt, figure: attemptItems.figure, content: attemptItems.content
   }).from(attemptItems).innerJoin(attempts, eq(attempts.id, attemptItems.attemptId)).innerJoin(users, eq(users.id, attempts.userId))
@@ -61,7 +61,7 @@ async function results(user: CurrentUser, workId: number) {
   await closeExpired(workId);
   const [rows, items] = await Promise.all([
     db.select({
-      attemptId: attempts.id, userId: users.id, name: users.name, number: users.number, attempt: attempts.number, score: attempts.score, maxScore: attempts.maxScore,
+      attemptId: attempts.id, userId: users.id, name: users.name, picture: users.picture, number: users.number, attempt: attempts.number, score: attempts.score, maxScore: attempts.maxScore,
       startedAt: attempts.startedAt, submittedAt: attempts.submittedAt
     }).from(attempts).innerJoin(users, eq(users.id, attempts.userId)).where(and(eq(attempts.workId, workId), isNotNull(attempts.submittedAt))).orderBy(asc(users.name), asc(attempts.number)),
     db.select({
@@ -79,7 +79,7 @@ async function sheetsOf(user: CurrentUser, workId: number) {
   const { item, worksheet, course } = await workFor(user, workId, 'teach');
   if (!worksheet) throw notFound('This worksheet');
   const [rows, list] = await Promise.all([
-    db.select({ userId: users.id, name: users.name, number: users.number, submission: submissions }).from(courseMembers)
+    db.select({ userId: users.id, name: users.name, picture: users.picture, number: users.number, submission: submissions }).from(courseMembers)
       .innerJoin(users, eq(users.id, courseMembers.userId))
       .leftJoin(submissions, and(eq(submissions.userId, users.id), eq(submissions.workId, workId), isNotNull(submissions.submittedAt)))
       .where(and(eq(courseMembers.courseId, course.id), eq(courseMembers.role, 'student'), isNull(courseMembers.leftAt))).orderBy(asc(users.name)),

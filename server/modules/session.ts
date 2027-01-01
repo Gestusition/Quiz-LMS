@@ -11,7 +11,7 @@ export const COOKIE = 'quiz_session';
 const DAYS = 14;
 
 const publicUser = {
-  id: users.id, role: users.role, name: users.name, number: users.number, email: users.email,
+  id: users.id, role: users.role, name: users.name, picture: users.picture, number: users.number, email: users.email,
   departmentId: users.departmentId, classId: users.classId, extraMinutes: users.extraMinutes
 };
 

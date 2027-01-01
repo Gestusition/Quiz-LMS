@@ -75,6 +75,8 @@ export const users = pgTable('users', {
   name: text().notNull(),
   /** Such as Prof. or Research assistant. */
   title: text().notNull().default(''),
+  /** The key of a picture. */
+  picture: text(),
   /** Student number or staff name. People sign in with this or with their email. */
   number: text().notNull(),
   email: text(),
@@ -146,6 +148,8 @@ export const courses = pgTable('courses', {
   color: text().notNull().default('teal'),
   art: artEnum().notNull().default('surface'),
   officeHours: text().notNull().default(''),
+  /** The key of a picture that stands in place of the drawing. */
+  cover: text(),
   /** How much the course counts in the average of all courses. */
   credits: smallint().notNull().default(3),
   /** Most students that the course takes. Null means no limit. */
@@ -215,6 +219,20 @@ export const files = pgTable('files', {
   uploadedBy: integer().references(() => users.id, { onDelete: 'set null' }),
   createdAt: created()
 });
+
+/**
+ * Pictures inside texts, and those of people and courses. The key cannot be guessed, so whoever reads the text may load
+ * its pictures, and nobody else knows where they are.
+ */
+export const pictures = pgTable('pictures', {
+  id: id(),
+  key: text().notNull().unique(),
+  mime: text().notNull(),
+  bytes: integer().notNull(),
+  path: text().notNull().unique(),
+  uploadedBy: integer().references(() => users.id, { onDelete: 'set null' }),
+  createdAt: created()
+}, t => [index('pictures_by').on(t.uploadedBy, t.createdAt)]);
 
 export const materials = pgTable('materials', {
   id: id(),

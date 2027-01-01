@@ -253,7 +253,7 @@ export async function live(workId: number) {
   const last = db.select({ userId: attempts.userId, newest: max(attempts.number).as('newest') }).from(attempts)
     .where(eq(attempts.workId, workId)).groupBy(attempts.userId).as('last');
   const rows = await db.select({
-    userId: users.id, name: users.name, number: users.number, attemptId: attempts.id, startedAt: attempts.startedAt, endsAt: attempts.endsAt,
+    userId: users.id, name: users.name, picture: users.picture, number: users.number, attemptId: attempts.id, startedAt: attempts.startedAt, endsAt: attempts.endsAt,
     submittedAt: attempts.submittedAt, lastSeenAt: attempts.lastSeenAt,
     answered: sql<number>`(select count(*) from ${attemptItems} i where i.attempt_id = ${attempts}.id and i.answer is not null)`.mapWith(Number)
   }).from(work)

@@ -158,7 +158,7 @@ function Sidebar({ place, courses, crowded }: { place: Place; courses: CourseLis
         </ScrollArea>
         <AccountMenu side="top">
           <button aria-label="Your account" className={cn('flex h-9 shrink-0 items-center gap-2.5 rounded-md px-1.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring', small && 'mx-auto w-9 justify-center px-0')}>
-            <Avatar name={user.name} className="md:size-6 md:text-[9.5px]" />{!small && <span className="truncate font-medium">{user.name}</span>}
+            <Avatar name={user.name} picture={user.picture} className="md:size-6 md:text-[9.5px]" />{!small && <span className="truncate font-medium">{user.name}</span>}
           </button>
         </AccountMenu>
       </div>
@@ -189,7 +189,7 @@ function TabBar() {
 export function AccountButton() {
   const user = useUser();
   return usePhone() ? (
-    <AccountMenu side="bottom"><button aria-label="Your account" className="grid size-11 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"><Avatar name={user.name} /></button></AccountMenu>
+    <AccountMenu side="bottom"><button aria-label="Your account" className="grid size-11 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"><Avatar name={user.name} picture={user.picture} /></button></AccountMenu>
   ) : null;
 }
 

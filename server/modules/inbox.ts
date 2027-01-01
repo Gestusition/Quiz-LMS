@@ -34,6 +34,8 @@ const all = (conn: Conn, user: CurrentUser) => conn.select({
   personId: threads.personId, person: person.name, open: threads.open, archivedAt: threads.archivedAt, createdBy: threads.createdBy, lastAt: threads.lastAt,
   author: sql<string | null>`(select name from ${users} u where u.id = ${threads.createdBy})`,
   lastAuthor: sql<string | null>`(select u.name from ${posts} p join ${users} u on u.id = p.author_id where p.thread_id = ${threads.id} order by p.id desc limit 1)`,
+  // The picture of whoever wrote last, or of the person who needs help.
+  picture: sql<string | null>`case ${threads.kind} when 'help' then ${person.picture} else (select u.picture from ${posts} p join ${users} u on u.id = p.author_id where p.thread_id = ${threads.id} order by p.id desc limit 1) end`,
   excerpt: sql<string>`coalesce((select left(p.body, 200) from ${posts} p where p.thread_id = ${threads.id} and p.deleted_at is null order by p.id desc limit 1), '')`,
   answers: sql<number>`(select count(*) - 1 from ${posts} p where p.thread_id = ${threads.id} and p.deleted_at is null)`.mapWith(Number),
   unread: unread(user), leads: sql<boolean>`${user.role === 'admin'} or coalesce(${me.role} = 'teacher', false)`
@@ -72,7 +74,7 @@ async function threadFor(user: CurrentUser, id: number) {
 async function getThread(user: CurrentUser, id: number) {
   const thread = await threadFor(user, id);
   const list = await db.select({
-    id: posts.id, body: posts.body, createdAt: posts.createdAt, editedAt: posts.editedAt, deletedAt: posts.deletedAt, authorId: posts.authorId, author: users.name, title: users.title,
+    id: posts.id, body: posts.body, createdAt: posts.createdAt, editedAt: posts.editedAt, deletedAt: posts.deletedAt, authorId: posts.authorId, author: users.name, picture: users.picture, title: users.title,
     leads: sql<boolean>`coalesce(${users.role} = 'admin' or exists (select 1 from ${courseMembers} m where m.course_id = ${threads.courseId} and m.user_id = ${users.id} and m.role = 'teacher'), false)`
   }).from(posts).innerJoin(threads, eq(threads.id, posts.threadId)).leftJoin(users, eq(users.id, posts.authorId))
     .where(eq(posts.threadId, id)).orderBy(asc(posts.id));

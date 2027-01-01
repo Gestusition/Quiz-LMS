@@ -14,7 +14,7 @@ import { points } from '@/components/app/work-row';
 import { AnswerReview } from '@/components/exam/answer';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Textarea } from '@/components/ui/textarea';
+import { PictureTextarea } from '@/components/app/picture';
 import { usePhone } from '@/hooks/use-media';
 import { useStored } from '@/hooks/use-stored';
 import { api, messageOf, refresh } from '@/lib/api';
@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils';
 import { size } from './week';
 
 /** One thing that gets points, whether it is an answer in a quiz or a hand-in. */
-interface Entry { key: string; name: string; number: string; aside: string; given: number | null; comment: string; rubric: string[]; done: boolean; path: string; body: React.ReactNode; note?: string }
+interface Entry { key: string; name: string; picture: string | null; number: string; aside: string; given: number | null; comment: string; rubric: string[]; done: boolean; path: string; body: React.ReactNode; note?: string }
 interface Frame { title: string; what: string; back: string; courseId: number; max: number; task?: React.ReactNode; answerKey?: React.ReactNode; rubric: { id: string; label: string; points: number }[]; entries: Entry[]; missing: string[] }
 
 const COMMENTS = 'grade-comments';
@@ -87,7 +87,7 @@ function Grader({ frame, reload }: { frame: Frame; reload: () => Promise<unknown
     <section><h2 className="flex h-7 items-center px-5 text-xs text-muted-foreground max-md:mt-3">{title}, {items.length}</h2>
       {items.map(entry => (
         <button key={entry.key} onClick={() => open(entry)} aria-current={entry === at ? 'true' : undefined} className={cn('mx-2 flex h-14 w-[calc(100%-16px)] items-center gap-2.5 rounded-lg px-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-10', entry === at ? 'bg-card font-medium shadow-panel' : 'hover:bg-accent/60')}>
-          <Ring state={entry.done ? 'ok' : 'sent'} label={entry.done ? 'Graded' : 'Waits'} className="md:size-3.5" />{!blind && <Avatar name={entry.name} className="md:size-5 md:text-[8.5px]" />}<span className={cn('truncate', entry.done && 'text-soft')}>{nameOf(entry)}</span><span className="ml-auto text-xs font-normal text-muted-foreground">{entry.done ? points(entry.given ?? 0) : entry.aside}</span>
+          <Ring state={entry.done ? 'ok' : 'sent'} label={entry.done ? 'Graded' : 'Waits'} className="md:size-3.5" />{!blind && <Avatar name={entry.name} picture={entry.picture} className="md:size-5 md:text-[8.5px]" />}<span className={cn('truncate', entry.done && 'text-soft')}>{nameOf(entry)}</span><span className="ml-auto text-xs font-normal text-muted-foreground">{entry.done ? points(entry.given ?? 0) : entry.aside}</span>
         </button>
       ))}
     </section>
@@ -108,7 +108,7 @@ function Grader({ frame, reload }: { frame: Frame; reload: () => Promise<unknown
   const common = readComments().filter(text => text !== form.comment).slice(0, 3);
   const composer = (
     <div className="rounded-xl bg-card p-3 shadow-pop">
-      <Textarea aria-label="Comment for the student" value={form.comment} onChange={event => setForm({ ...form, comment: event.target.value })} placeholder={blind ? 'Comment for the student' : `Comment for ${at?.name.split(' ')[0] ?? 'the student'}`} className="min-h-12 bg-transparent px-1 py-0.5 shadow-none focus-visible:shadow-none md:px-1 md:text-[14px]" />
+      <PictureTextarea aria-label="Comment for the student" value={form.comment} onChange={event => setForm({ ...form, comment: event.target.value })} placeholder={blind ? 'Comment for the student' : `Comment for ${at?.name.split(' ')[0] ?? 'the student'}`} className="min-h-12 bg-transparent px-1 py-0.5 shadow-none focus-visible:shadow-none md:px-1 md:text-[14px]" />
       <div className="mt-2 flex items-center gap-2"><div className="flex min-w-0 flex-1 gap-3 overflow-hidden">{common.map(text => <button key={text} className="max-w-[170px] shrink-0 truncate text-xs text-muted-foreground hover:text-foreground max-md:hidden" onClick={() => setForm({ ...form, comment: form.comment ? `${form.comment.trim()} ${text}` : text })}>{text}</button>)}</div>{!phone && <span className="flex gap-1"><Key>Ctrl</Key><Key>Enter</Key></span>}<Button className="max-md:flex-1" disabled={!valid || save.isPending} onClick={() => save.mutate()}>{waiting.some(entry => entry !== at) ? 'Save, next' : 'Save'}</Button></div>
     </div>
   );
@@ -147,7 +147,7 @@ export function GradePage() {
         task: question && <><Prose className="text-[14px]">{question.prompt}</Prose>{question.figure && <Figure figure={question.figure} className="mt-3 md:h-44" />}</>,
         answerKey: content?.kind === 'essay' && content.key ? <Prose>{content.key}</Prose> : undefined,
         entries: data.answers.map(row => ({
-          key: `a${row.attemptId}`, name: row.name, number: row.number, aside: content?.kind === 'essay' ? wordsIn(row.answer) : '', given: row.given, comment: row.comment, rubric: row.rubric ?? [], done: row.given !== null, path: `/attempts/${row.attemptId}/items/${row.position}/points`,
+          key: `a${row.attemptId}`, name: row.name, picture: row.picture, number: row.number, aside: content?.kind === 'essay' ? wordsIn(row.answer) : '', given: row.given, comment: row.comment, rubric: row.rubric ?? [], done: row.given !== null, path: `/attempts/${row.attemptId}/items/${row.position}/points`,
           body: content?.kind === 'essay' ? <Prose className="text-[16px] leading-[27px] text-foreground">{typeof row.answer === 'string' && row.answer.trim() ? row.answer : '*No answer.*'}</Prose> : content && <AnswerReview content={withoutKey(content)} answer={row.answer ?? null} answerKey={content} full={row.given === null ? null : row.given >= (question?.points ?? 0)} />
         }))
       };
@@ -156,8 +156,8 @@ export function GradePage() {
     return {
       title: data.work.title, what: 'Hand-ins', back: `/work/${id}`, courseId: data.course.id, max: data.work.points, rubric: [], missing: data.people.filter(person => !person.submission).map(person => person.name),
       task: data.work.body && <details><summary className="cursor-pointer font-medium">The task</summary><Prose className="mt-2">{data.work.body}</Prose></details>,
-      entries: handed.sort((a, b) => Number(Boolean(a.submission!.gradedAt)) - Number(Boolean(b.submission!.gradedAt)) || a.name.localeCompare(b.name, 'tr')).map(({ userId, name, number, submission }) => ({
-        key: `s${userId}`, name, number, aside: submission!.daysLate ? `${submission!.daysLate} d late` : '', given: submission!.given, comment: submission!.comment, rubric: [], done: submission!.gradedAt !== null, path: `/submissions/${submission!.id}/points`,
+      entries: handed.sort((a, b) => Number(Boolean(a.submission!.gradedAt)) - Number(Boolean(b.submission!.gradedAt)) || a.name.localeCompare(b.name, 'tr')).map(({ userId, name, picture, number, submission }) => ({
+        key: `s${userId}`, name, picture, number, aside: submission!.daysLate ? `${submission!.daysLate} d late` : '', given: submission!.given, comment: submission!.comment, rubric: [], done: submission!.gradedAt !== null, path: `/submissions/${submission!.id}/points`,
         note: `Handed in ${moment(submission!.submittedAt!)}${submission!.daysLate ? `, ${submission!.daysLate} ${submission!.daysLate === 1 ? 'day' : 'days'} late${data.work.latePenalty ? `. ${points(submission!.daysLate * data.work.latePenalty)} points come off what you give.` : ''}` : ''}`,
         body: (
           <div className="space-y-5">

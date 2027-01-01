@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { PictureTextarea } from '@/components/app/picture';
 import { Textarea } from '@/components/ui/textarea';
 import { usePhone } from '@/hooks/use-media';
 import { useDraft } from '@/hooks/use-draft';
@@ -246,8 +247,8 @@ function PlainEdit({ work, course }: { work: Work; course?: Course }) {
         <div className="mb-3"><DraftState status={form.status} /></div>
         <Quiet aria-label="Title" value={draft.title} onChange={event => change({ title: event.target.value })} placeholder="Title" className="text-[24px] leading-[30px] font-semibold tracking-[-0.02em]" />
         <div className="mt-5">
-          {writing ? <Textarea aria-label="Text" autoFocus={Boolean(draft.body)} value={draft.body} onChange={event => change({ body: event.target.value })} onBlur={() => { if (draft.body.trim()) setWriting(false); }} placeholder={'What is to do? Lists, **bold** and formulas such as $x^2$ work.'} className="min-h-64 md:text-[14.5px] md:leading-6" />
-            : <div role="button" tabIndex={0} aria-label="Edit the text" onClick={event => { if (!(event.target as HTMLElement).closest('a')) setWriting(true); }} onKeyDown={event => { if (event.key === 'Enter') setWriting(true); }} className="-mx-3 rounded-lg px-3 py-2 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><Prose className="text-[16px] text-foreground md:text-[14.5px]">{draft.body}</Prose></div>}
+          {writing ? <PictureTextarea aria-label="Text" autoFocus={Boolean(draft.body)} value={draft.body} onChange={event => change({ body: event.target.value })} onBlur={() => { if (draft.body.trim()) setWriting(false); }} placeholder={'What is to do? Lists, **bold** and formulas such as $x^2$ work.'} className="min-h-64 md:text-[14.5px] md:leading-6" />
+            : <div role="button" tabIndex={0} aria-label="Edit the text" onClick={event => { const target = event.target as HTMLElement; if (event.currentTarget.contains(target) && !target.closest('a, button')) setWriting(true); }} onKeyDown={event => { if (event.key === 'Enter' && event.target === event.currentTarget) setWriting(true); }} className="-mx-3 rounded-lg px-3 py-2 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><Prose className="text-[16px] text-foreground md:text-[14.5px]">{draft.body}</Prose></div>}
         </div>
       </article>
     </Page>

@@ -34,7 +34,7 @@ function Options({ items, picked, many, onPick }: { items: { id: string; text: s
             className={cn(box, 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card', on ? 'bg-brand-soft font-medium shadow-[inset_0_0_0_1.5px_var(--brand)]' : 'shadow-[inset_0_0_0_1px_var(--input)] hover:bg-muted')}
           >
             <span className="max-md:hidden"><Key>{letter(index)}</Key></span><span className="w-3 text-[13px] text-muted-foreground md:hidden">{letter(index)}</span>
-            <span className="min-w-0 flex-1 break-words"><Inline>{item.text}</Inline></span>
+            <span className="min-w-0 flex-1 break-words"><Inline pictures>{item.text}</Inline></span>
             <Check aria-hidden className={cn('size-4 shrink-0 text-brand transition-opacity', !on && 'opacity-0')} />
           </button>
         );
@@ -49,7 +49,7 @@ function Step({ id, text, index, count, onMove }: { id: string; text: string; in
     <Reorder.Item value={id} dragListener={false} dragControls={drag} className={cn(box, 'bg-card pr-2 shadow-[inset_0_0_0_1px_var(--input)] select-none')} whileDrag={{ scale: 1.01, boxShadow: 'var(--shadow-pop)' }}>
       <span onPointerDown={event => drag.start(event)} className="-ml-1.5 cursor-grab touch-none p-1 text-faint active:cursor-grabbing"><GripVertical className="size-4" /></span>
       <span className="w-4 text-muted-foreground">{index + 1}</span>
-      <span className="min-w-0 flex-1"><Inline>{text}</Inline></span>
+      <span className="min-w-0 flex-1"><Inline pictures>{text}</Inline></span>
       <Button type="button" variant="ghost" size="icon" disabled={index === 0} aria-label={`Move step ${index + 1} up`} onClick={() => onMove(-1)}><ChevronUp /></Button>
       <Button type="button" variant="ghost" size="icon" disabled={index === count - 1} aria-label={`Move step ${index + 1} down`} onClick={() => onMove(1)}><ChevronDown /></Button>
     </Reorder.Item>
@@ -123,7 +123,7 @@ export function AnswerInput({ content, answer, onChange }: Props) {
       return (
         <div className="space-y-4">
           {content.parts.map((part, index) => (
-            <label key={part.id} className="block max-w-md"><span className="mb-1.5 flex gap-2 text-[15px]"><span className="text-muted-foreground">{letter(index).toLowerCase()})</span><span><Inline>{part.label}</Inline></span></span>
+            <label key={part.id} className="block max-w-md"><span className="mb-1.5 flex gap-2 text-[15px]"><span className="text-muted-foreground">{letter(index).toLowerCase()})</span><span><Inline pictures>{part.label}</Inline></span></span>
               <Input value={cells[part.id] ?? ''} onChange={event => onChange({ ...cells, [part.id]: event.target.value }, true)} autoComplete="off" />
             </label>
           ))}
@@ -149,7 +149,7 @@ export function AnswerReview({ content, answer, answerKey, full }: { content: Op
           const [mine, good] = [picked.includes(item.id), right?.includes(item.id) ?? false];
           return (
             <li key={item.id} className={cn('flex min-h-10 items-center gap-3 rounded-lg px-3.5 py-2', good ? 'bg-ok/8 shadow-[inset_0_0_0_1.5px_var(--ok)]' : mine && right ? 'shadow-[inset_0_0_0_1.5px_var(--destructive)]' : mine ? 'bg-muted shadow-[inset_0_0_0_1.5px_var(--faint)]' : 'shadow-[inset_0_0_0_1px_var(--border)]')}>
-              <span className="w-3 text-muted-foreground">{letter(index)}</span><span className="min-w-0 flex-1"><Inline>{item.text}</Inline></span>
+              <span className="w-3 text-muted-foreground">{letter(index)}</span><span className="min-w-0 flex-1"><Inline pictures>{item.text}</Inline></span>
               {mine && <span className="text-[13px] text-muted-foreground md:text-xs">Your answer</span>}{right && (good || mine) && <Mark right={good} />}
             </li>
           );
@@ -183,7 +183,7 @@ export function AnswerReview({ content, answer, answerKey, full }: { content: Op
       </span>
     );
     return content.kind === 'parts'
-      ? <div className="space-y-3">{content.parts.map(part => <div key={part.id} className="max-w-md"><div className="mb-1"><Inline>{part.label}</Inline></div>{cell(part.id)}</div>)}</div>
+      ? <div className="space-y-3">{content.parts.map(part => <div key={part.id} className="max-w-md"><div className="mb-1"><Inline pictures>{part.label}</Inline></div>{cell(part.id)}</div>)}</div>
       : (
         <div className="overflow-x-auto"><table className="border-separate border-spacing-1.5">
           <thead><tr>{content.columns.map(column => <th key={column.id} className="px-2 text-left font-medium text-soft"><Inline>{column.label}</Inline></th>)}</tr></thead>

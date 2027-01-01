@@ -15,6 +15,7 @@ import { fileRoutes } from './modules/files';
 import { gradeRoutes } from './modules/grades';
 import { gradingRoutes } from './modules/grading';
 import { myRoutes } from './modules/my';
+import { pictureRoutes } from './modules/pictures';
 import { overviewRoutes } from './modules/overview';
 import { peopleRoutes, pickerRoutes } from './modules/people';
 import { questionRoutes } from './modules/questions';
@@ -68,7 +69,7 @@ export function createApp() {
     })
     .use(sameOrigin, express.json({ limit: '2mb' }), loadUser)
     .use(authRoutes, settingsRoutes, activityRoutes, peopleRoutes, pickerRoutes, schoolRoutes, courseRoutes, fileRoutes)
-    .use(questionRoutes, workRoutes, attemptRoutes, submissionRoutes, gradingRoutes, gradeRoutes, myRoutes, attendanceRoutes, inboxRoutes, importRoutes, overviewRoutes)
+    .use(questionRoutes, workRoutes, attemptRoutes, submissionRoutes, gradingRoutes, gradeRoutes, myRoutes, attendanceRoutes, inboxRoutes, importRoutes, overviewRoutes, pictureRoutes)
     .use(() => { throw new AppError(404, 'not_found', 'This address does not exist.'); });
 
   return express()
