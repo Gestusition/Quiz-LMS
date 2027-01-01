@@ -22,7 +22,8 @@ const TAKEN: Record<string, [field: string, message: string]> = {
   classes_section: ['section', 'This year has a section with this name.'],
   terms_name: ['name', 'There is a term with this name.'],
   courses_code: ['code', 'This term has a course with this code.'],
-  weeks_number: ['number', 'This course has a week with this number.']
+  weeks_number: ['number', 'This course has a week with this number.'],
+  grade_groups_name: ['name', 'This course has a group with this name.']
 };
 
 const databaseError = (error: unknown): AppError | null => {

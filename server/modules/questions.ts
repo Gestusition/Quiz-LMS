@@ -1,0 +1,108 @@
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { Router } from 'express';
+import { z } from 'zod';
+import { questionBody } from '../../shared/questions';
+import { db } from '../db';
+import { attemptItems, attempts, courseMembers, questions, quizQuestions, work } from '../db/schema';
+import { notFound } from '../lib/errors';
+import { idParam, route, text } from '../lib/route';
+import { courseFor } from './access';
+import { like } from './people';
+import type { CurrentUser } from './session';
+
+const listQuery = z.object({
+  q: text(100).default(''), topic: text(60).optional(),
+  state: z.enum(['used', 'unused', 'hard']).optional()
+});
+/** A question is hard when the class gets less than this share of its points. */
+const HARD = 30;
+
+/** How often a question was used, and which share of its points students got, in percent. */
+const usage = db.$with('usage').as(
+  db.select({
+    questionId: attemptItems.questionId,
+    answers: count().as('answers'),
+    right: sql<number>`round(100 * avg(greatest(${attemptItems.given}, 0) / ${attemptItems.points}))`.mapWith(Number).as('right_share')
+  }).from(attemptItems).innerJoin(attempts, eq(attempts.id, attemptItems.attemptId))
+    .where(and(isNotNull(attempts.submittedAt), isNotNull(attemptItems.given))).groupBy(attemptItems.questionId)
+);
+const quizCount = sql<number>`(select count(*) from ${quizQuestions} x where x.question_id = ${questions}.id)`.mapWith(Number);
+
+const listQuestions = async (courseId: number, { q, topic, state }: z.infer<typeof listQuery>) => {
+  const rows = await db.with(usage).select({
+    id: questions.id, topic: questions.topic, prompt: questions.prompt, kind: sql<string>`${questions.content}->>'kind'`, level: questions.level,
+    points: questions.points, quizzes: quizCount, answers: sql<number>`coalesce(${usage.answers}, 0)`.mapWith(Number), right: usage.right, updatedAt: questions.updatedAt
+  }).from(questions).leftJoin(usage, eq(usage.questionId, questions.id))
+    .where(and(
+      eq(questions.courseId, courseId), isNull(questions.archivedAt),
+      topic === undefined ? undefined : eq(questions.topic, topic),
+      q ? or(ilike(questions.prompt, like(q)), ilike(questions.topic, like(q))) : undefined,
+      state === 'used' ? sql`${quizCount} > 0` : state === 'unused' ? sql`${quizCount} = 0` : state === 'hard' ? sql`${usage.right} < ${HARD}` : undefined
+    )).orderBy(desc(questions.updatedAt), desc(questions.id)).limit(1000);
+  const topics = await db.select({ topic: questions.topic, count: count() }).from(questions)
+    .where(and(eq(questions.courseId, courseId), isNull(questions.archivedAt))).groupBy(questions.topic).orderBy(asc(questions.topic));
+  return { items: rows, topics };
+};
+export type QuestionList = Awaited<ReturnType<typeof listQuestions>>;
+
+export async function questionFor(user: CurrentUser, id: number) {
+  const [question] = await db.select().from(questions).where(eq(questions.id, id));
+  if (!question) throw notFound('This question');
+  await courseFor(user, question.courseId, 'teach');
+  return question;
+}
+
+async function getQuestion(user: CurrentUser, id: number) {
+  const question = await questionFor(user, id);
+  const [[stats], usedIn, picks] = await Promise.all([
+    db.with(usage).select({ answers: usage.answers, right: usage.right }).from(usage).where(eq(usage.questionId, id)),
+    db.select({ id: work.id, title: work.title, publishedAt: work.publishedAt }).from(quizQuestions)
+      .innerJoin(work, eq(work.id, quizQuestions.workId)).where(eq(quizQuestions.questionId, id)).orderBy(desc(work.id)),
+    // For questions with options: how many picked each of them.
+    db.select({ option: sql<string>`pick`, count: count() })
+      .from(sql`${attemptItems} i join ${attempts} a on a.id = i.attempt_id and a.submitted_at is not null
+        cross join lateral jsonb_array_elements_text(case jsonb_typeof(i.answer) when 'array' then i.answer when 'string' then jsonb_build_array(i.answer) else '[]' end) pick`)
+      .where(sql`i.question_id = ${id} and i.content->>'kind' in ('choice', 'choices')`).groupBy(sql`pick`)
+  ]);
+  return { ...question, answers: Number(stats?.answers ?? 0), right: stats?.right ?? null, usedIn, picks: Object.fromEntries(picks.map(row => [row.option, row.count])) };
+}
+export type Question = Awaited<ReturnType<typeof getQuestion>>;
+
+export const questionRoutes = Router()
+  .get('/courses/:id/questions', route({ params: idParam, query: listQuery }, async ({ params, query, user }) => {
+    await courseFor(user, params.id, 'teach');
+    return listQuestions(params.id, query);
+  }))
+  .post('/courses/:id/questions', route({ params: idParam, body: questionBody, status: 201 }, async ({ params, body, user }) => {
+    await courseFor(user, params.id, 'teach');
+    const [row] = await db.insert(questions).values({ ...body, courseId: params.id, createdBy: user.id }).returning();
+    return getQuestion(user, row!.id);
+  }))
+  .get('/questions/:id', route({ params: idParam }, ({ params, user }) => getQuestion(user, params.id)))
+  .put('/questions/:id', route({ params: idParam, body: questionBody }, async ({ params, body, user }) => {
+    await questionFor(user, params.id);
+    await db.update(questions).set(body).where(eq(questions.id, params.id));
+    return getQuestion(user, params.id);
+  }))
+  .post('/questions/:id/copy', route({ params: idParam, body: z.object({ courseId: z.number().int().optional() }), status: 201 }, async ({ params, body, user }) => {
+    const { id: _id, createdAt: _c, updatedAt: _u, archivedAt: _a, ...source } = await questionFor(user, params.id);
+    const courseId = body.courseId ?? source.courseId;
+    await courseFor(user, courseId, 'teach');
+    const [row] = await db.insert(questions).values({ ...source, courseId, createdBy: user.id }).returning();
+    return getQuestion(user, row!.id);
+  }))
+  .delete('/questions/:id', route({ params: idParam }, async ({ params, user }) => {
+    await questionFor(user, params.id);
+    await db.transaction(async tx => {
+      await tx.select({ id: questions.id }).from(questions).where(eq(questions.id, params.id)).for('update');
+      const [quiz] = await tx.select({ id: quizQuestions.workId }).from(quizQuestions).where(eq(quizQuestions.questionId, params.id)).limit(1);
+      const [item] = await tx.select({ id: attemptItems.attemptId }).from(attemptItems).where(eq(attemptItems.questionId, params.id)).limit(1);
+      // Quizzes and old attempts keep a question that they used. It only leaves the bank.
+      if (quiz || item) await tx.update(questions).set({ archivedAt: new Date() }).where(eq(questions.id, params.id));
+      else await tx.delete(questions).where(eq(questions.id, params.id));
+    });
+  }));
+
+export const coursesTaughtBy = (userId: number) => db.select({ id: courseMembers.courseId }).from(courseMembers)
+  .where(and(eq(courseMembers.userId, userId), eq(courseMembers.role, 'teacher'), isNull(courseMembers.leftAt)));
+export const inCourses = (user: CurrentUser) => user.role === 'admin' ? undefined : inArray(work.courseId, coursesTaughtBy(user.id));

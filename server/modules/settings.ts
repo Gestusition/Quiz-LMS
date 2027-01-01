@@ -13,11 +13,17 @@ const shape = z.object({
   schoolName: required(120),
   /** Lecture times and dates without a time are in this zone. */
   timeZone: z.string().refine(isZone, 'This time zone is not known.'),
-  maintenance: z.object({ on: z.boolean(), message: text(300) })
+  maintenance: z.object({ on: z.boolean(), message: text(300) }),
+  /** Letter grades by the lowest percentage that earns them. */
+  letters: z.array(z.object({ letter: required(6), from: z.number().min(0).max(100) })).min(1).max(20)
+    .refine(list => new Set(list.map(step => step.from)).size === list.length, 'Two letters start at the same percentage.')
 });
 export type Settings = z.infer<typeof shape>;
 
-const DEFAULTS: Settings = { schoolName: 'Quiz LMS', timeZone: 'Europe/Istanbul', maintenance: { on: false, message: '' } };
+const DEFAULTS: Settings = {
+  schoolName: 'Quiz LMS', timeZone: 'Europe/Istanbul', maintenance: { on: false, message: '' },
+  letters: [['AA', 90], ['BA', 85], ['BB', 80], ['CB', 75], ['CC', 70], ['DC', 65], ['DD', 60], ['FD', 50], ['FF', 0]].map(([letter, from]) => ({ letter, from })) as Settings['letters']
+};
 
 let cached: { value: Settings; until: number } | null = null;
 export const forgetSettings = () => { cached = null; };

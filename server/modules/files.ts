@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { Router, type RequestHandler } from 'express';
 import multer from 'multer';
 import { mkdirSync } from 'node:fs';
@@ -6,7 +6,7 @@ import { unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config';
 import { db, type Conn } from '../db';
-import { files, materials, weeks } from '../db/schema';
+import { attemptItems, attempts, files, materials, questions, submissionFiles, submissions, weeks, work } from '../db/schema';
 import { badRequest, notFound } from '../lib/errors';
 import { idParam, route } from '../lib/route';
 import { courseFor } from './access';
@@ -62,18 +62,39 @@ export async function keepFile(conn: Conn, file: Express.Multer.File, userId: nu
   return row!;
 }
 
-async function mayRead(user: CurrentUser, fileId: number) {
-  const [material] = await db.select({ courseId: weeks.courseId, opensAt: weeks.opensAt }).from(materials)
-    .innerJoin(weeks, eq(weeks.id, materials.weekId)).where(eq(materials.fileId, fileId)).limit(1);
-  if (!material) return false;
-  const course = await courseFor(user, material.courseId, 'view');
-  return course.teaches || (material.opensAt !== null && material.opensAt <= new Date());
+/** A file can be read by everybody who may see the place where it is used. */
+async function mayRead(user: CurrentUser, file: typeof files.$inferSelect) {
+  const quietly = (courseId: number) => courseFor(user, courseId, 'view').catch(() => null);
+
+  const [sheet] = await db.select({ userId: submissions.userId, submittedAt: submissions.submittedAt, courseId: work.courseId }).from(submissionFiles)
+    .innerJoin(submissions, eq(submissions.id, submissionFiles.submissionId)).innerJoin(work, eq(work.id, submissions.workId)).where(eq(submissionFiles.fileId, file.id));
+  if (sheet) return sheet.userId === user.id || (sheet.submittedAt !== null && Boolean((await quietly(sheet.courseId))?.teaches));
+
+  const used = await db.select({ courseId: weeks.courseId, opensAt: weeks.opensAt }).from(materials).innerJoin(weeks, eq(weeks.id, materials.weekId)).where(eq(materials.fileId, file.id));
+  for (const { courseId, opensAt } of used) {
+    const course = await quietly(courseId);
+    if (course?.teaches || (course && opensAt !== null && opensAt <= new Date())) return true;
+  }
+
+  // A picture in a question: for teachers of the course, and for students who got the question in an attempt.
+  const asked = await db.selectDistinct({ courseId: questions.courseId }).from(questions).where(sql`${questions.figure}->>'fileId' = ${String(file.id)}`);
+  for (const { courseId } of asked) if ((await quietly(courseId))?.teaches) return true;
+  const [item] = await db.select({ id: attempts.id }).from(attemptItems).innerJoin(attempts, eq(attempts.id, attemptItems.attemptId))
+    .where(and(eq(attempts.userId, user.id), sql`${attemptItems.figure}->>'fileId' = ${String(file.id)}`)).limit(1);
+  return Boolean(item) || (file.uploadedBy === user.id && !used.length && !asked.length);
 }
 
 export const fileRoutes = Router()
+  /** A picture for a question. */
+  .post('/courses/:id/pictures', ...upload(1, (user, id) => courseFor(user, id, 'teach'), route({ params: idParam, status: 201 }, async ({ user, req }) => {
+    const [received] = (req.files as Express.Multer.File[]) ?? [];
+    if (!received || !TYPES[ending(received.originalname)]!.startsWith('image/')) throw badRequest('Choose a picture.');
+    const file = await keepFile(db, received, user.id);
+    return { id: file.id };
+  })))
   .get('/files/:id', route({ params: idParam }, async ({ params, user, req, res }) => {
     const [file] = await db.select().from(files).where(eq(files.id, params.id));
-    if (!file || !(await mayRead(user, file.id))) throw notFound('This file');
+    if (!file || !(await mayRead(user, file))) throw notFound('This file');
     const inline = INLINE.has(file.mime) && req.query.download === undefined;
     res.set({
       'Content-Type': file.mime,
