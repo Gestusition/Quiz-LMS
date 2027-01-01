@@ -45,7 +45,7 @@ function Details({ id }: { id: number }) {
           {content.options.map((option, index) => {
             const share = total ? Math.round(100 * (question.picks[option.id] ?? 0) / total) : 0;
             const good = (rights as unknown[]).includes(option.id);
-            return <li key={option.id} className="relative flex min-h-9 items-center gap-2.5 overflow-hidden rounded-md bg-card px-3 py-1.5 shadow-[inset_0_0_0_1px_var(--input)]"><i aria-hidden className={cn('absolute inset-y-0 left-0 transition-[width] duration-500 ease-panel', good ? 'bg-accent' : 'bg-muted')} style={{ width: `${share}%` }} /><span className="relative w-3 text-muted-foreground">{letter(index)}</span><span className={cn('relative min-w-0 flex-1 truncate', good && 'font-medium text-ok')}><Inline>{option.text}</Inline></span>{total > 0 && <span className="relative text-muted-foreground">{share}%</span>}</li>;
+            return <li key={option.id} className="relative flex min-h-9 items-center gap-2.5 overflow-hidden rounded-md bg-card px-3 py-1.5 shadow-[inset_0_0_0_1px_var(--input)]"><i aria-hidden className={cn('absolute inset-y-0 left-0 transition-[width] duration-500 ease-panel', good ? 'bg-accent' : 'bg-muted')} style={{ width: `${share}%` }} /><span className="relative w-3 text-muted-foreground">{letter(index)}</span><span className={cn('relative min-w-0 flex-1 truncate', good && 'font-medium')}><Inline>{option.text}</Inline></span>{total > 0 && <span className="relative text-muted-foreground">{share}%</span>}</li>;
           })}
         </ul>
       )}

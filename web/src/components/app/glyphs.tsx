@@ -35,7 +35,7 @@ const slice = (share: number) => {
 export function Ring({ state, className, label = RING_LABEL[state] }: { state: RingState; className?: string; label?: string }) {
   const color = { soon: 'text-faint', todo: 'text-faint', half: 'text-warn', sent: 'text-brand', ok: 'text-ok', bad: 'text-now' }[state];
   return (
-    <svg viewBox="0 0 16 16" role="img" aria-label={label} className={cn('size-[19px] shrink-0 md:size-[15px]', color, className)}>
+    <svg viewBox="0 0 16 16" {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} className={cn('size-[19px] shrink-0 md:size-[15px]', color, className)}>
       {state === 'ok' ? (
         <>
           <circle cx="8" cy="8" r="6.800" fill="currentColor" />
