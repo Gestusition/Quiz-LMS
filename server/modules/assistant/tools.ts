@@ -127,6 +127,8 @@ export interface Scene {
   /** Every passage that was shown in this talk. */ seen: Map<number, Passage>;
   sourceIds?: number[];
   plan: QuestionPlan | null;
+  /** The time limit of the plan, which also holds when single questions are changed later. */
+  minutes: number | null;
   /** How often questions came back because they did not fit the plan. */ refused: number;
 }
 
@@ -269,7 +271,7 @@ export async function runTool(scene: Scene, name: string, raw: string): Promise<
             kind: 'questions',
             courseId,
             title: titled(input.title, 'Questions'),
-            ...(scene.plan?.minutes && { minutes: scene.plan.minutes }),
+            ...(scene.minutes && { minutes: scene.minutes }),
             items: read.flatMap((row, index) =>
               'question' in row ? [{ question: row.question, sources: cite(scene, written[index]!.sources) }] : []
             )

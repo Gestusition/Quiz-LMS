@@ -43,8 +43,11 @@ A pull request without the tick is not merged. Nobody has to merge one with it e
    ```sh
    bun install
    docker compose up -d
-   bun run typecheck && bun run test
+   bun run format && bun run typecheck && bun run test
    bun run build && bun run test:browser
    ```
 3. Add a test for what you change. For a bug, one that fails without the fix.
-4. Fill in the form of the pull request. CI runs every test again.
+4. After a change of tables, run `bun run db:generate` and `bun run docs:db`.
+5. Fill in the form of the pull request. CI runs every test again.
+
+Dependabot sends new versions of packages by itself, once a week. They need the same tests to pass.

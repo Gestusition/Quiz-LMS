@@ -368,6 +368,14 @@ test('a plan for questions is kept to, also when the model does not', async () =
     minutes: 15,
     items: [{ question: { level: 'hard' } }, { question: { level: 'hard' } }]
   });
+  const [{ id: chatId }] = (await teacher.get('/chats')).body;
+  script = [
+    { call: { name: 'propose_questions', input: { title: 'Cats', questions: [truth('easy', 'Three?')] } } },
+    { text: 'Done' }
+  ];
+  const before = heard.length;
+  expect((await say(teacher, { courseId: id, chatId, text: 'Another one' })).parts[0]).toMatchObject({ minutes: 15 });
+  heard.length = before;
   const answers = JSON.stringify(heard.at(-1)!.body.messages.filter((message: any) => message.role === 'tool'));
   expect(answers).toContain('wants 2 of the kind truth, and there are 1');
   expect(answers).toContain('has to have the level hard');

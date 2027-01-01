@@ -1,0 +1,37 @@
+# Looks for new versions once a week. Small steps come together in one pull request, and each large one comes alone,
+# because it may need changes in the code. Holes that are known are not held back by any of this.
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule: { interval: weekly, day: monday, time: '06:17', timezone: Europe/Istanbul }
+    open-pull-requests-limit: 5
+    commit-message: { prefix: Update }
+    groups:
+      small-steps:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    commit-message: { prefix: Update }
+    groups:
+      actions:
+        patterns: ['*']
+
+  # A new major version of PostgreSQL cannot read the files of the old one, so a person has to plan it.
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+    commit-message: { prefix: Update }
+    ignore:
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: monthly }
+    commit-message: { prefix: Update }
+    ignore:
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']

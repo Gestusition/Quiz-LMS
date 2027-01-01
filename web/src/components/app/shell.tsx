@@ -1,7 +1,9 @@
 'use client';
 
+import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
 import { useQuery } from '@tanstack/react-query';
 import {
+  ChevronsUpDown,
   Activity,
   BookOpen,
   Building2,
@@ -35,7 +37,6 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
@@ -111,24 +112,30 @@ function AccountMenu({ children, side }: { children: React.ReactNode; side: 'top
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent side={side} align="start" className="w-60">
+      <DropdownMenuContent side={side} align="start" collisionPadding={8} className="w-60">
         <DropdownMenuLabel>
           <span className="block text-foreground">{user.name}</span>
           <span className="font-normal text-muted-foreground">{user.number}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuRadioGroup value={theme} onValueChange={choose}>
+        <DropdownMenuLabel className="pb-1 font-normal text-muted-foreground">Theme</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={theme} onValueChange={choose} className="grid grid-cols-3 gap-1 px-1 pb-1">
           {(
             [
-              ['light', 'Light', Sun],
+              ['system', 'System', Monitor],
               ['dark', 'Dark', Moon],
-              ['system', 'Like the device', Monitor]
+              ['light', 'Light', Sun]
             ] as const
           ).map(([value, label, Icon]) => (
-            <DropdownMenuRadioItem key={value} value={value} onSelect={event => event.preventDefault()}>
-              <Icon />
+            <DropdownMenuPrimitive.RadioItem
+              key={value}
+              value={value}
+              onSelect={event => event.preventDefault()}
+              className="grid cursor-default justify-items-center gap-1 rounded-md py-2 text-[13px] text-muted-foreground outline-none select-none data-highlighted:bg-accent data-highlighted:text-foreground data-[state=checked]:text-foreground data-[state=checked]:shadow-[inset_0_0_0_1.5px_var(--foreground)] md:text-xs"
+            >
+              <Icon className="size-4" />
               {label}
-            </DropdownMenuRadioItem>
+            </DropdownMenuPrimitive.RadioItem>
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
@@ -412,7 +419,12 @@ function Sidebar({ place, courses, crowded }: { place: Place; courses: CourseLis
             )}
           >
             <Avatar name={user.name} picture={user.picture} className="md:size-6 md:text-[9.5px]" />
-            {!small && <span className="truncate font-medium">{user.name}</span>}
+            {!small && (
+              <>
+                <span className="truncate font-medium">{user.name}</span>
+                <ChevronsUpDown aria-hidden className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
+              </>
+            )}
           </button>
         </AccountMenu>
       </div>
