@@ -114,7 +114,7 @@ everybody knows.
 
 ### To work on the code
 
-You need [Bun](https://bun.sh) 1.4 or newer, and Docker or a PostgreSQL 16 of your own.
+You need [Bun](https://bun.sh) 1.5 or newer, and Docker or a PostgreSQL 16 of your own.
 
 ```sh
 docker compose up -d        # only the database
