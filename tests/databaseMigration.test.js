@@ -5,7 +5,7 @@ const { DatabaseSync } = require('node:sqlite');
 const TEST_DB = path.join(__dirname, 'test_database_migration.db');
 
 function freshDbModule() {
-  jest.resetModules();
+  delete require.cache[require.resolve('../database/db')];
   return require('../database/db');
 }
 
@@ -189,14 +189,12 @@ afterEach(() => {
 
 describe('database helper and migration coverage', () => {
   test('resolves default database files and rejects getDatabase before init', () => {
-    jest.isolateModules(() => {
-      const dbModule = require('../database/db');
-      const files = dbModule.resolveDatabaseFiles();
+    const dbModule = freshDbModule();
+    const files = dbModule.resolveDatabaseFiles();
 
-      expect(files.users).toContain(path.join('data', 'quiz.users.sqlite'));
-      expect(files.legacy).toContain('quiz.db');
-      expect(() => dbModule.getDatabase()).toThrow(/not initialized/i);
-    });
+    expect(files.users).toContain(path.join('data', 'quiz.users.sqlite'));
+    expect(files.legacy).toContain('quiz.db');
+    expect(() => dbModule.getDatabase()).toThrow(/not initialized/i);
   });
 
   test('migrates a legacy single database table into split context files', () => {

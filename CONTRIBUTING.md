@@ -41,9 +41,9 @@ A pull request without the tick is not merged. Nobody has to merge one with it e
 2. Install the packages and run the tests:
 
    ```sh
-   npm ci
-   npm test
-   npm run verify:ai
+   bun install
+   bun run test
+   bun run verify:ai
    ```
 3. Add a test for what you change. For a bug, one that fails without the fix.
 4. Fill in the form of the pull request. CI runs every test again.

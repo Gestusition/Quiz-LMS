@@ -10,6 +10,8 @@ export default defineConfig({
     globals: true,
     setupFiles: [fileURLToPath(new URL('./src/test/setup.ts', import.meta.url))],
     include: ['src/**/*.test.{ts,tsx}'],
-    css: true
+    css: true,
+    // zod loads without its exports under Bun unless Vite bundles it
+    server: { deps: { inline: ['zod'] } }
   }
 });
