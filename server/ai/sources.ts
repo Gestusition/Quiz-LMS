@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Passage } from '../../shared/chat';
@@ -105,10 +105,10 @@ export async function search(courseId: number, query: string, { access, sourceId
   return best.flatMap(id => rows.find(row => row.id === id) ?? []);
 }
 
-export const listSources = (courseId: number) => db.select({
+export const listSources = async (courseId: number) => (await db.select({
   id: sources.id, title: sources.title, kind: sources.kind, problem: sources.problem, own: sql<boolean>`${sources.weekId} is null`, indexedAt: sources.indexedAt,
   passages: sql<number>`(select count(*) from ${passages} p where p.source_id = ${sources}.id)`.mapWith(Number)
-}).from(sources).where(eq(sources.courseId, courseId)).orderBy(sql`${sources.weekId} is not null`, asc(sources.title));
+}).from(sources).where(eq(sources.courseId, courseId))).sort((a, b) => Number(b.own) - Number(a.own) || a.title.localeCompare(b.title, 'tr', { numeric: true }));
 export type SourceList = Awaited<ReturnType<typeof listSources>>;
 
 export async function getPassage(id: number) {

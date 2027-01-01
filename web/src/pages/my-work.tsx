@@ -27,7 +27,7 @@ function Row({ item, course, selected, onSelect, panel }: { item: WorkItem; cour
   const start = useStart();
   const note = item.state === 'started' && item.answered !== null ? `${item.answered} answered` : item.state === 'handed_in' ? 'you will see the result here' : item.given !== null ? `${points(item.given)} of ${points(item.points)}` : '';
   return (
-    <div className={cn('relative mx-2 flex h-[60px] items-center gap-3.5 rounded-md px-3 transition-colors md:h-[41px] md:gap-3', selected ? 'bg-brand-soft' : 'hover:bg-muted')}>
+    <div className={cn('relative mx-2 flex h-[60px] items-center gap-3.5 rounded-md px-3 transition-colors md:h-[41px] md:gap-3', selected ? 'bg-accent/70' : 'hover:bg-muted')}>
       <Ring state={RING[item.state]} label={STATE[item.state]} />
       <div className="min-w-0 md:flex md:flex-1 md:items-center md:gap-3">
         {/* The link covers the row. With the details beside it, the first click only selects. */}

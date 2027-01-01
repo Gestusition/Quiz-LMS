@@ -89,7 +89,7 @@ export function WeekEdit({ week }: { week: Week }) {
       <article
         onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setOver(true); } }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setOver(false); }}
         onDrop={event => { event.preventDefault(); setOver(false); if (event.dataTransfer.files.length) upload.mutate([...event.dataTransfer.files]); }}
-        className={`mx-auto min-h-full max-w-[738px] rounded-lg px-5 pt-5 pb-14 transition-colors md:px-6 md:pt-8 ${over ? 'bg-brand-soft' : ''}`}
+        className={`mx-auto min-h-full max-w-[738px] rounded-lg px-5 pt-5 pb-14 transition-colors md:px-6 md:pt-8 ${over ? 'bg-accent' : ''}`}
       >
         <DraftState status={form.status} />
         <Quiet aria-label="Title" value={draft.title} onChange={event => change({ title: event.target.value })} placeholder="Title of the week" className="mt-3 text-[25px] leading-8 font-semibold tracking-[-0.02em]" />

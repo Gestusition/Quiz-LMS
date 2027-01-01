@@ -12,7 +12,7 @@ const buttonVariants = cva(
         secondary: "bg-secondary text-secondary-foreground hover:bg-input aria-expanded:bg-input",
         ghost: "text-soft hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground",
         outline: "shadow-[inset_0_0_0_1px_var(--input)] hover:bg-muted aria-expanded:bg-muted",
-        destructive: "bg-destructive/10 text-destructive hover:bg-destructive/18",
+        destructive: "bg-secondary text-destructive hover:bg-input",
         link: "text-brand underline-offset-4 hover:underline",
       },
       // Taller on a phone, where a finger has to hit it.

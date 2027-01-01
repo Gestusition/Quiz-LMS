@@ -1,3 +1,7 @@
+import type { Chat as CHT, ChatList as CHL } from '../../../server/ai/chat';
+import type { KeyState as KS } from '../../../server/ai/keys';
+import type { SourceList as SL } from '../../../server/ai/sources';
+import type { Found as FO } from '../../../server/modules/search';
 import type { Json } from '../../../server/lib/json';
 import type { Attempt as A } from '../../../server/modules/attempts';
 import type { Course as C, CourseList as CL, Week as W } from '../../../server/modules/courses';
@@ -57,3 +61,9 @@ export interface Me {
   name: string; title: string; picture: string | null; number: string; email: string | null; role: User['role']; department: string | null; year: number | null; section: string | null; extraMinutes: number;
   devices: { id: number; device: string; createdAt: string; lastSeenAt: string; here: boolean }[];
 }
+export type Found = Json<FO>;
+export type Chat = Json<CHT>;
+export type ChatList = Json<CHL>;
+export type KeyState = Json<KS>;
+export type SourceList = Json<SL>;
+export type { ChatPart } from '../../../shared/chat';

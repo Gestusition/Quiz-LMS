@@ -8,7 +8,7 @@ import { day, idParam, moment, required, route, text } from '../lib/route';
 import { courseFor } from './access';
 import { record } from './activity';
 import { keepFile, removeStored, upload } from './files';
-import { like } from './people';
+import { like } from '../lib/like';
 import { pictureKey } from './pictures';
 import type { CurrentUser } from './session';
 import { letterSteps } from './settings';

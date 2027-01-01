@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Activity, BookOpen, Building2, Calendar, ChartNoAxesColumn, CircleDashed, House, Inbox as InboxIcon, LogOut, Monitor, Moon, PanelLeft, PenLine, Settings2, Sun, UserRound, Users, type LucideIcon } from 'lucide-react';
+import { Activity, BookOpen, Building2, Calendar, ChartNoAxesColumn, CircleDashed, House, Inbox as InboxIcon, LogOut, MessageSquareText, Monitor, Moon, PanelLeft, PenLine, Search, Settings2, Sun, UserRound, Users, type LucideIcon } from 'lucide-react';
 import { motion, MotionConfig } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
@@ -15,7 +15,10 @@ import { restart, useUser } from '@/lib/session';
 import { daysFromNow, readDay } from '@/lib/time';
 import type { Course, CourseList, User } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { Avatar, CourseIcon, Logo, Ring } from './glyphs';
+import { AssistantProvider, useAssistant } from '@/lib/assistant';
+import { AssistantPanel } from './assistant-panel';
+import { Avatar, CourseIcon, Key, Logo, Ring } from './glyphs';
+import { PaletteProvider, usePalette } from './palette';
 import { CrowdedContext, PlaceContext, TabsContext, type Place } from './page';
 
 interface NavItem { to: string; label: string; icon: LucideIcon; tab?: string }
@@ -118,6 +121,19 @@ function WeekTree({ courseId, weekId }: { courseId: number; weekId?: number }) {
 /** How many messages are new. Asked for now and then, so that the number comes by itself. */
 const useUnread = () => useQuery<{ count: number }>({ queryKey: ['/inbox/unread'], refetchInterval: 45_000 }).data?.count ?? 0;
 
+function Tools({ small }: { small: boolean }) {
+  const show = usePalette();
+  const { staff, open, setOpen } = useAssistant();
+  const look = cn('flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-soft outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring', small && 'mx-auto h-[34px] w-[34px] justify-center px-0');
+  const icon = cn('shrink-0', small ? 'size-[17px]' : 'size-4');
+  return (
+    <>
+      <button className={look} title="Ctrl K" aria-label={small ? 'Search' : undefined} onClick={() => show('search')}><Search className={icon} strokeWidth={1.8} />{!small && <>Search<span aria-hidden className="ml-auto flex gap-1"><Key>Ctrl</Key><Key>K</Key></span></>}</button>
+      {staff && <button className={cn(look, open && 'text-foreground')} title="Ctrl /" aria-label={small ? 'Assistant' : undefined} aria-pressed={open} onClick={() => setOpen(!open)}><MessageSquareText className={icon} strokeWidth={1.8} />{!small && <>Assistant<span aria-hidden className="ml-auto flex gap-1"><Key>Ctrl</Key><Key>/</Key></span></>}</button>}
+    </>
+  );
+}
+
 function Sidebar({ place, courses, crowded }: { place: Place; courses: CourseList; crowded: boolean }) {
   const user = useUser();
   const { pathname } = useLocation();
@@ -140,6 +156,7 @@ function Sidebar({ place, courses, crowded }: { place: Place; courses: CourseLis
           <span className={cn(!small && 'ml-auto')}>{toggle}</span>
         </div>
         <ScrollArea className="-mx-2 min-h-0 flex-1 px-2">
+          <div className="mb-2"><Tools small={small} /></div>
           <nav aria-label="Menu">
             {NAV[user.role].map(({ to, label, icon: Icon }) => (
               <NavRow key={to} to={to} label={label} small={small} active={isAt(pathname, to)} aside={to === '/inbox' && unread > 0 ? unread : undefined} icon={<Icon className={small ? 'size-[17px]' : 'size-4'} strokeWidth={1.8} />} />
@@ -188,8 +205,10 @@ function TabBar() {
 /** The round button with the initials, for the top of the main pages on a phone. */
 export function AccountButton() {
   const user = useUser();
+  const show = usePalette();
+  const { staff, setOpen } = useAssistant();
   return usePhone() ? (
-    <AccountMenu side="bottom"><button aria-label="Your account" className="grid size-11 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"><Avatar name={user.name} picture={user.picture} /></button></AccountMenu>
+    <><Button variant="ghost" size="icon" aria-label="Search" onClick={() => show('search')}><Search /></Button>{staff && <Button variant="ghost" size="icon" aria-label="Assistant" onClick={() => setOpen(true)}><MessageSquareText /></Button>}<AccountMenu side="bottom"><button aria-label="Your account" className="grid size-11 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"><Avatar name={user.name} picture={user.picture} /></button></AccountMenu></>
   ) : null;
 }
 
@@ -199,17 +218,21 @@ export function Shell() {
   const [tabsHidden, hideTabs] = useState(false);
   const [crowded, setCrowded] = useState(false);
   const { data: courses = [] } = useQuery<CourseList>({ queryKey: ['/courses'], staleTime: 60_000 });
+  const { pathname } = useLocation();
+  const workId = Number(/^\/(?:work|grade)\/(\d+)/.exec(pathname)?.[1]) || undefined;
+  const scene = useMemo(() => ({ courseId: place.courseId, weekId: /^\/weeks\//.test(pathname) ? place.weekId : undefined, workId }), [place, pathname, workId]);
   const keep = useMemo(() => (next: Place) => setPlace(old => old.courseId === next.courseId && old.weekId === next.weekId ? old : next), []);
   return (
     <MotionConfig reducedMotion="user">
       <PlaceContext value={keep}>
-        <TabsContext value={hideTabs}><CrowdedContext value={setCrowded}>
+        <AssistantProvider scene={scene}><PaletteProvider><TabsContext value={hideTabs}><CrowdedContext value={setCrowded}>
           <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] md:flex-row">
             {!phone && <Sidebar place={place} courses={courses} crowded={crowded} />}
             <Outlet />
+            <AssistantPanel />
             {phone && !tabsHidden && <TabBar />}
           </div>
-        </CrowdedContext></TabsContext>
+        </CrowdedContext></TabsContext></PaletteProvider></AssistantProvider>
       </PlaceContext>
     </MotionConfig>
   );

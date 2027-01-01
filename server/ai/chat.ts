@@ -7,7 +7,7 @@ import { chatMessages, chats, courses, weeks, work } from '../db/schema';
 import { AppError, notFound } from '../lib/errors';
 import { required } from '../lib/route';
 import { courseFor } from '../modules/access';
-import { like } from '../modules/people';
+import { like } from '../lib/like';
 import type { CurrentUser } from '../modules/session';
 import { accessFor } from './keys';
 import { ask, type ModelMessage } from './model';

@@ -22,7 +22,7 @@ const TEXT: Record<ImportKind, string> = {
   members: 'Numbers or emails, one in each row. People who are in the course already stay as they are.',
   questions: 'The kind follows from the cells: A to F with a letter as the right answer, a number, a text, true or false. Without a right answer it is an essay.'
 };
-const DOES = { add: ['New', 'text-ok'], change: ['Changes', 'text-brand'], same: ['Known', 'text-muted-foreground'], wrong: ['Wrong', 'text-destructive'] } as const;
+const DOES = { add: ['New', 'text-ok'], change: ['Changes', 'text-foreground'], same: ['Known', 'text-muted-foreground'], wrong: ['Wrong', 'text-destructive'] } as const;
 const SHOWN = 200;
 
 /** Spreadsheets in Turkey save files as Windows-1254. Anything that is not clean UTF-8 is read as that. */
@@ -127,7 +127,7 @@ export function ImportPage() {
     >
       {!cells.length ? (
         <div className="p-5 md:p-8">
-          <label onDragOver={event => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={event => { event.preventDefault(); setOver(false); takeFile(event.dataTransfer.files[0]); }} className={cn('grid min-h-[300px] cursor-pointer place-items-center rounded-xl border border-dashed border-thumb p-8 text-center transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring', over ? 'border-brand bg-brand-soft' : 'hover:bg-muted/60')}>
+          <label onDragOver={event => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={event => { event.preventDefault(); setOver(false); takeFile(event.dataTransfer.files[0]); }} className={cn('grid min-h-[300px] cursor-pointer place-items-center rounded-xl border border-dashed border-thumb p-8 text-center transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring', over ? 'border-foreground bg-accent' : 'hover:bg-muted/60')}>
             <span><ClipboardPaste aria-hidden strokeWidth={1.5} className={cn('mx-auto size-8 text-muted-foreground transition-transform duration-300 ease-spring', over && '-translate-y-1 scale-110')} /><b className="mt-3 block text-[17px] font-medium">Copy the cells from your spreadsheet and paste them here</b><span className="mt-1 block text-muted-foreground">With <kbd className="font-sans font-medium text-foreground">Ctrl V</kbd>, or choose a CSV file. You see everything before it is saved.</span></span>
             <input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" className="sr-only" onChange={event => { takeFile(event.target.files?.[0]); event.target.value = ''; }} />
           </label>
@@ -145,7 +145,7 @@ export function ImportPage() {
               <tr key={index} className="group align-top"><td className="sticky left-0 border-b bg-background py-2 pl-5 text-right font-mono text-xs leading-5 text-muted-foreground md:bg-card">{index + 1}</td>
                 <td className={cn('border-b px-2 py-2 leading-5 whitespace-nowrap', state ? DOES[state.does][1] : 'text-faint')}>{state ? DOES[state.does][0] : '...'}</td>
                 {columns.map((column, at) => { const problem = column && state?.problems[column]; return (
-                  <td key={at} className={cn('border-b px-1 py-1', column === null && 'opacity-40')}><input aria-label={`Row ${index + 1}, ${known.find(item => item.key === column)?.label ?? 'left out'}`} aria-invalid={problem ? true : undefined} value={cells[index]![at] ?? ''} onChange={event => setCells(old => old.map((row, line) => line === index ? Object.assign([...row], { [at]: event.target.value }) : row))} className={cn('h-10 w-full min-w-0 rounded-md bg-transparent px-2 outline-none hover:bg-muted focus:bg-muted max-md:text-base md:h-7', problem && 'bg-destructive/8 shadow-[inset_0_0_0_1px_var(--destructive)]')} />{problem && <span className="block px-2 pt-0.5 pb-1 text-[13px] text-destructive md:text-xs">{problem}</span>}</td>
+                  <td key={at} className={cn('border-b px-1 py-1', column === null && 'opacity-40')}><input aria-label={`Row ${index + 1}, ${known.find(item => item.key === column)?.label ?? 'left out'}`} aria-invalid={problem ? true : undefined} value={cells[index]![at] ?? ''} onChange={event => setCells(old => old.map((row, line) => line === index ? Object.assign([...row], { [at]: event.target.value }) : row))} className={cn('h-10 w-full min-w-0 rounded-md bg-transparent px-2 outline-none hover:bg-muted focus:bg-muted max-md:text-base md:h-7', problem && 'shadow-[inset_0_0_0_1px_var(--destructive)]')} />{problem && <span className="block px-2 pt-0.5 pb-1 text-[13px] text-destructive md:text-xs">{problem}</span>}</td>
                 ); })}
                 <td className="border-b py-1 pr-4"><Button variant="ghost" size="icon" aria-label={`Leave out row ${index + 1}`} className="md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100" onClick={() => setCells(cells.filter((_, line) => line !== index))}><Trash2 /></Button>{loose.length > 0 && <span className="block max-w-44 text-xs text-destructive">{loose.map(([key, text]) => `${known.find(item => item.key === key)?.label ?? 'Row'}: ${text}`).join(' ')}</span>}</td></tr>
             );

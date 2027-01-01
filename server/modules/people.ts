@@ -5,6 +5,7 @@ import { db, type Conn, type Tx } from '../db';
 import { blocks, classes, courseMembers, courses, departments, sessions, signInCodes, users } from '../db/schema';
 import { badRequest, conflict, notFound } from '../lib/errors';
 import { hashSecret } from '../lib/password';
+import { like } from '../lib/like';
 import { idParam, moment, required, route, text } from '../lib/route';
 import { newCode } from '../lib/tokens';
 import { record } from './activity';
@@ -46,7 +47,6 @@ const listQuery = z.object({
   page: z.coerce.number().int().min(1).default(1)
 });
 
-export const like = (value: string) => `%${value.replace(/[\\%_]/g, '\\$&')}%`;
 
 const blockedNow = sql<boolean>`exists (select 1 from ${blocks} b where b.user_id = ${users}.id and b.lifted_at is null and (b.ends_at is null or b.ends_at > now()))`;
 

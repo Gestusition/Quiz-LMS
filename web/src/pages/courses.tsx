@@ -71,15 +71,15 @@ function Weeks({ course }: { course: Course }) {
           <>
             <Ring state={state} />
             <span className="hidden w-5 font-mono text-xs text-muted-foreground md:block">{week.number}</span>
-            <span className="min-w-0 md:w-[230px] md:shrink-0"><span className={cn('block truncate font-medium', state === 'soon' && 'text-soft')}>{week.title}</span><span className="text-[13px] text-muted-foreground md:hidden">Week {week.number}, {span(week.startsOn, week.endsOn)}</span></span>
+            <span className="min-w-0 md:w-[230px] md:shrink-0"><span className={cn('block truncate font-medium', state === 'soon' && 'text-soft', state === 'half' && 'font-semibold')}>{week.title}</span><span className="text-[13px] text-muted-foreground md:hidden">Week {week.number}, {span(week.startsOn, week.endsOn)}</span></span>
             <span className="hidden flex-1 truncate text-muted-foreground md:block">{items.length ? items.map(item => item.title).join(', ') : week.summary}</span>
-            <span className={cn('ml-auto shrink-0 text-right text-[14px] font-medium md:text-ui', open && 'text-brand')}>{open ? `${open.title} open` : grades.join(' and ')}</span>
+            <span className={cn('ml-auto shrink-0 text-right text-[14px] md:text-ui', open ? 'text-soft' : 'font-medium')}>{open ? `${open.title} open` : grades.join(' and ')}</span>
             <span className="hidden w-[110px] shrink-0 text-right text-muted-foreground md:block">{span(week.startsOn, week.endsOn)}</span>
           </>
         );
-        const look = cn('-mx-3 flex h-[62px] items-center gap-3.5 rounded-md px-3 md:h-[43px] md:gap-3', state === 'half' && 'bg-brand-soft');
+        const look = cn('-mx-3 flex h-[62px] items-center gap-3.5 rounded-md px-3 md:h-[43px] md:gap-3');
         return week.open || course.teaches
-          ? <Link key={week.id} to={`/weeks/${week.id}`} className={cn(look, 'transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring', state !== 'half' && 'hover:bg-muted')}>{content}</Link>
+          ? <Link key={week.id} to={`/weeks/${week.id}`} className={cn(look, 'transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring', 'hover:bg-muted')}>{content}</Link>
           : <div key={week.id} className={look}>{content}</div>;
       })}
       {old.length > 0 && <Button variant="ghost" className="-ml-2.5" onClick={() => setAll(!all)}><ChevronDown className={cn('transition-transform', all && 'rotate-180')} />{all ? 'Hide the first weeks' : `${old.length} earlier ${old.length === 1 ? 'week' : 'weeks'}`}</Button>}
@@ -176,7 +176,7 @@ function CheckIn({ id }: { id: number }) {
   const { data } = useQuery<Mine>({ queryKey: [`/courses/${id}/my-attendance`], refetchInterval: 30_000 });
   const send = useMutation({ mutationFn: () => api.post(`/courses/${id}/check-in`, { code }), onSuccess: () => { void refresh(`/courses/${id}/my-attendance`); setCode(''); toast.success('You are marked as here.'); }, onError: error => toast.error(error.message) });
   if (!data?.open) return null;
-  return <form onSubmit={event => { event.preventDefault(); send.mutate(); }} className="mb-3 flex items-center gap-2 rounded-lg bg-brand-soft p-3"><label htmlFor="check-in" className="min-w-0 flex-1 font-medium">In class? Type the code on the screen.</label><Input id="check-in" value={code} onChange={event => setCode(event.target.value)} maxLength={4} autoComplete="off" autoCapitalize="characters" className="w-24 text-center font-mono tracking-[0.2em] uppercase" /><Button type="submit" className="md:h-9" disabled={code.length < 4 || send.isPending}>I am here</Button></form>;
+  return <form onSubmit={event => { event.preventDefault(); send.mutate(); }} className="mb-3 flex items-center gap-2 rounded-lg bg-muted p-3"><label htmlFor="check-in" className="min-w-0 flex-1 font-medium">In class? Type the code on the screen.</label><Input id="check-in" value={code} onChange={event => setCode(event.target.value)} maxLength={4} autoComplete="off" autoCapitalize="characters" className="w-24 text-center font-mono tracking-[0.2em] uppercase" /><Button type="submit" className="md:h-9" disabled={code.length < 4 || send.isPending}>I am here</Button></form>;
 }
 
 function MyAttendance({ course }: { course: Course }) {

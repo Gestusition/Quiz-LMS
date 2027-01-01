@@ -87,6 +87,8 @@ export const questionBody = z.object({
   points: z.number().positive('Give more than zero points.').max(1000).multipleOf(0.01).default(1)
 });
 export type QuestionInput = z.input<typeof questionBody>;
+/** A question that the server has checked, with every field. */
+export type QuestionParsed = z.output<typeof questionBody>;
 
 /** What a student sends. Cells and parts stay as they were typed. */
 export const answerValue = z.union([

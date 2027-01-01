@@ -31,11 +31,11 @@ function Options({ items, picked, many, onPick }: { items: { id: string; text: s
         return (
           <button
             key={item.id} type="button" role={many ? 'checkbox' : 'radio'} aria-checked={on} onClick={() => onPick(item.id)}
-            className={cn(box, 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card', on ? 'bg-brand-soft font-medium shadow-[inset_0_0_0_1.5px_var(--brand)]' : 'shadow-[inset_0_0_0_1px_var(--input)] hover:bg-muted')}
+            className={cn(box, 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card', on ? 'font-medium shadow-[inset_0_0_0_1.5px_var(--foreground)]' : 'shadow-[inset_0_0_0_1px_var(--input)] hover:bg-muted')}
           >
             <span className="max-md:hidden"><Key>{letter(index)}</Key></span><span className="w-3 text-[13px] text-muted-foreground md:hidden">{letter(index)}</span>
             <span className="min-w-0 flex-1 break-words"><Inline pictures>{item.text}</Inline></span>
-            <Check aria-hidden className={cn('size-4 shrink-0 text-brand transition-opacity', !on && 'opacity-0')} />
+            <Check aria-hidden className={cn('size-4 shrink-0 transition-opacity', !on && 'opacity-0')} />
           </button>
         );
       })}
@@ -137,8 +137,8 @@ const Mark = ({ right }: { right: boolean }) => right ? <Check aria-label="Right
 const blankText = (blank: { kind: 'number'; value: number } | { kind: 'text'; accept: string[] }) => blank.kind === 'number' ? String(blank.value) : blank.accept[0]!;
 
 /** An answer after the exam. With the key it shows what was right, and without it only what was written. */
-export function AnswerReview({ content, answer, answerKey, full }: { content: OpenContent; answer: AnswerValue; answerKey: QuestionContent | null; /** All points were given. */ full: boolean | null }) {
-  const nothing = <p className="text-muted-foreground">No answer.</p>;
+export function AnswerReview({ content, answer, answerKey, full, bare }: { /** Only the key, without an answer next to it. */ bare?: boolean; content: OpenContent; answer: AnswerValue; answerKey: QuestionContent | null; /** All points were given. */ full: boolean | null }) {
+  const nothing = bare ? null : <p className="text-muted-foreground">No answer.</p>;
   if (content.kind === 'choice' || content.kind === 'choices' || content.kind === 'truth') {
     const items = content.kind === 'truth' ? [{ id: 'true', text: 'True' }, { id: 'false', text: 'False' }] : content.options;
     const picked = content.kind === 'choices' ? asList(answer) : answer === null ? [] : [String(answer)];
@@ -148,7 +148,7 @@ export function AnswerReview({ content, answer, answerKey, full }: { content: Op
         {items.map((item, index) => {
           const [mine, good] = [picked.includes(item.id), right?.includes(item.id) ?? false];
           return (
-            <li key={item.id} className={cn('flex min-h-10 items-center gap-3 rounded-lg px-3.5 py-2', good ? 'bg-ok/8 shadow-[inset_0_0_0_1.5px_var(--ok)]' : mine && right ? 'shadow-[inset_0_0_0_1.5px_var(--destructive)]' : mine ? 'bg-muted shadow-[inset_0_0_0_1.5px_var(--faint)]' : 'shadow-[inset_0_0_0_1px_var(--border)]')}>
+            <li key={item.id} className={cn('flex min-h-10 items-center gap-3 rounded-lg px-3.5 py-2', good ? 'shadow-[inset_0_0_0_1.5px_var(--ok)]' : mine && right ? 'shadow-[inset_0_0_0_1.5px_var(--destructive)]' : mine ? 'bg-muted shadow-[inset_0_0_0_1.5px_var(--faint)]' : 'shadow-[inset_0_0_0_1px_var(--border)]')}>
               <span className="w-3 text-muted-foreground">{letter(index)}</span><span className="min-w-0 flex-1"><Inline pictures>{item.text}</Inline></span>
               {mine && <span className="text-[13px] text-muted-foreground md:text-xs">Your answer</span>}{right && (good || mine) && <Mark right={good} />}
             </li>

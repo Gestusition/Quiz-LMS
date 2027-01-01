@@ -117,7 +117,7 @@ bun run test:server       # every test file makes a database of its own and remo
 bun run web:test
 ```
 
-Students, teachers and admins can use all of it already. The AI assistant comes next.
+Everybody can use all of it already. The old version goes next.
 
 ## Prerequisites
 

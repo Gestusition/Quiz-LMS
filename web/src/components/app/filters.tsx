@@ -93,7 +93,7 @@ export const FilterChips = ({ filters, className }: { filters: Filters; classNam
       {filters.active.map(({ key, value, label }) => (
         <motion.button
           key={`${key}:${value}`} layout initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
-          onClick={() => filters.toggle(key, value)} aria-label={`Remove the filter ${label}`} className="flex h-9 items-center gap-1.5 rounded-md bg-brand-soft pr-2 pl-3 text-[14px] font-medium text-brand outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-6 md:pr-1.5 md:pl-2 md:text-xs"
+          onClick={() => filters.toggle(key, value)} aria-label={`Remove the filter ${label}`} className="flex h-9 items-center gap-1.5 rounded-md pr-2 pl-3 text-[14px] text-foreground shadow-[inset_0_0_0_1px_var(--input)] transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:h-6 md:pr-1.5 md:pl-2 md:text-xs"
         >{label}<X className="size-3.5 md:size-3" /></motion.button>
       ))}
     </AnimatePresence>
