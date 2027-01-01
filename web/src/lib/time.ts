@@ -15,6 +15,7 @@ const part = (options: Intl.DateTimeFormatOptions) => {
 export const clock = part({ hour: '2-digit', minute: '2-digit' });
 export const shortDay = part({ day: 'numeric', month: 'short' });
 export const weekday = part({ weekday: 'short' });
+export const fullDay = part({ day: 'numeric', month: 'long', year: 'numeric' });
 export const longDay = part({ weekday: 'long', day: 'numeric', month: 'long' });
 export const month = part({ month: 'long', year: 'numeric' });
 

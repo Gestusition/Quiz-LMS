@@ -248,3 +248,18 @@ test('everybody sees their own devices and can sign one of them out', async () =
   await student.delete(`/me/devices/${other.id}`);
   expect((await phone.get('/me')).status).toBe(401);
 });
+
+test('the own page knows the faculty, the department and the class of a student', async () => {
+  const admin = await signedIn('admin');
+  const faculty = (await admin.post('/faculties', { name: 'Faculty of Maps' })).body;
+  const department = (await admin.post('/departments', { name: 'Cartography', facultyId: faculty.id })).body;
+  const room = (await admin.post('/classes', { departmentId: department.id, year: 3, section: 'B' })).body;
+  const student = await signedIn('student', { classId: room.id });
+  expect((await student.get('/me')).body).toMatchObject({
+    faculty: 'Faculty of Maps',
+    department: 'Cartography',
+    year: 3,
+    section: 'B'
+  });
+  expect((await admin.get('/me')).body).toMatchObject({ faculty: null, department: null, year: null });
+});

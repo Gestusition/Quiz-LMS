@@ -97,6 +97,8 @@ export interface Me {
   department: string | null;
   year: number | null;
   section: string | null;
+  faculty: string | null;
+  since: string;
   extraMinutes: number;
   devices: { id: number; device: string; createdAt: string; lastSeenAt: string; here: boolean }[];
 }
