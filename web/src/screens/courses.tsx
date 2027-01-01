@@ -10,6 +10,7 @@ import { Avatar, CourseIcon, Ring } from '@/components/app/glyphs';
 import { Page } from '@/components/app/page';
 import { AccountButton, weekState } from '@/components/app/shell';
 import { Prose } from '@/components/app/prose';
+import { Timeline, type Step } from '@/components/app/timeline';
 import { Empty, Failed, Loading } from '@/components/app/state';
 import { KIND, points, RING, STATE } from '@/components/app/work-row';
 import { Button } from '@/components/ui/button';
@@ -301,9 +302,9 @@ const Headline = ({
   label: string;
   value: number | null;
   aside?: React.ReactNode;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }) => (
-  <div className="grid gap-x-14 gap-y-6 px-5 py-5 md:grid-cols-[auto_minmax(0,1fr)] md:items-end md:px-6 md:py-6">
+  <div className="flex flex-wrap items-end gap-x-10 gap-y-3 pt-4 pb-5">
     <div>
       <p className="text-muted-foreground">{label}</p>
       {value === null ? (
@@ -316,38 +317,8 @@ const Headline = ({
         </p>
       )}
     </div>
-    {children}
+    <div className="pb-1.5 md:ml-auto md:text-right">{children}</div>
   </div>
-);
-
-/** One line for the whole grade. Each group is as long as it weighs, and filled as far as its points go. */
-const Weights = ({ groups }: { groups: { id: number; name: string; weight: number; items: WorkItem[] }[] }) => (
-  <ul className="flex gap-3 md:gap-5">
-    {groups.map(group => {
-      const percent = soFar(group.items);
-      const value = percent === null ? 'Open' : `${points(Math.round(percent * 10) / 10)}%`;
-      return (
-        <li key={group.id} className="min-w-0" style={{ flex: `${group.weight} 1 0` }}>
-          <p className="mb-2 flex items-baseline gap-2">
-            <span className="truncate">{group.name}</span>
-            <span className={cn('ml-auto max-md:hidden', percent === null ? 'text-muted-foreground' : 'font-medium')}>
-              {value}
-            </span>
-          </p>
-          <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-accent">
-            <i className="block h-full rounded-full bg-brand" style={{ width: `${Math.min(100, percent ?? 0)}%` }} />
-          </span>
-          <p className="mt-1.5 flex gap-1.5 text-[13px] text-muted-foreground md:text-xs">
-            <span className="font-medium text-foreground md:hidden">{value}</span>
-            <span>
-              {group.weight}% <span className="max-md:hidden">of the grade</span>
-              <span className="md:hidden">weight</span>
-            </span>
-          </p>
-        </li>
-      );
-    })}
-  </ul>
 );
 
 /** Says in words what a time stands for. */
@@ -359,19 +330,29 @@ const when = (item: WorkItem) => {
   if (item.state === 'graded' || item.state === 'done') return item.closesAt ? due(item.closesAt) : STATE[item.state];
   return item.closesAt ? `Until ${small(due(item.closesAt))}` : 'Any time';
 };
+const STEP: Record<WorkItem['state'], Step> = {
+  graded: 'past',
+  done: 'past',
+  handed_in: 'past',
+  missed: 'bad',
+  todo: 'now',
+  started: 'now',
+  returned: 'now',
+  soon: 'next'
+};
 const GradeRow = ({ item }: { item: WorkItem }) => (
   <Link
     to={`/work/${item.id}`}
-    className="flex min-h-[58px] items-center gap-3.5 px-5 outline-none hover:bg-muted focus-visible:bg-muted md:min-h-11 md:gap-3 md:px-6"
+    className="flex min-h-[62px] items-start gap-3 py-3 pr-5 pl-12 outline-none hover:bg-muted focus-visible:bg-muted md:pr-6 md:pl-[52px]"
   >
-    <Ring state={RING[item.state]} label={STATE[item.state]} />
     <span className="min-w-0 flex-1">
-      <span className={cn('block truncate', item.given === null ? 'text-soft' : 'font-medium')}>{item.title}</span>
-      <span className="block text-[13px] text-muted-foreground md:hidden">{when(item)}</span>
+      <span className={cn('block truncate font-medium', item.state === 'soon' && 'text-soft')}>{item.title}</span>
+      <span className="block text-[13px] text-muted-foreground md:text-xs">
+        <span className="sr-only">{STATE[item.state]}. </span>
+        {when(item)}
+      </span>
     </span>
-    <span className="w-28 shrink-0 text-muted-foreground max-md:hidden">{KIND[item.kind].label}</span>
-    <span className="w-44 shrink-0 text-muted-foreground max-md:hidden">{when(item)}</span>
-    <span className="w-24 shrink-0 text-right">
+    <span className="shrink-0 text-right">
       {item.given === null ? (
         <span className="text-muted-foreground">{item.points > 0 && `${points(item.points)} points`}</span>
       ) : (
@@ -385,51 +366,86 @@ const GradeRow = ({ item }: { item: WorkItem }) => (
 );
 
 function GradesTab({ grades }: { grades?: Grades }) {
-  if (!grades) return <Loading shape="summary" className="px-0 pt-3" />;
+  if (!grades) return <Loading shape="grades" className="p-0" />;
   const weighed = grades.groups.map(group => ({
     ...group,
     items: grades.items.filter(item => item.gradeGroupId === group.id)
   }));
   const rest = grades.items.filter(item => !weighed.some(group => group.id === item.gradeGroupId));
-  const lists = [
-    ...weighed.filter(group => group.items.length),
+  const boxes = [
+    ...weighed.filter(group => group.weight > 0 || group.items.length),
     ...(rest.length ? [{ id: 0, name: weighed.length ? 'Not counted' : 'Work', weight: 0, items: rest }] : [])
   ];
   const graded = grades.items.filter(item => item.given !== null).length;
   const byHand = grades.changedNote !== null;
   return (
-    <Box className="mt-3">
+    <>
       <Headline label={byHand ? 'Your grade' : 'Your grade so far'} value={grades.percent} aside={grades.letter}>
         {byHand ? (
-          <div className="md:max-w-[60ch] md:justify-self-end md:text-right">
+          <>
             <p className="text-muted-foreground">Your teacher set this grade by hand.</p>
-            {grades.changedNote && <p className="mt-1">{grades.changedNote}</p>}
-          </div>
-        ) : weighed.length ? (
-          <Weights groups={weighed.filter(group => group.weight > 0)} />
+            {grades.changedNote && <p className="mt-0.5 max-w-[60ch]">{grades.changedNote}</p>}
+          </>
         ) : (
-          <p className="text-muted-foreground md:justify-self-end">
-            {graded ? `From ${graded} of ${grades.items.length}` : 'It shows up here after your first result.'}
+          <p className="text-muted-foreground">
+            {graded
+              ? `${graded} of ${grades.items.length} ${grades.items.length === 1 ? 'piece' : 'pieces'} of work have points`
+              : 'It shows up here after your first result.'}
           </p>
         )}
       </Headline>
-      {!lists.length && (
-        <div className="border-t px-5 py-10 text-center">
+      {!grades.items.length ? (
+        <Box className="px-5 py-10 text-center">
           <p className="font-medium">No work in this course</p>
           <p className="mx-auto mt-1 max-w-[42ch] text-muted-foreground">
             Quizzes and worksheets stand here with their points, as soon as your teacher gives some out.
           </p>
+        </Box>
+      ) : (
+        // Boxes in a row are as tall as the tallest of them.
+        <div className={cn('grid gap-4', boxes.length > 1 && 'lg:grid-cols-2')}>
+          {boxes.map(group => {
+            const percent = soFar(group.items);
+            return (
+              <Box key={group.id}>
+                <header className="flex items-end gap-3 border-b px-5 pt-4 pb-3.5 md:px-6">
+                  <div className="min-w-0">
+                    <h2 className="truncate font-medium">{group.name}</h2>
+                    <p className="text-[13px] text-muted-foreground md:text-xs">
+                      {group.weight > 0 ? `${group.weight}% of the grade` : 'Does not change the grade'}
+                    </p>
+                  </div>
+                  <p className="ml-auto text-[22px] leading-7 font-medium tracking-[-0.03em]">
+                    {percent === null ? (
+                      <span className="text-[15px] font-normal tracking-normal text-muted-foreground md:text-ui">
+                        No points yet
+                      </span>
+                    ) : (
+                      <>
+                        {points(Math.round(percent * 10) / 10)}
+                        <span className="ml-0.5 text-[14px] text-muted-foreground">%</span>
+                      </>
+                    )}
+                  </p>
+                </header>
+                {group.items.length ? (
+                  <Timeline
+                    className="py-2"
+                    items={group.items}
+                    keyOf={item => item.id}
+                    stepOf={item => STEP[item.state]}
+                  >
+                    {item => <GradeRow item={item} />}
+                  </Timeline>
+                ) : (
+                  <p className="px-5 py-5 text-muted-foreground md:px-6">Nothing here yet.</p>
+                )}
+              </Box>
+            );
+          })}
         </div>
       )}
-      {lists.map(group => (
-        <section key={group.id} className="border-t pt-3.5 pb-2">
-          <h2 className="px-5 pb-1 text-[13px] text-muted-foreground md:px-6 md:text-xs">{group.name}</h2>
-          {group.items.map(item => (
-            <GradeRow key={item.id} item={item} />
-          ))}
-        </section>
-      ))}
-    </Box>
+    </>
   );
 }
 
@@ -661,11 +677,17 @@ interface Mine {
   }[];
 }
 const MARKS = {
-  present: ['ok', 'There'],
-  late: ['half', 'Late'],
-  excused: ['todo', 'Excused'],
+  present: ['past', 'There'],
+  late: ['late', 'Late'],
+  excused: ['next', 'Excused'],
   absent: ['bad', 'Absent']
 } as const;
+const MARK_DOT = {
+  past: 'bg-brand',
+  late: 'bg-warn',
+  next: 'shadow-[inset_0_0_0_1.5px_var(--thumb)]',
+  bad: 'bg-now'
+};
 
 /** Typing the code that the teacher shows in class. Stands on top of the course while a code is open. */
 function CheckIn({ id }: { id: number }) {
@@ -710,16 +732,16 @@ function CheckIn({ id }: { id: number }) {
 
 function MyAttendance({ course }: { course: Course }) {
   const { data } = useQuery<Mine>({ queryKey: [`/courses/${course.id}/my-attendance`] });
-  if (!data) return <Loading shape="summary" className="px-0 pt-3" />;
+  if (!data) return <Loading shape="attendance" className="p-0" />;
   if (!data.sessions.length) return <Empty title="No lists yet">Your teacher starts a list in class.</Empty>;
   return (
-    <Box className="mt-3">
+    <>
       <Headline label="You were there in" value={data.percent} aside="of the lectures">
-        <dl className="flex flex-wrap gap-x-7 gap-y-2 md:justify-self-end">
-          {Object.entries(MARKS).map(([status, [ring, label]]) => (
+        <dl className="flex flex-wrap gap-x-6 gap-y-1.5">
+          {Object.entries(MARKS).map(([status, [step, label]]) => (
             <div key={status} className="flex items-center gap-2">
               <dt className="flex items-center gap-2 text-soft">
-                <Ring state={ring} label="" />
+                <i aria-hidden className={cn('size-[7px] rounded-full', MARK_DOT[step])} />
                 {label}
               </dt>
               <dd className="font-medium">{data.sessions.filter(row => row.status === status).length}</dd>
@@ -727,17 +749,27 @@ function MyAttendance({ course }: { course: Course }) {
           ))}
         </dl>
       </Headline>
-      <ul className="border-t py-2">
-        {data.sessions.map(row => (
-          <li key={row.id} className="flex min-h-12 items-center gap-3 px-5 md:min-h-11 md:px-6">
-            <Ring state={row.status ? MARKS[row.status][0] : 'soon'} label="" />
-            <span className="w-16 shrink-0 text-muted-foreground">{shortDay(readDay(row.heldOn))}</span>
-            <span className="min-w-0 flex-1 truncate">{[row.topic, row.note].filter(Boolean).join(', ')}</span>
-            <span className="text-soft">{row.status ? MARKS[row.status][1] : 'Not marked'}</span>
-          </li>
-        ))}
-      </ul>
-    </Box>
+      <Box>
+        <Timeline
+          className="py-2"
+          items={data.sessions}
+          keyOf={row => row.id}
+          stepOf={row => (row.status ? MARKS[row.status][0] : 'next')}
+        >
+          {row => (
+            <div className="flex min-h-[62px] items-start gap-3 py-3 pr-5 pl-12 md:pr-6 md:pl-[52px]">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{row.topic || 'Lecture'}</span>
+                <span className="block truncate text-[13px] text-muted-foreground md:text-xs">
+                  {[shortDay(readDay(row.heldOn)), row.note].filter(Boolean).join(', ')}
+                </span>
+              </span>
+              <span className="text-soft">{row.status ? MARKS[row.status][1] : 'Not marked'}</span>
+            </div>
+          )}
+        </Timeline>
+      </Box>
+    </>
   );
 }
 
