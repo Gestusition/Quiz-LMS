@@ -141,7 +141,7 @@ test('a course shows its drawing everywhere, and a grade that was set by hand sa
     await expect(page.getByRole('main').locator('canvas').first()).toBeVisible();
   }
   await page.goto(`/courses/${course.id}?tab=grades`);
-  await expect(page.getByText('91%')).toBeVisible();
+  await expect(page.getByText('91', { exact: true })).toBeVisible();
   await expect(page.getByText('Your teacher set this grade by hand.')).toBeVisible();
   await expect(page.getByText('A very good project')).toBeVisible();
 });

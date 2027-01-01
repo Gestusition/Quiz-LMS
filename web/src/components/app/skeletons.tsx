@@ -6,7 +6,7 @@ import { Logo } from './glyphs';
  * What stands on a page until its content is there. Each has the shape of what comes, so that nothing jumps. They wait
  * for a moment before they show up, because most pages are faster than that.
  */
-export type Shape = 'rows' | 'cards' | 'course' | 'boxes' | 'form' | 'text';
+export type Shape = 'rows' | 'cards' | 'course' | 'summary' | 'form' | 'text';
 
 const LENGTHS = ['w-[46%]', 'w-[34%]', 'w-[52%]', 'w-[28%]', 'w-[40%]', 'w-[58%]', 'w-[31%]'];
 const some = (count: number) => Array.from({ length: count }, (_, index) => index);
@@ -71,25 +71,19 @@ const SHAPES: Record<Shape, (props: { rows: number }) => React.ReactNode> = {
       <Rows rows={rows} />
     </>
   ),
-  boxes: () => (
-    <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
-      <Box>
-        <div className="p-4">
+  summary: () => (
+    <Box>
+      <div className="flex items-end gap-14 px-5 py-6 md:px-6">
+        <div>
           <Skeleton className="h-3.5 w-28" />
           <Skeleton className="mt-3 h-10 w-36" />
-          <Skeleton className="mt-4 h-1.5 w-full rounded-full" />
-          <Skeleton className="mt-4 h-3.5 w-[70%]" />
         </div>
-      </Box>
-      <Box>
-        <div className="flex h-11 items-center border-b px-4">
-          <Skeleton className="h-3.5 w-24" />
-        </div>
-        <div className="px-4 py-1.5">
-          <Rows rows={4} />
-        </div>
-      </Box>
-    </div>
+        <Skeleton className="mb-2 h-1.5 flex-1 rounded-full max-md:hidden" />
+      </div>
+      <div className="border-t px-5 py-2 md:px-6">
+        <Rows rows={6} />
+      </div>
+    </Box>
   ),
   form: ({ rows }) => (
     <div className="mx-auto max-w-[740px] space-y-6 pt-3">
