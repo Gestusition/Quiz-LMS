@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Info, PanelRight, X } from 'lucide-react';
 import { createContext, useContext, useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link } from '@/lib/router';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';

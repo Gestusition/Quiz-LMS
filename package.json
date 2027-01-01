@@ -8,11 +8,10 @@
     "bun": ">=1.4.0"
   },
   "scripts": {
-    "start": "bun run build && bun server/index.ts",
-    "serve": "bun server/index.ts",
+    "start": "bun run build && bun run serve",
+    "serve": "NODE_ENV=production bun server/index.ts",
     "dev": "bun --watch server/index.ts",
-    "dev:web": "bunx --bun vite --config web/vite.config.ts",
-    "build": "bunx --bun vite build --config web/vite.config.ts",
+    "build": "bunx --bun next build web",
     "demo": "bun server/demo.ts",
     "move": "bun server/move.ts",
     "backup": "bun server/backup.ts",
@@ -22,7 +21,7 @@
     "typecheck": "bunx --bun tsc --noEmit && bunx --bun tsc --noEmit -p web/tsconfig.json",
     "test": "bun run test:server && bun run test:web",
     "test:server": "bun test ./server ./shared --parallel",
-    "test:web": "bunx --bun vitest run --config web/vite.config.ts",
+    "test:web": "bunx --bun vitest run --config web/vitest.config.ts",
     "test:browser": "bunx playwright test"
   },
   "keywords": [
@@ -47,12 +46,12 @@
     "lucide-react": "^1.98.0",
     "motion": "^15.1.0",
     "multer": "^2.2.0",
+    "next": "16.5.3",
     "pg": "^8.23.1",
     "radix-ui": "^1.10.1",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-markdown": "^10.1.0",
-    "react-router": "^8.5.5",
     "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
@@ -67,7 +66,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
-    "@tailwindcss/vite": "^4.3.5",
+    "@tailwindcss/postcss": "4.3.5",
     "@testing-library/react": "^16.3.2",
     "@types/bun": "^1.5.0",
     "@types/express": "^5.0.6",

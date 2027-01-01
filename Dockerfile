@@ -3,7 +3,8 @@ WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 COPY . .
-RUN bun run build && rm -rf node_modules && bun install --frozen-lockfile --production
+# The compiler of Next.js is only needed here, and it is half of the image.
+RUN bun run build && rm -rf web/.next/cache node_modules && bun install --frozen-lockfile --production && rm -rf node_modules/@next/swc-* node_modules/@img
 
 FROM oven/bun:1.4-alpine
 WORKDIR /app
@@ -14,7 +15,9 @@ COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/shared ./shared
 COPY --from=build /app/server ./server
-COPY --from=build /app/web/dist ./web/dist
+COPY --from=build /app/web/.next ./web/.next
+COPY --from=build /app/web/public ./web/public
+COPY --from=build /app/web/next.config.mjs ./web/
 RUN mkdir -p /data/files /backups && chown -R bun:bun /data /backups
 USER bun
 VOLUME /data /backups

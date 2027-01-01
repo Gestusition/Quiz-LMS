@@ -1,5 +1,5 @@
 node_modules
-web/dist
+web/.next
 data
 output
 docs

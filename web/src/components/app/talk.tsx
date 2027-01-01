@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate } from '@/lib/router';
 import { toast } from 'sonner';
 import { withoutKey } from '../../../../shared/content';
 import type { QuestionParsed } from '../../../../shared/questions';

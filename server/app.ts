@@ -1,4 +1,4 @@
-import path from 'node:path';
+import { randomBytes } from 'node:crypto';
 import express, { Router, type RequestHandler } from 'express';
 import { sql } from 'drizzle-orm';
 import { config } from './config';
@@ -22,10 +22,13 @@ import {
   workRoutes
 } from './modules/assessment';
 
-const securityHeaders: RequestHandler = (_req, res, next) => {
+const securityHeaders: RequestHandler = (req, res, next) => {
+  // Only scripts that carry the word of this answer may run. Next.js reads the word from the request.
+  const word = randomBytes(16).toString('base64');
+  const policy = `default-src 'self'; script-src 'self' 'nonce-${word}'${config.developing ? " 'unsafe-eval'" : ''}; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`;
+  req.headers['content-security-policy'] = policy;
   res.set({
-    'Content-Security-Policy':
-      "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'",
+    'Content-Security-Policy': policy,
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'same-origin',
@@ -59,21 +62,12 @@ const steady: RequestHandler = (req, _res, next) => {
   next();
 };
 
-/** The built interface. Its files have a hash in their names, so a browser may keep them, and every other address is a page of the app. */
-const website = () => {
-  const folder = path.join(import.meta.dir, '../web/dist');
-  return Router()
-    .use('/assets', express.static(path.join(folder, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }))
-    .use(express.static(folder, { index: false, maxAge: '1h' }))
-    .get('/{*page}', (_req, res, next) => {
-      res.set('Cache-Control', 'no-cache').sendFile('index.html', { root: folder, cacheControl: false }, error => {
-        if (error && !res.headersSent)
-          next(new AppError(503, 'not_built', 'The interface is not built yet. Run: bun run build'));
-      });
-    });
+/** Until the pages are there, which is for a moment after the start, and in tests. */
+const noPages: RequestHandler = (_req, _res, next) => {
+  next(new AppError(503, 'not_built', 'The pages are not ready yet.'));
 };
 
-export function createApp() {
+export function createApp(pages: RequestHandler = noPages) {
   let healthy = 0;
   const api: Router = Router()
     .use((_req, res, next) => {
@@ -127,6 +121,6 @@ export function createApp() {
     .set('trust proxy', config.trustProxy)
     .use(securityHeaders)
     .use('/api', api)
-    .use(website())
+    .use(pages)
     .use(errorHandler);
 }

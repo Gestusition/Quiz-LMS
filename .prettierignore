@@ -1,6 +1,6 @@
 server/db/migrations
 bun.lock
-web/dist
+web/.next
 data
 output
 public

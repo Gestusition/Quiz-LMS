@@ -1,0 +1,34 @@
+import './app.css';
+import type { Metadata, Viewport } from 'next';
+import { connection } from 'next/server';
+import { Providers } from './providers';
+
+export const metadata: Metadata = { icons: { icon: { url: '/icon.svg', type: 'image/svg+xml' } } };
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  interactiveWidget: 'resizes-content',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f4f5f6' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a0a0c' }
+  ]
+};
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Every page gets a word of its own for the security policy, so none of them can be made ahead of time.
+  await connection();
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Sets the theme before the first paint. */}
+        <script src="/theme.js" />
+      </head>
+      <body className="print:bg-white">
+        <div id="root">
+          <Providers>{children}</Providers>
+        </div>
+      </body>
+    </html>
+  );
+}

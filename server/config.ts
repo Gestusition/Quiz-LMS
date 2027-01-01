@@ -17,6 +17,8 @@ if (production && env.DATABASE_URL && URL.canParse(env.DATABASE_URL)) {
 
 export const config = {
   production,
+  /** Pages are built while somebody works on them. That needs a looser security policy, which no school should run. */
+  developing: !production && env.NODE_ENV !== 'test',
   port: Number(env.PORT) || 3000,
   databaseUrl: env.DATABASE_URL || 'postgres://quiz:quiz@localhost:5432/quiz',
   uploadDir: path.resolve(env.UPLOAD_DIR || 'data/files'),
