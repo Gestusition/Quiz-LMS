@@ -1,15 +1,7 @@
 import { ApiError, messageOf } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils';
 
-export const Loading = ({ rows = 6, className }: { rows?: number; className?: string }) => (
-  <div role="status" aria-label="Loading" className={cn('space-y-3 p-5', className)}>
-    {Array.from({ length: rows }, (_, index) => (
-      <Skeleton key={index} className="h-7 rounded-md" style={{ width: `${92 - ((index * 17) % 40)}%` }} />
-    ))}
-  </div>
-);
+export { Loading } from './skeletons';
 
 export const Empty = ({
   title,

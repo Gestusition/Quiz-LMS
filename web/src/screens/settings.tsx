@@ -132,7 +132,7 @@ export function SettingsPage() {
   if (!form || !data)
     return (
       <Page title="Settings">
-        <Loading />
+        <Loading shape="form" />
       </Page>
     );
   const same = JSON.stringify(form) === JSON.stringify(data);

@@ -1,5 +1,6 @@
 import './app.css';
 import type { Metadata, Viewport } from 'next';
+import { cookies } from 'next/headers';
 import { connection } from 'next/server';
 import { Providers } from './providers';
 
@@ -18,6 +19,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Every page gets a word of its own for the security policy, so none of them can be made ahead of time.
   await connection();
+  const known = (await cookies()).has('quiz_session');
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -26,7 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="print:bg-white">
         <div id="root">
-          <Providers>{children}</Providers>
+          <Providers known={known}>{children}</Providers>
         </div>
       </body>
     </html>

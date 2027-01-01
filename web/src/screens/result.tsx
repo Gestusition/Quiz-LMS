@@ -118,7 +118,7 @@ export function Result() {
   if (!attempt)
     return (
       <Page title="Result" back="/">
-        <Loading />
+        <Loading shape="text" />
       </Page>
     );
   const frame = {

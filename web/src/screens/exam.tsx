@@ -642,6 +642,6 @@ export function Exam() {
         <Failed error={error} retry={refetch} />
       </div>
     );
-  if (!data || data.submittedAt) return <Loading />;
+  if (!data || data.submittedAt) return <Loading shape="text" className="h-dvh" />;
   return <Running key={id} attempt={data} />;
 }

@@ -902,7 +902,7 @@ export function PersonPage() {
   if (!person)
     return (
       <Page title="Person" back="/people">
-        <Loading rows={9} />
+        <Loading shape="form" />
       </Page>
     );
   return (
