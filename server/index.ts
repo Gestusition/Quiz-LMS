@@ -1,6 +1,7 @@
 import { createApp } from './app';
 import { config } from './config';
 import { migrateDb, pool } from './db';
+import { closeExpired } from './modules/attempts';
 import { needsSetup, setupKey } from './modules/auth';
 
 await migrateDb();
@@ -10,7 +11,11 @@ const server = createApp().listen(config.port, async () => {
   if (await needsSetup()) console.log(`There is no account yet. Open the page and enter this setup key: ${setupKey}`);
 });
 
+// Hands in exams whose time is over, also when nobody is looking.
+const timer = setInterval(() => closeExpired().catch(error => console.error('Closing exams failed:', error.message)), 15_000);
+
 const stop = () => {
+  clearInterval(timer);
   server.close(async () => {
     await pool.end();
     process.exit(0);
