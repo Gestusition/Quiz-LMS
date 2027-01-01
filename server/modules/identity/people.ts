@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db, type Conn, type Tx } from '../../db';
 import {
+  faculties,
   blocks,
   classes,
   courseMembers,
@@ -542,6 +543,13 @@ export const peopleRoutes = Router()
           .orderBy(desc(sessions.lastSeenAt))
       ]);
       const { name, title, picture, number, email, role, department, year, section, extraMinutes } = row!;
+      const [place] = await db
+        .select({ faculty: faculties.name, since: users.createdAt })
+        .from(users)
+        .leftJoin(classes, eq(classes.id, users.classId))
+        .leftJoin(departments, eq(departments.id, sql`coalesce(${classes.departmentId}, ${users.departmentId})`))
+        .leftJoin(faculties, eq(faculties.id, departments.facultyId))
+        .where(eq(users.id, user.id));
       return {
         name,
         title,
@@ -549,6 +557,7 @@ export const peopleRoutes = Router()
         number,
         email,
         role,
+        ...place!,
         department,
         year,
         section,

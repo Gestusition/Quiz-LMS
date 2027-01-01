@@ -5,16 +5,15 @@ import { Download, Laptop, LogOut, Smartphone } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Field } from '@/components/app/field';
-import { Avatar } from '@/components/app/glyphs';
+import { Face } from '@/components/app/face';
 import { ModelForm } from '@/components/app/model-form';
-import { PicturePick } from '@/components/app/picture';
-import { Page } from '@/components/app/page';
+import { Facts, Page } from '@/components/app/page';
 import { Failed, Loading } from '@/components/app/state';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api, ApiError, messageOf, refresh } from '@/lib/api';
-import { ago } from '@/lib/time';
-import type { Me } from '@/lib/types';
+import { ago, fullDay } from '@/lib/time';
+import type { CourseList, Me } from '@/lib/types';
 import { Part } from './settings';
 
 const ROLE = { student: 'Student', teacher: 'Teacher', admin: 'Administrator' };
@@ -62,6 +61,8 @@ export function Account() {
       toast.success('Saved.');
     }
   });
+  const { data: courses } = useQuery<CourseList>({ queryKey: ['/courses'], staleTime: 60_000 });
+  const now = courses?.filter(course => course.current) ?? [];
   const savePicture = useMutation({
     mutationFn: (picture: string | null) => api.patch('/me', { picture }),
     onSuccess: () => refresh('/me', '/session', '/people', '/courses/', '/inbox', '/threads/'),
@@ -96,30 +97,31 @@ export function Account() {
   return (
     <Page title="Your account" back="/">
       <div className="mx-auto max-w-[820px] px-5 pt-6 md:px-8 md:pt-9">
-        <div className="mb-8 flex items-start gap-4">
-          <Avatar name={me.name} picture={me.picture} className="size-20 text-[28px] md:size-20 md:text-[28px]" />
-          <div>
+        <div className="mb-8 flex items-center gap-5">
+          <Face name={me.name} picture={me.picture} onChange={key => savePicture.mutate(key)} />
+          <div className="min-w-0">
             <p className="text-[21px] leading-7 font-medium tracking-[-0.02em]">
               {[me.title, me.name].filter(Boolean).join(' ')}
             </p>
-            <p className="text-muted-foreground">
-              {[ROLE[me.role], me.number, me.department, me.year && `class ${me.year}${me.section}`]
-                .filter(Boolean)
-                .join(', ')}
-              {me.extraMinutes > 0 && `. You get ${me.extraMinutes} extra minutes in every quiz.`}
-            </p>
-            <div className="mt-2.5 flex gap-1.5">
-              <PicturePick square most={384} onPick={key => savePicture.mutate(key)}>
-                {me.picture ? 'Another picture' : 'Add a picture'}
-              </PicturePick>
-              {me.picture && (
-                <Button variant="ghost" onClick={() => savePicture.mutate(null)}>
-                  Take it away
-                </Button>
-              )}
-            </div>
+            <p className="text-muted-foreground">{[ROLE[me.role], me.department].filter(Boolean).join(', ')}</p>
           </div>
         </div>
+        <Part title="About you" text="Ask an admin if something here is wrong.">
+          <Facts
+            items={[
+              ['Number', me.number],
+              me.faculty && ['Faculty', me.faculty],
+              me.department && ['Department', me.department],
+              me.year !== null && ['Class', `${me.year}${me.section}`],
+              courses && [
+                me.role === 'student' ? 'Courses' : 'Teaches',
+                me.role !== 'admin' && (now.length ? now.map(course => course.title).join(', ') : 'None this term')
+              ],
+              me.extraMinutes > 0 && ['Extra time', `${me.extraMinutes} minutes in every quiz`],
+              ['Here since', fullDay(new Date(me.since))]
+            ]}
+          />
+        </Part>
         <Part title="Email" text="You can sign in with it instead of your number.">
           <form
             className="flex items-start gap-2"

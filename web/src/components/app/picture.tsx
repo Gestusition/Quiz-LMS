@@ -224,14 +224,10 @@ export function PictureInput({
 /** Chooses one picture, such as the one of a person or the cover of a course. */
 export function PicturePick({
   children,
-  square,
-  most,
   onPick,
   variant = 'secondary'
 }: {
   children: React.ReactNode;
-  square?: boolean;
-  most?: number;
   onPick: (key: string) => void;
   variant?: 'secondary' | 'ghost';
 }) {
@@ -241,7 +237,7 @@ export function PicturePick({
     if (!file) return;
     setBusy(true);
     try {
-      onPick((await addPicture(file, { square, most })).key);
+      onPick((await addPicture(file)).key);
     } catch (error) {
       toast.error(messageOf(error));
     } finally {

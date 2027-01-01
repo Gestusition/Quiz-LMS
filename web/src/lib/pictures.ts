@@ -30,20 +30,19 @@ const save = (canvas: HTMLCanvasElement, type: string) =>
 
 /**
  * Draws the picture again at a sensible size. That also leaves out what a phone writes into it, such as the place where
- * it was taken. With `square`, the middle is cut out for a round picture.
+ * it was taken. With `cut`, only a square of it stays: left, top and side.
  */
 export async function shrink(
   file: Blob,
-  { most = 2000, square = false }: { most?: number; square?: boolean } = {}
+  { most = 2000, cut }: { most?: number; cut?: [left: number, top: number, side: number] } = {}
 ): Promise<Blob> {
   // A moving picture would stand still after this.
-  if (file.type === 'image/gif' && !square) return file;
+  if (file.type === 'image/gif' && !cut) return file;
   const source = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => {
     throw new Error('This browser cannot read the picture. Save it as .jpg or .png first.');
   });
-  const side = Math.min(source.width, source.height);
-  const from: [number, number, number, number] = square
-    ? [(source.width - side) / 2, (source.height - side) / 2, side, side]
+  const from: [number, number, number, number] = cut
+    ? [cut[0], cut[1], cut[2], cut[2]]
     : [0, 0, source.width, source.height];
   const scale = Math.min(1, most / Math.max(from[2], from[3]));
   const canvas = draw(source, from, [
