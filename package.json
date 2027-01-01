@@ -16,6 +16,7 @@
     "move": "bun server/move.ts",
     "backup": "bun server/backup.ts",
     "restore": "bun server/restore.ts",
+    "docs:db": "bun server/db/diagram.ts",
     "db:generate": "bunx --bun drizzle-kit generate",
     "format": "prettier --write .",
     "typecheck": "bunx --bun tsc --noEmit && bunx --bun tsc --noEmit -p web/tsconfig.json",

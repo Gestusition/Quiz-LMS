@@ -2,39 +2,89 @@
 
 [![CI](https://github.com/Gestusition/Quiz-LMS/actions/workflows/ci.yml/badge.svg)](https://github.com/Gestusition/Quiz-LMS/actions/workflows/ci.yml)
 
-Courses, exams and grades for a school. Teachers plan their weeks, write quizzes and grade them.
-Students see what is due, take exams that survive a lost connection, and read their results.
-Admins look after people and terms.
+**Documentation:** [README](README.md) | [The assistant](AI-Assistant.md) | [How the assistant works](docs/ai-assistant.md) |
+[The API](docs/api.md) | [The database](docs/database.md) | [Security](SECURITY.md) | [Contributing](CONTRIBUTING.md)
+
+Courses, exams and grades for a school. Teachers plan their weeks, write quizzes and grade them. Students see what is due,
+take exams that survive a lost connection, and read their results. Admins look after people and terms.
 
 ![The day of a teacher: a running quiz, what waits for grades, lectures and the next two weeks](docs/today.webp)
 
+## Contents
+
+- [What it does](#what-it-does): [students](#for-students), [teachers](#for-teachers), [admins](#for-admins), [the assistant](#the-assistant)
+- [Videos](#videos) and [pictures](#pictures)
+- [Start it](#start-it): [with Docker](#with-docker), [to work on the code](#to-work-on-the-code), [a first walk](#a-first-walk-through-it)
+- [Running it for a school](#running-it-for-a-school), [settings](#settings), [coming from version 1](#coming-from-version-1)
+- [Questions in detail](#questions-in-detail), [reading in tables](#reading-in-tables), [who may do what](#who-may-do-what)
+- [How it is built](#how-it-is-built), [the database](#the-database), [the API](#the-api), [security](#security)
+- [Tests](#tests), [licence](#licence)
+
 ## What it does
 
-**For students**
-- One list of everything that is due, over all courses, and a calendar
-- Exams with a clock that the server keeps. Every answer is saved at once. Without a connection it is kept in the browser and sent later.
-- Worksheets with files and photos, results with comments, grades with an average over all courses
+### For students
+
+- One list of everything that is due, over all courses, and a calendar with lectures and ends
+- Exams with a clock that the server keeps. Every answer is saved at once. Without a connection it waits in the browser and
+  is sent later, also when somebody has to sign in again in the middle of it
+- Questions can be marked to come back to, and the list at the side shows what is still empty
+- Worksheets with files and photos, which can be taken back until the end
+- Results with the points and comments for each question, as soon as the teacher lets them out
+- Grades with an average for each course and over all of them
 - Attendance by typing the code from the screen in class
+- Messages to a teacher, in private or for the whole course
+- A download of everything that is stored about them
 
-**For teachers**
-- Weeks with text, formulas, pictures and files that open on a date
-- Nine kinds of questions: one or several right answers, true or false, text, number, order, table, parts, essay. Graphs are drawn from a formula.
-- A question bank with a filter that says how many questions each click would show
-- Templates for the settings of a quiz, and sharing: a question, a topic, the whole bank or a quiz, to read or to edit, with teachers of other courses
-- A live view while a quiz runs, more time for everybody or for some, Safe Exam Browser
-- Grading one question for the whole class, with a rubric, hidden names and the keyboard. A worksheet can go back to the student to change it.
-- Results with charts, a gradebook with weights where every grade can also be set by hand, attendance, messages, export for Excel
+### For teachers
 
-**For admins**
-- People, classes, terms, and checks that find what is wrong in the data
-- Tables pasted from a spreadsheet, with every row checked before anything is saved
-- Sign-in codes for a whole class to print and cut out, blocks, a check by hand before results of a student count, and a log of who changed what
+- **Weeks** with text, formulas, pictures, links and files, each of them visible from a date on. A course can be copied into
+  the next term, and its dates move along
+- **Nine kinds of questions**, with hints, explanations, pictures, and graphs that are drawn from a formula
+- **A question bank** with topics, levels, how often a question was used and how well it went, and a filter that says how
+  many questions each click would show
+- **Quizzes** with a time limit, several tries, mixed order, points off for wrong answers, and results at once, after the end
+  or by hand. Settings can be kept as a template
+- **Sharing** a question, a topic, the whole bank or a quiz with teachers of other courses, to read or to edit. Nobody gets to
+  students or grades this way
+- **A live view** while a quiz runs: who is writing, who is done, who lost the connection. More time for everybody or for some
+- **Safe Exam Browser** for quizzes that should open nowhere else
+- **Grading** one question for the whole class, with a rubric, hidden names and the keyboard. A question with a wrong key is
+  graded again for everybody. A worksheet can go back to the student
+- **A gradebook** with weighted groups, where every grade can be set by hand with a note, and the calculated one comes back
+- **Results with charts**, attendance with a code or by hand, news for the course, and export for Excel
 
-**An assistant** for teachers, if the school connects a language model. It reads the weeks of a course and
-their files, writes questions, texts and messages as suggestions, and names its sources. Nothing is saved
-before the teacher says so, and names of students are never sent.
+### For admins
 
-**Everywhere:** `Ctrl K` finds anything, `Ctrl /` asks the assistant. Light and dark, on a phone as well as on a desk.
+- **People** with roles, classes, extra time for every exam, and sign-in codes for a whole class to print and cut out
+- **Terms, faculties, departments and classes.** One term is the current one, and older courses stay readable
+- **Tables** pasted from a spreadsheet, with every row checked before anything is saved
+- **Blocks**: no quizzes, no worksheets, no messages, no sign-in, for one course or everywhere, with an end. Or a check by
+  hand before results of a student count
+- **Checks** that find what is wrong: nobody teaches a course, a quiz without questions, an account that is being guessed
+- **Activity**: who changed what, with the values before and after, the work of students, and sign-ins that failed
+- **Maintenance**, which keeps everybody out except admins, with a message of your own
+- **Backups** each night and before every update, with a button for one right now
+- **Personal data**: a download of everything about a person, and erasing them
+
+### The assistant
+
+For teachers, if the school connects a language model. It reads the weeks of a course and their files, writes questions,
+texts and messages as suggestions, and names its sources. A form sets how many questions of which kind and level it should
+write, and the server checks that it kept to it. Nothing is saved before the teacher says so, and names of students are
+never sent. [How to use it](AI-Assistant.md).
+
+### Everywhere
+
+`Ctrl K` finds anything, `Ctrl /` opens the assistant. Light and dark, on a phone as well as on a desk.
+
+## Videos
+
+- **[A walk through Quiz LMS](output/video/quiz-lms-comprehensive-demo.mp4)**: a teacher makes a quiz, a student takes it,
+  and an admin looks after the school.
+- **[The assistant](output/video/quiz-lms-ai-chat-generation.mp4)**: documents, a plan for questions, the sources behind
+  them, and the way into a quiz.
+
+## Pictures
 
 | | |
 |---|---|
@@ -47,30 +97,58 @@ before the teacher says so, and names of students are never sent.
 
 ## Start it
 
-With [Docker](https://docs.docker.com/get-docker/):
+### With Docker
+
+You need [Docker](https://docs.docker.com/get-docker/) and nothing else.
 
 ```sh
+git clone https://github.com/Gestusition/Quiz-LMS.git && cd Quiz-LMS
 ./setup.sh                  # makes safe passwords and writes them into .env
 docker compose up -d --build
-docker compose logs app
+docker compose logs app     # shows the setup key
 ```
 
-Open <http://localhost:3000> and enter the setup key from the log. It makes the first admin.
+Open <http://localhost:3000> and enter the setup key. It makes the first admin. There is no account with a password that
+everybody knows.
 
-To work on the code you need [Bun](https://bun.sh) 1.4 or newer:
+### To work on the code
+
+You need [Bun](https://bun.sh) 1.4 or newer, and Docker or a PostgreSQL 16 of your own.
 
 ```sh
 docker compose up -d        # only the database
 cp .env.example .env
 bun install
 bun run demo                # optional: fills the empty database with a school to look around in
-bun run start               # http://localhost:3000
+bun run dev                 # http://localhost:3000, and every change shows up at once
 ```
 
-The demo prints its accounts and their password. For changes, run `bun run dev` for the server and
-`bun run dev:web` for the pages next to each other.
+| Command | What it does |
+|---|---|
+| `bun run dev` | The server and the pages while you work on them |
+| `bun run start` | Builds the pages and runs everything as a school would |
+| `bun run demo` | Fills an empty database with 4 courses, 24 students, 3 teachers and an admin |
+| `bun run format` | Puts every file into the same form. CI asks for it |
+| `bun run typecheck` | Checks the types of the server and the pages |
+| `bun run db:generate` | Writes a migration after a table has changed |
+| `bun run docs:db` | Writes [docs/database.md](docs/database.md) anew |
+| `bun run backup`, `bun run restore` | Makes a backup, puts one back |
+| `bun run move` | Brings the data of version 1 along |
 
-### Running it for a school
+### A first walk through it
+
+With the demo, all accounts have the password `demo school 2027`.
+
+1. Sign in as the teacher `deniz.karaca`. **Today** shows a midterm that is running right now.
+2. Open it and choose **Live** to see who is writing. Everything on that page moves by itself.
+3. Open **Numerical Methods**, then **Questions**. Add one with the button at the top, and look at it **As a student**.
+4. Under **Work**, make a quiz, take questions from the bank, and give it out.
+5. In another browser, sign in as the student `20260114`, and take the quiz. Turn off the network for a moment: the answers
+   wait and are sent afterwards.
+6. Back as the teacher, **To grade** has what the computer could not grade by itself.
+7. Sign in as the admin `pelin.oz`. **Overview** shows the school, and **Settings** has maintenance, grades and backups.
+
+## Running it for a school
 
 On a server with Docker, whose name already points to it:
 
@@ -105,7 +183,29 @@ With another proxy than the one in `compose.yml`, set `TRUST_PROXY` to the numbe
 counts as one address. Safari refuses the cookie at `http://localhost`, so set `SECURE_COOKIES=false` to try it there.
 [`.env.example`](.env.example) lists every setting.
 
-### Coming from version 1
+## Settings
+
+They stand in `.env`, and [`.env.example`](.env.example) has all of them with their defaults. `setup.sh` fills in what a school
+needs. Names, letter grades, the time zone and maintenance are not here, but in the settings of Quiz LMS itself.
+
+| Name | Default | What it is for |
+|---|---|---|
+| `DATABASE_URL` | none | The PostgreSQL database. In production, a short or well-known password is refused |
+| `PORT` | `3000` | Where the server listens |
+| `UPLOAD_DIR` | `data/files` | The folder for files |
+| `MAX_UPLOAD_MB` | `50` | The largest file |
+| `STUDENT_STORAGE_MB`, `STAFF_STORAGE_MB` | `500`, `20000` | How much one person may keep |
+| `MIN_FREE_MB` | `1000` | Uploads stop before the disk has less room than this |
+| `BACKUP_DIR`, `BACKUP_DAYS` | none, `14` | The folder for backups, and how long they stay |
+| `ALERT_URL` | none | A webhook of Slack, Teams or Discord that hears about trouble |
+| `LOG_DAYS` | `730` | How long the log stays. Failed sign-ins and the work of students go after 90 days at the latest |
+| `TRUST_PROXY` | `0` | How many proxies stand in front |
+| `SECURE_COOKIES` | `true` in production | `false` only for plain http in a local network |
+| `AI_QUIZ_ENABLED` | `true` | `false` takes the assistant out of Quiz LMS |
+| `AZURE_OPENAI_*` | none | A language model for the school, if it is not entered in the settings |
+| `AI_CREDENTIALS_ENCRYPTION_KEY` | a file of its own | Encrypts the keys of language models |
+
+## Coming from version 1
 
 Version 1 kept its data in SQLite files. This brings it into an empty database, with courses, questions,
 quizzes, answers, grades, files and messages:
@@ -116,16 +216,91 @@ bun run move <folder with quiz.users.sqlite> <folder with the old uploads>
 
 Passwords cannot be taken over. The command prints a code for each admin, and admins make codes for everybody else.
 
+## Questions in detail
+
+| Kind | What the student does | How it is graded |
+|---|---|---|
+| Multiple choice | Picks one of up to 12 answers | Right or wrong |
+| Several right answers | Picks all that are right | Right or wrong as a whole |
+| True or false | Picks one | Right or wrong |
+| Short text | Writes a word or two | Compared with every accepted answer, with or without capital letters |
+| Number | Writes a number, with a comma or a point | Within the allowed distance |
+| Put in order | Moves steps into their order | A share for what is in the right place |
+| Table | Fills in the empty cells with a number, a text or a choice | A share for each cell |
+| Several parts | Answers (a), (b), (c) | A share for each part, by its weight |
+| Essay | Writes, with pictures if needed | By a teacher, with or without a rubric |
+
+- **Formulas** stand between dollar signs, as in LaTeX: `$x^2$` in a line, `$$\int_0^1 x\,dx$$` on a line of its own. They work in
+  questions, answers, weeks and messages.
+- **Points off** for a wrong answer can be set for a quiz and changed for one question. A quiz never ends below zero.
+- **Every kind** can also be graded by hand. Then the computer only suggests the points.
+- **An attempt keeps its questions** as they were. Changing a question later does not change exams that were taken, until the
+  teacher has it graded again.
+
+## Reading in tables
+
+People, courses, members of courses and questions can be pasted from a spreadsheet or read from a CSV file, under
+**People, Read in**. The first row may name the columns, in English or Turkish and in any order. Every row is checked while the
+table is on the screen, and a wrong cell can be corrected there.
+
+With wrong rows left, either nothing is read in, or the good rows are and the wrong ones wait under **Earlier tables** with the
+reason. Somebody whose number is known already is brought up to date and not added twice.
+
+```csv
+Number,Name,Email,Role,Department,Class
+20270001,Ada Kaya,ada@school.example,student,Computer Engineering,1A
+d.arslan,Derya Arslan,derya@school.example,teacher,Mathematics,
+```
+
+```csv
+Question,Kind,A,B,C,Right answer,Points,Topic,Level
+What is $2+2$?,choice,3,4,5,B,2,Sums,easy
+What is the square root of 2?,number,,,,1.41 ± 0.01,3,Roots,medium
+```
+
+New people get no password. An admin makes sign-in codes for them, and they choose a password with it.
+
+## Who may do what
+
+| | Student | Teacher | Admin |
+|---|---|---|---|
+| Sign in with | Number or email | Number or email | Number or email |
+| See a course | Their own | Their own | All |
+| Change weeks, work and questions | | In their courses, and what was shared to edit | In all |
+| See answers and grades | Their own, when they are out | In their courses | In all |
+| Be seen while writing an exam | Yes | | |
+| Ask the assistant | | In their courses | In all |
+| Read private messages | Their own | Their own | Their own |
+| People, terms, settings, log, backups | | | Yes |
+
+The server checks this with every request. The pages only leave out what would be refused anyway.
+
 ## How it is built
 
 | Folder | What is in it |
 |---|---|
-| `web/` | The pages: React, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, Motion |
+| `web/` | The pages: Next.js with Turbopack, React, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, Motion |
 | `server/` | The server: Bun, Express, Drizzle ORM, zod. One program with a folder for each part in `modules/` |
 | `shared/` | What both need, such as the shape of a question |
-| `e2e/` | Tests in a real browser |
+| `e2e/` | Tests in real browsers |
+| `docs/` | Pictures and the longer texts |
 
-The server is a modular monolith. A part uses another one only through its `index.ts`, and only those above it:
+```mermaid
+flowchart LR
+  Browser -->|pages| Next[Next.js]
+  Browser -->|/api| Express
+  subgraph One program
+    Next
+    Express --> Modules[Parts of the school]
+  end
+  Modules --> DB[(PostgreSQL)]
+  Modules --> Files[(Files)]
+  Modules -.->|if connected| Model[Language model]
+  DB --> Backup[(Backups)]
+  Files --> Backup
+```
+
+**The server** is a modular monolith. A part uses another one only through its `index.ts`, and only those above it:
 
 | Part | What belongs to it |
 |---|---|
@@ -135,19 +310,65 @@ The server is a modular monolith. A part uses another one only through its `inde
 | `assessment` | Questions, quizzes, worksheets, attempts, points, grades |
 | `messages` | News, questions, private messages |
 | `assistant` | Language models, sources, tools, talks |
-| `pages` | What one page needs from several parts, such as the overview and the search |
+| `pages` | What one page needs from several parts, such as the overview, the search and personal data |
 
 `server/boundaries.test.ts` fails when somebody breaks this rule. The tables are split the same way in `server/db/schema/`.
 
-The data is in PostgreSQL. The types of the pages come from the functions of the server, so the two cannot
-drift apart. Admins find a description of every address under Settings, API, and as OpenAPI at `/api/openapi.json`.
+**The pages** have a folder for each address in `web/src/app`, which only says who may see it. What is on a page stands in
+`web/src/screens`, and what several pages use in `web/src/components`. The types of the pages come from the functions of the
+server, so the two cannot drift apart.
 
-**Security.** Passwords are hashed with Argon2id, and sign-in codes as well. Sessions are random tokens in a
-cookie that scripts cannot read, and only their hash is stored. The server checks every right on its own.
-Requests from other websites are refused, and uploads never run as a page. Wrong passwords slow down whoever types them,
-longer and longer, and not the person whose number it is. Everybody has a limit of requests, files and messages. Keys for a language model are
-encrypted, and never shown again. Please do not open an issue for a hole: tell the author at
-[kiracpolatkan.com](https://kiracpolatkan.com).
+**An exam** is the part that must not fail, so it works like this: an answer is kept in the browser first and then sent. The
+server writes it down with the time and answers with its own clock. When an answer does not arrive, the page tries again,
+waiting longer each time, and says so. When the time is over, the server hands the attempt in by itself, also if nobody is
+looking.
+
+## The database
+
+PostgreSQL 16 with 45 tables. [docs/database.md](docs/database.md) has all of them with their columns. This is the middle of it:
+
+```mermaid
+erDiagram
+  terms ||--o{ courses : has
+  departments ||--o{ courses : offers
+  departments ||--o{ classes : has
+  classes ||--o{ users : "belong to"
+  courses ||--o{ course_members : has
+  users ||--o{ course_members : "study or teach"
+  courses ||--o{ weeks : "are planned in"
+  weeks ||--o{ materials : hold
+  courses ||--o{ questions : "keep in a bank"
+  courses ||--o{ work : "give out"
+  work ||--o| quizzes : "can be"
+  work ||--o| worksheets : "can be"
+  quizzes ||--o{ quiz_questions : ask
+  questions ||--o{ quiz_questions : "are used in"
+  work ||--o{ attempts : "is taken in"
+  users ||--o{ attempts : write
+  attempts ||--o{ attempt_items : "consist of"
+  work ||--o{ submissions : "is handed in as"
+  grade_groups ||--o{ work : weigh
+  courses ||--o{ grade_changes : "are corrected by"
+  courses ||--o{ sessions_held : hold
+  sessions_held ||--o{ presence : "are attended by"
+  courses ||--o{ threads : "talk in"
+  threads ||--o{ posts : "consist of"
+```
+
+Migrations run when the server starts, after a backup.
+
+## The API
+
+Everything that the pages do goes through `/api`. Teachers and admins find every address with its fields under **Settings, See
+all addresses**, and can try it out there. The same is at `/api/openapi.json`. A test fails when an address has no description.
+[docs/api.md](docs/api.md) explains errors and limits, and has examples with `curl` from making a quiz to handing it in.
+
+## Security
+
+Passwords and sign-in codes are hashed with Argon2id. Sessions are random tokens in a cookie that scripts cannot read. Only
+scripts of Quiz LMS run on its pages. Wrong passwords slow down whoever types them, longer and longer, and not the person
+whose number it is. Everybody has a limit of requests, files and messages. [SECURITY.md](SECURITY.md) has the rest, and says
+where to report a hole.
 
 **Safe Exam Browser.** With a config key, a quiz opens only there. This makes cheating harder and not impossible.
 
@@ -160,7 +381,14 @@ bun run test:web
 bun run build && bunx playwright install chromium && bun run test:browser
 ```
 
-CI runs all of them, builds the Docker image and starts it.
+| Tests | What they look at |
+|---|---|
+| Server | Every part against a real database: rights, grading of each kind of question, exams at their end, backups, limits |
+| Pages | Saving without a connection, filters, tables, the assistant |
+| Browser | A whole quiz from making it to its grade, and an exam that loses its connection and its session |
+
+CI runs all of them, the last ones in Chromium, Firefox and WebKit. It also builds the Docker image, starts it with https, makes a
+backup and puts it back.
 
 ## Licence
 
