@@ -283,4 +283,4 @@ async function runImport(user: CurrentUser, input: Input): Promise<ImportResult>
 }
 
 export const importRoutes = Router()
-  .post('/import', route({ access: ['teacher', 'admin'], body }, ({ body: input, user }) => runImport(user, input)));
+  .post('/import', route({ rate: [60, 30], access: ['teacher', 'admin'], body }, ({ body: input, user }) => runImport(user, input)));

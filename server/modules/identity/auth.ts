@@ -17,15 +17,17 @@ import { askForHelp } from './help';
 /**
  * Wrong tries slow down whoever makes them. A browser where the person has signed in before has a count of its own, so
  * a classmate who types in somebody else's number keeps nobody out of an exam. Everything else shares the other three.
+ * Who goes on all day waits longer and longer: one account gets a few hundred wrong tries a day from one place.
  * The count for an address is high, because a whole school can have one.
  */
-const perDevice = new Throttle(10, 20_000);
-const perPair = new Throttle(10, 20_000);
-const perAccount = new Throttle(60, 10_000);
-const perAddress = new Throttle(300, 500);
+const [SECOND, MINUTE] = [1000, 60_000];
+const perDevice = new Throttle([[10, 20 * SECOND], [30, MINUTE], [100, 5 * MINUTE]]);
+const perPair = new Throttle([[10, 20 * SECOND], [30, MINUTE], [100, 5 * MINUTE]]);
+const perAccount = new Throttle([[60, 10 * SECOND], [300, MINUTE]]);
+const perAddress = new Throttle([[300, SECOND], [1000, 5 * SECOND], [3000, 20 * SECOND]]);
 /** Codes are long and random, so they stay a way in while somebody guesses a password. */
-const perCode = new Throttle(100, 1_000);
-const perCodeAddress = new Throttle(300, 200);
+const perCode = new Throttle([[50, SECOND], [500, 10 * SECOND]]);
+const perCodeAddress = new Throttle([[300, SECOND], [3000, 5 * SECOND]]);
 const perHelp = new FailureLimiter(20, 15 * 60_000);
 
 /** Accounts that somebody has tried often in the last day, for the overview of the admins. */
@@ -47,15 +49,22 @@ const findByLogin = async (value: string) => {
   return user;
 };
 
-/** Runs the check between the limits: a wrong answer counts against each of them, a right one clears the narrow ones. */
-async function limited<T>(limits: [limit: Throttle, key: string, clears: boolean][], run: () => Promise<T | null>, wrong: string, onLimit?: () => void): Promise<T> {
-  for (const [limit, key] of limits) limit.check(key);
+interface Limit { throttle: Throttle; key: string; /** What a right answer does: it clears the count, or only takes itself back. */ right: 'clears' | 'forgives' }
+const limit = (throttle: Throttle, key: string, right: Limit['right'] = 'clears'): Limit => ({ throttle, key, right });
+
+/**
+ * Runs a check between the limits. Every try counts before its answer is known, because otherwise a thousand tries at
+ * the same moment would all slip through.
+ */
+async function limited<T>(limits: Limit[], run: () => Promise<T | null>, wrong: string, onLimit?: () => void): Promise<T> {
+  for (const { throttle, key } of limits) throttle.check(key);
+  const reached = limits.map(({ throttle, key }) => throttle.fail(key)).some(Boolean);
   const result = await run();
   if (!result) {
-    if (limits.map(([limit, key]) => limit.fail(key)).some(Boolean)) onLimit?.();
+    if (reached) onLimit?.();
     throw new AppError(401, 'wrong', wrong);
   }
-  for (const [limit, key, clears] of limits) if (clears) limit.clear(key);
+  for (const { throttle, key, right } of limits) if (right === 'clears') throttle.clear(key); else throttle.forgive(key);
   return result;
 }
 
@@ -68,7 +77,7 @@ export const authRoutes = Router()
   .post('/auth/sign-in', route({ access: 'public', body: login.extend({ password: z.string().min(1).max(200) }) }, async ({ body, req, res }) => {
     const [found, address, key] = [await findByLogin(body.login), req.ip ?? '', body.login.toLowerCase()];
     const device = found && await knownDevice(req, found.id);
-    const user = await limited(device ? [[perDevice, `${device} ${found.id}`, true]] : [[perAddress, address, false], [perAccount, found ? `${found.id}` : key, false], [perPair, `${address} ${found?.id ?? key}`, true]],
+    const user = await limited(device ? [limit(perDevice, `${device} ${found.id}`)] : [limit(perAddress, address, 'forgives'), limit(perAccount, found ? `${found.id}` : key, 'forgives'), limit(perPair, `${address} ${found?.id ?? key}`)],
       async () => (await verifySecret(body.password, found?.passwordHash)) ? found! : null, 'The number or the password is wrong.', () => { if (found) guessed.set(found.id, Date.now()); });
     const refusal = await shutOut(user);
     if (refusal) throw refusal;
@@ -78,7 +87,7 @@ export const authRoutes = Router()
 
   .post('/auth/code', route({ access: 'public', body: login.extend({ code: z.string().min(1).max(40) }) }, async ({ body, req, res }) => {
     const found = await findByLogin(body.login);
-    const user = await limited([[perCodeAddress, req.ip ?? '', false], [perCode, found ? `${found.id}` : body.login.toLowerCase(), true]], async () => {
+    const user = await limited([limit(perCodeAddress, req.ip ?? '', 'forgives'), limit(perCode, found ? `${found.id}` : body.login.toLowerCase())], async () => {
       const [code] = found ? await db.select().from(signInCodes)
         .where(and(eq(signInCodes.userId, found.id), isNull(signInCodes.usedAt), gt(signInCodes.expiresAt, new Date())))
         .orderBy(desc(signInCodes.id)).limit(1) : [];
@@ -94,13 +103,13 @@ export const authRoutes = Router()
     await rememberDevice(db, req, res, user.id);
   }))
 
-  .post('/auth/password', route({ access: 'public', body: z.object({ current: z.string().max(200).optional(), password: z.string().max(500) }) },
+  .post('/auth/password', route({ rate: [10, 2], access: 'public', body: z.object({ current: z.string().max(200).optional(), password: z.string().max(500) }) },
     async ({ body, user, req }) => {
       if (!user) throw new AppError(401, 'signed_out', 'Please sign in.');
       const [account] = await db.select().from(users).where(eq(users.id, user.id));
       // Somebody who came in with a code has no password to give.
       if (!user.needsPassword) {
-        await limited([[perDevice, `own ${user.id}`, true]], async () => (await verifySecret(body.current ?? '', account!.passwordHash)) || null,
+        await limited([limit(perDevice, `own ${user.id}`)], async () => (await verifySecret(body.current ?? '', account!.passwordHash)) || null,
           'Your current password is wrong.');
       }
       checkPassword(body.password, account!);
@@ -129,7 +138,7 @@ export const authRoutes = Router()
     access: 'public',
     body: z.object({ key: z.string().max(40), name: required(120), number, password: z.string().max(500) })
   }, async ({ body, req, res }) => {
-    await limited([[perPair, `setup ${req.ip ?? ''}`, true]], async () => cleanCode(body.key) === setupKey || null, 'The setup key is wrong. The server prints it when it starts.');
+    await limited([limit(perPair, `setup ${req.ip ?? ''}`)], async () => cleanCode(body.key) === setupKey || null, 'The setup key is wrong. The server prints it when it starts.');
     const person = { name: body.name, number: body.number, email: null };
     checkPassword(body.password, person);
     const passwordHash = await hashSecret(body.password);

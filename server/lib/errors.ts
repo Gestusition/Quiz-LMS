@@ -3,7 +3,7 @@ import { ZodError } from 'zod';
 
 /** An error that the person can read and do something about. */
 export class AppError extends Error {
-  constructor(readonly status: number, readonly code: string, message: string, readonly fields?: Record<string, string>) {
+  constructor(readonly status: number, readonly code: string, message: string, readonly fields?: Record<string, string>, /** Seconds until it makes sense to try again. */ readonly retryAfter?: number) {
     super(message);
   }
 }
@@ -56,5 +56,6 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
     console.error(error);
     known = new AppError(500, 'server', 'Something went wrong on our side. Please try again.');
   }
+  if (known.retryAfter) res.set('Retry-After', String(known.retryAfter));
   res.status(known.status).json({ error: { code: known.code, message: known.message, fields: known.fields } });
 };

@@ -221,7 +221,7 @@ async function save(user: CurrentUser, { id, position }: z.infer<typeof position
 const touch = (id: number, userId: number) => db.update(attempts).set({ lastSeenAt: new Date() }).where(and(eq(attempts.id, id), eq(attempts.userId, userId)));
 
 export const attemptRoutes = Router()
-  .post('/work/:id/attempts', route({ access: 'student', params: idParam, status: 201 }, ({ params, user, req }) => start(user, params.id, req)))
+  .post('/work/:id/attempts', route({ rate: [20, 6], access: 'student', params: idParam, status: 201 }, ({ params, user, req }) => start(user, params.id, req)))
   .get('/attempts/:id', route({ params: idParam }, ({ params, user, req }) => getAttempt(user, params.id, req)))
   .put('/attempts/:id/items/:position', route({ access: 'student', params: positionParam, body: saveBody }, async ({ params, body, user }) => {
     const saved = await save(user, params, body);

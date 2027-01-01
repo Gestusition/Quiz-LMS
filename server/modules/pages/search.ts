@@ -36,4 +36,4 @@ async function searchAll(user: CurrentUser, q: string) {
 export type Found = Awaited<ReturnType<typeof searchAll>>;
 
 export const searchRoutes = Router()
-  .get('/search', route({ query: z.object({ q: required(100) }) }, ({ query, user }) => searchAll(user, query.q)));
+  .get('/search', route({ rate: [60, 90], query: z.object({ q: required(100) }) }, ({ query, user }) => searchAll(user, query.q)));

@@ -82,6 +82,14 @@ describe('sign-in', () => {
     expect(tries.at(-1)).toBe(429);
   });
 
+  test('a thousand tries at the same moment are no way around it', async () => {
+    const user = await person('student');
+    const answers = await Promise.all(Array.from({ length: 400 }, (_, i) => new Browser('10.3.3.3').post('/auth/sign-in', { login: user.number, password: `no ${i}` })));
+    expect(answers.filter(answer => answer.status === 401).length).toBe(10);
+    const refused = answers.find(answer => answer.status === 429)!;
+    expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0);
+  });
+
   test('two hundred wrong tries of others keep nobody in the school waiting', async () => {
     const user = await person('student');
     for (let round = 0; round < 20; round++) await Promise.all(Array.from({ length: 10 }, (_, i) => new Browser('10.4.4.4').post('/auth/sign-in', { login: `nobody-${round}-${i}`, password: 'no' })));

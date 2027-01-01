@@ -6,6 +6,7 @@ import { docsRoutes } from './openapi';
 import { assistantRoutes } from './modules/assistant';
 import { db } from './db';
 import { AppError, errorHandler, forbidden } from './lib/errors';
+import { RateLimit } from './lib/throttle';
 import { activityRoutes, pictureRoutes, schoolRoutes, settingsRoutes } from './modules/platform';
 import { authRoutes, peopleRoutes, pickerRoutes, loadUser } from './modules/identity';
 import { attendanceRoutes, courseRoutes, fileRoutes, shareRoutes } from './modules/courses';
@@ -35,6 +36,19 @@ const sameOrigin: RequestHandler = (req, _res, next) => {
   next();
 };
 
+/**
+ * Nobody needs more than this by hand. People are counted on their own, because a whole school can share one address.
+ * The address counts only for those who are not signed in.
+ */
+const reads = new RateLimit(300, 10);
+const writes = new RateLimit(120, 4);
+const strangers = new RateLimit(1500, 25);
+const steady: RequestHandler = (req, _res, next) => {
+  if (!req.user) strangers.take(req.ip ?? '');
+  else (req.method === 'GET' || req.method === 'HEAD' ? reads : writes).take(`${req.user.id}`);
+  next();
+};
+
 /** The built interface. Its files have a hash in their names, so a browser may keep them, and every other address is a page of the app. */
 const website = () => {
   const folder = path.join(import.meta.dir, '../web/dist');
@@ -55,7 +69,7 @@ export function createApp() {
       await db.execute(sql`select 1`).catch(() => { throw new AppError(503, 'database', 'The database does not answer.'); });
       res.json({ ok: true });
     })
-    .use(sameOrigin, express.json({ limit: '2mb' }), loadUser)
+    .use(sameOrigin, loadUser, steady, express.json({ limit: '2mb' }))
     .use(authRoutes, settingsRoutes, activityRoutes, peopleRoutes, pickerRoutes, schoolRoutes, courseRoutes, fileRoutes)
     .use(questionRoutes, shareRoutes, templateRoutes, workRoutes, attemptRoutes, submissionRoutes, gradingRoutes, gradeRoutes, myRoutes, attendanceRoutes, inboxRoutes, importRoutes, overviewRoutes, pictureRoutes, assistantRoutes, searchRoutes, docsRoutes(() => api))
     .use(() => { throw new AppError(404, 'not_found', 'This address does not exist.'); });

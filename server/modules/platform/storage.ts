@@ -48,7 +48,7 @@ const withCleanup = (handler: RequestHandler): RequestHandler => async (req, res
 
 /** Asks for permission before it accepts a single byte. */
 export const upload = (maxFiles: number, allowed: (user: CurrentUser, id: number) => Promise<unknown>, handler: RequestHandler): RequestHandler[] => [
-  route({ params: idParam }, async ({ params, user }) => { await allowed(user, params.id); }, 'next'),
+  route({ params: idParam, rate: [40, 6] }, async ({ params, user }) => { await allowed(user, params.id); }, 'next'),
   receive(maxFiles), withCleanup(handler)
 ];
 export const removeStored = (name: string) => unlink(path.join(config.uploadDir, name)).catch(() => undefined);

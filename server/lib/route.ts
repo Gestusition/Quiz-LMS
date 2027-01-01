@@ -2,6 +2,7 @@ import type { Request, RequestHandler, Response } from 'express';
 import { z, type ZodType } from 'zod';
 import type { CurrentUser } from '../modules/identity';
 import { AppError, forbidden } from './errors';
+import { RateLimit } from './throttle';
 
 type Role = CurrentUser['role'];
 export type Access = 'public' | 'signed-in' | Role | Role[];
@@ -14,6 +15,8 @@ interface Options<P, Q, B> {
   query?: Q;
   body?: B;
   status?: number;
+  /** For work that is expensive or easy to misuse: this many at once, and then this many a minute, for each person. */
+  rate?: [burst: number, perMinute: number];
 }
 
 interface Context<P, Q, B, U> {
@@ -35,7 +38,8 @@ export function route<
   /** With 'next' this is only a check, and the handler after it answers. */
   then: 'answer' | 'next' = 'answer'
 ): RequestHandler {
-  const { access = 'signed-in', params, query, body, status = 200 } = options;
+  const { access = 'signed-in', params, query, body, status = 200, rate } = options;
+  const limit = rate && new RateLimit(rate[0], rate[1] / 60);
   const handler: RequestHandler = async (req, res, next) => {
     const user = req.user;
     if (access !== 'public') {
@@ -44,6 +48,7 @@ export function route<
       const roles = Array.isArray(access) ? access : [access];
       if (access !== 'signed-in' && !roles.includes(user.role)) throw forbidden();
     }
+    limit?.take(user ? `${user.id}` : req.ip ?? '');
     const result = await run({
       params: params ? params.parse(req.params) : {},
       query: query ? query.parse(req.query) : {},
@@ -55,11 +60,11 @@ export function route<
     if (result === undefined) res.status(204).end();
     else res.status(status).json(result);
   };
-  return Object.assign(handler, { about: { access, params, query, body, status } satisfies About });
+  return Object.assign(handler, { about: { access, params, query, body, status, rate } satisfies About });
 }
 
 /** What a handler checks. The description of the API is made from this, so it cannot fall behind. */
-export interface About { access: Access; params?: ZodType; query?: ZodType; body?: ZodType; status: number }
+export interface About { access: Access; params?: ZodType; query?: ZodType; body?: ZodType; status: number; rate?: [burst: number, perMinute: number] }
 
 export const idParam = z.object({ id: z.coerce.number().int().positive() });
 export const text = (max: number) => z.string().trim().max(max, `Use at most ${max} characters.`);

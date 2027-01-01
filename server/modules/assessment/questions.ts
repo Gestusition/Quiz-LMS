@@ -76,7 +76,7 @@ async function getQuestion(user: CurrentUser, id: number) {
 export type Question = Awaited<ReturnType<typeof getQuestion>>;
 
 export const questionRoutes = Router()
-  .get('/courses/:id/questions', route({ params: idParam, query: listQuery }, async ({ params, query, user }) => {
+  .get('/courses/:id/questions', route({ rate: [60, 60], params: idParam, query: listQuery }, async ({ params, query, user }) => {
     await courseFor(user, params.id, 'teach');
     return listQuestions(params.id, query);
   }))
