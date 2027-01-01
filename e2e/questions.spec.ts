@@ -138,6 +138,6 @@ test('the filter of the question bank counts before it is clicked', async ({ as 
   await page.goBack();
   await page.goto('/courses/1/questions');
   await page.getByRole('searchbox').or(page.getByPlaceholder('Search')).first().fill('bisection');
-  await expect(page.getByText('Bisection starts on')).toBeVisible();
+  await expect(page.getByText('Bisection starts on').first()).toBeVisible();
   await expect(page.getByText('Put the steps of Gauss')).toHaveCount(0);
 });

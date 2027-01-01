@@ -45,8 +45,9 @@ interface School {
 }
 
 // Firefox and WebKit speak of requests that ended because the page was left.
+// WebKit also names a setting of the page that it does not know, and has words of its own for a lost connection.
 const HARMLESS =
-  /NetworkError|ERR_INTERNET_DISCONNECTED|Load failed|Failed to fetch|due to access control checks|aborted|status of (4\d\d|503)/i;
+  /NetworkError|ERR_INTERNET_DISCONNECTED|interactive-widget|WebKit encountered an internal error|Load failed|Failed to fetch|due to access control checks|aborted|status of (4\d\d|503)/i;
 
 export const test = base.extend<School>({
   as: async ({ browser }, use) => {
