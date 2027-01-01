@@ -27,6 +27,7 @@ import { OverviewPage } from './pages/overview';
 import { People, PersonPage } from './pages/people';
 import { NewQuestion, QuestionBank, QuestionPage } from './pages/questions';
 import { SchoolPage } from './pages/school';
+import { SharedList, SharedPage } from '@/pages/shared';
 import { SettingsPage } from './pages/settings';
 import { ChoosePassword, Setup, SignIn } from './pages/sign-in';
 import { Today, ToGrade } from './pages/today';
@@ -74,6 +75,8 @@ function App() {
             <Route path="/courses/:id/questions" element={<QuestionBank />} />
             <Route path="/courses/:id/questions/new" element={<NewQuestion />} />
             <Route path="/questions/:id" element={<QuestionPage />} />
+            <Route path="/shared" element={<SharedList />} />
+            <Route path="/shared/:id" element={<SharedPage />} />
             <Route path="/developers" element={<Developers />} />
             <Route path="/import" element={<ImportPage />} />
           </>

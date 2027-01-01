@@ -5,12 +5,10 @@ import { fold } from '../../../shared/text';
 import { SearchBox } from '@/components/app/filters';
 import { GroupHead, Page } from '@/components/app/page';
 import { Empty, Failed, Loading } from '@/components/app/state';
+import { TryIt, type Operation, type Schema } from '@/components/app/try-it';
 import { Button } from '@/components/ui/button';
 import type { Api } from '@/lib/types';
 import { cn } from '@/lib/utils';
-
-interface Schema { type?: string | string[]; enum?: unknown[]; const?: unknown; items?: Schema; properties?: Record<string, Schema>; required?: string[]; anyOf?: Schema[]; oneOf?: Schema[]; additionalProperties?: Schema | boolean; format?: string; maxLength?: number; minimum?: number; maximum?: number; default?: unknown }
-interface Operation { tags: string[]; 'x-access': string | string[]; parameters: { name: string; in: string; required: boolean; schema: Schema }[]; requestBody?: { content: { 'application/json': { schema: Schema } } } }
 
 /** A type in the way in which people write it down. */
 function typeOf(schema: Schema): string {
@@ -36,14 +34,12 @@ function Fields({ schema, depth = 0 }: { schema: Schema; depth?: number }) {
   );
 }
 
-const WHO = (access: string | string[]) => [access].flat().map(role => ({ public: 'Everybody', 'signed-in': 'Signed in', student: 'Students', teacher: 'Teachers', admin: 'Admins' })[role] ?? role).join(', ');
-
 export function Developers() {
   const { data, error, refetch } = useQuery<Api>({ queryKey: ['/openapi.json'], staleTime: Infinity });
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState<string | null>(null);
   const list = useMemo(() => Object.entries(data?.paths ?? {}).flatMap(([path, methods]) => Object.entries(methods).map(([method, operation]) => ({ path, method, operation: operation as unknown as Operation }))), [data]);
-  const found = list.filter(({ path, method, operation }) => fold(query).split(/\s+/).every(word => fold(`${method} ${path} ${operation.tags[0]}`).includes(word)));
+  const found = list.filter(({ path, method, operation }) => fold(query).split(/\s+/).every(word => fold(`${method} ${path} ${operation.tags[0]} ${operation.summary}`).includes(word)));
   const groups = [...new Set(found.map(row => row.operation.tags[0]!))].sort();
   return (
     <Page title="API" back="/settings" note={<span className="max-md:hidden">{list.length || ''}</span>} actions={<Button variant="secondary" asChild><a href="/api/openapi.json" download="quiz-lms-openapi.json"><Download />OpenAPI</a></Button>} toolbar={<SearchBox filters={{ query, setQuery }} label="Search addresses" />}>
@@ -53,8 +49,17 @@ export function Developers() {
           {groups.map(group => <section key={group}><GroupHead title={group} count={found.filter(row => row.operation.tags[0] === group).length} />{found.filter(row => row.operation.tags[0] === group).map(({ path, method, operation }) => {
             const key = `${method} ${path}`; const open = shown === key;
             return (
-              <div key={key} className="mx-5 border-b last:border-0"><button aria-expanded={open} onClick={() => setShown(open ? null : key)} className="flex min-h-12 w-full items-center gap-3 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"><span className={cn('w-14 shrink-0 font-mono text-xs uppercase', method === 'get' ? 'text-muted-foreground' : 'font-medium', method === 'delete' && 'text-destructive')}>{method}</span><code className="min-w-0 flex-1 font-mono text-[13px] break-all">{path}</code><span className="text-muted-foreground max-md:hidden">{WHO(operation['x-access'])}</span><ChevronRight aria-hidden className={cn('size-3.5 shrink-0 text-faint transition-transform duration-200 ease-panel', open && 'rotate-90')} /></button>
-                {open && <div className="animate-in space-y-3 pb-4 duration-200 fade-in-0 md:pl-[68px]"><p className="text-muted-foreground md:hidden">{WHO(operation['x-access'])}</p>{operation.parameters.length > 0 && <div><p className="mb-0.5 text-muted-foreground">In the address</p>{operation.parameters.map(item => <p key={item.name} className="flex gap-2 py-1"><code className="font-mono text-xs font-medium">{item.name}</code><span className="font-mono text-xs text-muted-foreground">{typeOf(item.schema)}</span></p>)}</div>}{operation.requestBody && <div><p className="mb-0.5 text-muted-foreground">In the body</p><Fields schema={operation.requestBody.content['application/json'].schema} /></div>}{!operation.parameters.length && !operation.requestBody && <p className="text-muted-foreground">Takes nothing.</p>}</div>}</div>
+              <div key={key} className="mx-5 border-b last:border-0">
+                <button aria-expanded={open} onClick={() => setShown(open ? null : key)} className="grid min-h-14 w-full grid-cols-[3.5rem_1fr_auto] items-center gap-x-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-10 md:grid-cols-[3.5rem_minmax(0,300px)_1fr_auto]">
+                  <span className={cn('font-mono text-xs uppercase', method === 'get' ? 'text-muted-foreground' : 'font-medium', method === 'delete' && 'text-destructive')}>{method}</span><code className="min-w-0 font-mono text-[13px] break-all md:text-xs">{path}</code><span className="min-w-0 text-muted-foreground max-md:order-last max-md:col-start-2 max-md:text-[13px]">{operation.summary}</span><ChevronRight aria-hidden className={cn('size-3.5 shrink-0 text-faint transition-transform duration-200 ease-panel', open && 'rotate-90')} />
+                </button>
+                {open && <div className="grid animate-in gap-x-10 gap-y-5 pb-5 duration-200 fade-in-0 md:pl-[68px] lg:grid-cols-2">
+                  <div className="min-w-0 space-y-3"><p><span className="text-muted-foreground">For </span>{operation['x-who']}</p>
+                    {operation.parameters.length > 0 && <div><p className="mb-0.5 text-muted-foreground">In the address</p>{operation.parameters.map(item => <p key={item.name} className="flex gap-2 py-1"><code className="font-mono text-xs font-medium">{item.name}</code><span className="font-mono text-xs text-muted-foreground">{typeOf(item.schema)}</span></p>)}</div>}
+                    {operation.requestBody && <div><p className="mb-0.5 text-muted-foreground">{operation.requestBody.content['application/json'] ? 'In the body' : 'As a form'}</p>{operation.requestBody.content['application/json'] ? <Fields schema={operation.requestBody.content['application/json'].schema} /> : <p className="py-1"><code className="font-mono text-xs font-medium">{Object.keys(operation.requestBody.content['multipart/form-data']!.schema.properties!)[0]}</code> <span className="font-mono text-xs text-muted-foreground">file</span></p>}</div>}</div>
+                  <div className="min-w-0"><p className="mb-2 text-muted-foreground">Try it</p><TryIt path={path} method={method} operation={operation} /></div>
+                </div>}
+              </div>
             );
           })}</section>)}
         </div>

@@ -40,5 +40,9 @@ export const Prose = memo(({ children, className }: { children: string; classNam
   </div>
 ));
 
+/** In one line, a "-", "1." or "#" in front is part of the text, such as the sign that a student chooses. It starts no list. */
+export const flat = (text: string) => text.replace(/^[ \t]*(?:([-+*>]|#{1,6}|([-*_=])[ \t]*(?:\2[ \t]*)+)(?=[ \t]|$)|(\d{1,9})([.)])(?=[ \t]|$))/gm, (all, mark?: string, _line?: string, number?: string, dot?: string) =>
+  mark ? all.trim().replace(/[-+*>#_=]/g, '\\$&') : `${number}\\${dot}`);
+
 /** The same in one line, for titles and answers. */
-export const Inline = memo(({ children, pictures }: { children: string; pictures?: boolean }) => <Markdown {...plugins} components={pictures ? shown : inline}>{children}</Markdown>);
+export const Inline = memo(({ children, pictures }: { children: string; pictures?: boolean }) => <Markdown {...plugins} components={pictures ? shown : inline}>{flat(children)}</Markdown>);

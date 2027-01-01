@@ -1,7 +1,7 @@
 import { Check, ChevronDown, ChevronUp, GripVertical, X } from 'lucide-react';
 import { Reorder, useDragControls } from 'motion/react';
 import type { OpenContent } from '../../../../shared/content';
-import type { AnswerValue, QuestionContent } from '../../../../shared/questions';
+import type { AnswerValue, Blank, QuestionContent } from '../../../../shared/questions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -56,6 +56,13 @@ function Step({ id, text, index, count, onMove }: { id: string; text: string; in
   );
 }
 
+/** A blank with a few choices, such as + and -. The chosen one can be taken back. */
+const PickBlank = ({ label, options, value, onChange }: { label: string; options: string[]; value: string; onChange: (value: string) => void }) => (
+  <div role="radiogroup" aria-label={label} className="inline-flex flex-wrap gap-1">{options.map(option => (
+    <button key={option} type="button" role="radio" aria-checked={value === option} onClick={() => onChange(value === option ? '' : option)} className={cn('h-11 min-w-11 rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9 md:min-w-9', value === option ? 'font-medium shadow-[inset_0_0_0_1.5px_var(--foreground)]' : 'text-soft shadow-[inset_0_0_0_1px_var(--input)] hover:bg-muted')}><Inline>{option}</Inline></button>
+  ))}</div>
+);
+
 export function AnswerInput({ content, answer, onChange }: Props) {
   switch (content.kind) {
     case 'choice':
@@ -106,7 +113,7 @@ export function AnswerInput({ content, answer, onChange }: Props) {
                     return (
                       <td key={key} className="min-w-24">
                         {content.blanks.includes(key)
-                          ? <Input aria-label={`${column.label}, row ${row + 1}`} value={cells[key] ?? ''} onChange={event => onChange({ ...cells, [key]: event.target.value }, true)} autoComplete="off" className="h-11 md:h-9" />
+                          ? content.picks[key] ? <PickBlank label={`${column.label}, row ${row + 1}`} options={content.picks[key]} value={cells[key] ?? ''} onChange={value => onChange({ ...cells, [key]: value })} /> : <Input aria-label={`${column.label}, row ${row + 1}`} value={cells[key] ?? ''} onChange={event => onChange({ ...cells, [key]: event.target.value }, true)} autoComplete="off" className="h-11 md:h-9" />
                           : <span className="block px-2 text-soft"><Inline>{content.given[key] ?? ''}</Inline></span>}
                       </td>
                     );
@@ -123,7 +130,8 @@ export function AnswerInput({ content, answer, onChange }: Props) {
       return (
         <div className="space-y-4">
           {content.parts.map((part, index) => (
-            <label key={part.id} className="block max-w-md"><span className="mb-1.5 flex gap-2 text-[15px]"><span className="text-muted-foreground">{letter(index).toLowerCase()})</span><span><Inline pictures>{part.label}</Inline></span></span>
+            part.options ? <div key={part.id} className="max-w-md"><p className="mb-1.5 flex gap-2 text-[15px]"><span className="text-muted-foreground">{letter(index).toLowerCase()})</span><span><Inline pictures>{part.label}</Inline></span></p><PickBlank label={`Part ${letter(index).toLowerCase()}`} options={part.options} value={cells[part.id] ?? ''} onChange={value => onChange({ ...cells, [part.id]: value })} /></div>
+            : <label key={part.id} className="block max-w-md"><span className="mb-1.5 flex gap-2 text-[15px]"><span className="text-muted-foreground">{letter(index).toLowerCase()})</span><span><Inline pictures>{part.label}</Inline></span></span>
               <Input value={cells[part.id] ?? ''} onChange={event => onChange({ ...cells, [part.id]: event.target.value }, true)} autoComplete="off" />
             </label>
           ))}
@@ -134,7 +142,7 @@ export function AnswerInput({ content, answer, onChange }: Props) {
 }
 
 const Mark = ({ right }: { right: boolean }) => right ? <Check aria-label="Right" className="size-4 shrink-0 text-ok" /> : <X aria-label="Wrong" className="size-4 shrink-0 text-destructive" />;
-const blankText = (blank: { kind: 'number'; value: number } | { kind: 'text'; accept: string[] }) => blank.kind === 'number' ? String(blank.value) : blank.accept[0]!;
+const blankText = (blank: Blank) => blank.kind === 'number' ? String(blank.value) : blank.kind === 'pick' ? blank.right : blank.accept[0]!;
 
 /** An answer after the exam. With the key it shows what was right, and without it only what was written. */
 export function AnswerReview({ content, answer, answerKey, full, bare }: { /** Only the key, without an answer next to it. */ bare?: boolean; content: OpenContent; answer: AnswerValue; answerKey: QuestionContent | null; /** All points were given. */ full: boolean | null }) {

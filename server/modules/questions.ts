@@ -4,12 +4,13 @@ import { z } from 'zod';
 import { questionBody } from '../../shared/questions';
 import { fold } from '../../shared/text';
 import { db } from '../db';
-import { attemptItems, attempts, courseMembers, questions, quizQuestions, work } from '../db/schema';
-import { conflict, notFound } from '../lib/errors';
+import { attemptItems, attempts, courseMembers, questions, quizQuestions, shares, work } from '../db/schema';
+import { conflict, forbidden, notFound } from '../lib/errors';
 import { round } from '../lib/grading';
 import { idParam, route, text } from '../lib/route';
 import { courseFor } from './access';
 import { like } from '../lib/like';
+import { questionReach, type Reach } from './shares';
 import type { CurrentUser } from './session';
 
 const listQuery = z.object({
@@ -47,15 +48,18 @@ export const listQuestions = async (courseId: number, { q, topic, state }: z.inf
 };
 export type QuestionList = Awaited<ReturnType<typeof listQuestions>>;
 
-export async function questionFor(user: CurrentUser, id: number) {
+/** The question, for teachers of its course and, where `need` allows it, for those with whom it is shared. */
+export async function questionFor(user: CurrentUser, id: number, need: Reach = 'own') {
   const [question] = await db.select().from(questions).where(eq(questions.id, id));
-  if (!question) throw notFound('This question');
-  await courseFor(user, question.courseId, 'teach');
-  return question;
+  const reach = question && await questionReach(user, question);
+  if (!reach) throw notFound('This question');
+  const order: Reach[] = ['read', 'edit', 'own'];
+  if (order.indexOf(reach) < order.indexOf(need)) throw forbidden();
+  return { ...question, reach };
 }
 
 async function getQuestion(user: CurrentUser, id: number) {
-  const question = await questionFor(user, id);
+  const question = await questionFor(user, id, 'read');
   const [[stats], usedIn, picks] = await Promise.all([
     db.with(usage).select({ answers: usage.answers, right: usage.right }).from(usage).where(eq(usage.questionId, id)),
     db.select({ id: work.id, title: work.title, publishedAt: work.publishedAt }).from(quizQuestions)
@@ -66,7 +70,9 @@ async function getQuestion(user: CurrentUser, id: number) {
         cross join lateral jsonb_array_elements_text(case jsonb_typeof(i.answer) when 'array' then i.answer when 'string' then jsonb_build_array(i.answer) else '[]' end) pick`)
       .where(sql`i.question_id = ${id} and i.content->>'kind' in ('choice', 'choices')`).groupBy(sql`pick`)
   ]);
-  return { ...question, answers: Number(stats?.answers ?? 0), right: stats?.right ?? null, usedIn, picks: Object.fromEntries(picks.map(row => [row.option, row.count])) };
+  return { ...question, answers: Number(stats?.answers ?? 0), right: stats?.right ?? null,
+    // The quizzes of a course are not for guests.
+    usedIn: question.reach === 'own' ? usedIn : [], picks: Object.fromEntries(picks.map(row => [row.option, row.count])) };
 }
 export type Question = Awaited<ReturnType<typeof getQuestion>>;
 
@@ -78,7 +84,17 @@ export const questionRoutes = Router()
   /** Renames a topic. With a name that is there already, the two become one. */
   .patch('/courses/:id/topics', route({ params: idParam, body: z.object({ from: text(60), to: text(60) }) }, async ({ params, body, user }) => {
     await courseFor(user, params.id, 'teach');
-    await db.update(questions).set({ topic: body.to, updatedAt: sql`${questions.updatedAt}` }).where(and(eq(questions.courseId, params.id), eq(questions.topic, body.from)));
+    await db.transaction(async tx => {
+      await tx.update(questions).set({ topic: body.to, updatedAt: sql`${questions.updatedAt}` }).where(and(eq(questions.courseId, params.id), eq(questions.topic, body.from)));
+      // Who may see the topic may see it under its new name. Two shares that meet become one, with the wider one left.
+      const given = await tx.select().from(shares).where(and(eq(shares.courseId, params.id), inArray(shares.topic, [body.from, body.to]))).for('update');
+      for (const share of body.from === body.to ? [] : given.filter(row => row.topic === body.from)) {
+        const other = given.find(row => row.topic === body.to && row.userId === share.userId);
+        if (!other) { await tx.update(shares).set({ topic: body.to }).where(eq(shares.id, share.id)); continue; }
+        await tx.delete(shares).where(eq(shares.id, share.id));
+        if (share.canEdit) await tx.update(shares).set({ canEdit: true }).where(eq(shares.id, other.id));
+      }
+    });
     return listQuestions(params.id, { q: '' });
   }))
   /** Several at once, such as those of the assistant. What the bank has already stays single, and a draft can take them all. */
@@ -108,18 +124,35 @@ export const questionRoutes = Router()
     });
   }))
   .post('/courses/:id/questions', route({ params: idParam, body: questionBody, status: 201 }, async ({ params, body, user }) => {
-    await courseFor(user, params.id, 'teach');
+    const reach = await questionReach(user, { id: null, courseId: params.id, topic: body.topic });
+    if (reach !== 'own' && reach !== 'edit') await courseFor(user, params.id, 'teach');
     const [row] = await db.insert(questions).values({ ...body, courseId: params.id, createdBy: user.id }).returning();
     return getQuestion(user, row!.id);
   }))
+  /** Copies of questions from other courses, which the own class can use and change. */
+  .post('/courses/:id/questions/copies', route({ access: ['teacher', 'admin'], params: idParam, body: z.object({ ids: z.array(z.number().int()).min(1).max(300) }), status: 201 }, async ({ params, body, user }) => {
+    await courseFor(user, params.id, 'teach');
+    const found = await Promise.all([...new Set(body.ids)].map(id => questionFor(user, id, 'read')));
+    await db.insert(questions).values(found.map(({ id: _id, createdAt: _c, updatedAt: _u, archivedAt: _a, reach: _r, ...source }) => ({ ...source, courseId: params.id, createdBy: user.id })));
+    return { added: found.length };
+  }))
+  /** The questions that one share opens. */
+  .get('/my/shares/:id/questions', route({ access: 'teacher', params: idParam }, async ({ params, user }) => {
+    const [share] = await db.select().from(shares).where(and(eq(shares.id, params.id), eq(shares.userId, user.id)));
+    if (!share) throw notFound('This share');
+    const { items } = await listQuestions(share.courseId, { q: '', topic: share.topic ?? undefined });
+    const inQuiz = share.workId === null ? null : new Set((await db.select({ id: quizQuestions.questionId }).from(quizQuestions).where(eq(quizQuestions.workId, share.workId))).map(row => row.id));
+    return items.filter(row => (share.questionId === null || row.id === share.questionId) && (!inQuiz || inQuiz.has(row.id)));
+  }))
   .get('/questions/:id', route({ params: idParam }, ({ params, user }) => getQuestion(user, params.id)))
   .put('/questions/:id', route({ params: idParam, body: questionBody }, async ({ params, body, user }) => {
-    await questionFor(user, params.id);
-    await db.update(questions).set(body).where(eq(questions.id, params.id));
+    const { reach, topic } = await questionFor(user, params.id, 'edit');
+    // A guest keeps the topic, which may be what lets them in.
+    await db.update(questions).set(reach === 'own' ? body : { ...body, topic }).where(eq(questions.id, params.id));
     return getQuestion(user, params.id);
   }))
   .post('/questions/:id/copy', route({ params: idParam, body: z.object({ courseId: z.number().int().optional() }), status: 201 }, async ({ params, body, user }) => {
-    const { id: _id, createdAt: _c, updatedAt: _u, archivedAt: _a, ...source } = await questionFor(user, params.id);
+    const { id: _id, createdAt: _c, updatedAt: _u, archivedAt: _a, reach: _r, ...source } = await questionFor(user, params.id, 'read');
     const courseId = body.courseId ?? source.courseId;
     await courseFor(user, courseId, 'teach');
     const [row] = await db.insert(questions).values({ ...source, courseId, createdBy: user.id }).returning();

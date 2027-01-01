@@ -7,8 +7,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input } from '@/components/ui/input';
 import { api, ApiError, messageOf, refresh } from '@/lib/api';
 import type { Work, WorkItem } from '@/lib/types';
-import { WhenInput } from './controls';
+import { Choice, WhenInput } from './controls';
 import { Field, Pills } from './field';
+import { useTemplates } from './quiz-templates';
 import { KIND } from './work-row';
 
 /** Starts a quiz, a worksheet or a reading as a draft. Everything else is set on its own page. */
@@ -17,8 +18,10 @@ export function NewWork({ courseId, weekId, open, onClose }: { courseId: number;
   const [kind, setKind] = useState<WorkItem['kind']>('quiz');
   const [title, setTitle] = useState('');
   const [closesAt, setClosesAt] = useState<string | null>(null);
+  const [template, setTemplate] = useState<number | null>(null);
+  const { data: templates = [] } = useTemplates(courseId, open && kind === 'quiz');
   const make = useMutation({
-    mutationFn: () => api.post<Work>(`/courses/${courseId}/work`, { kind, title, weekId, closesAt }),
+    mutationFn: () => api.post<Work>(`/courses/${courseId}/work`, { kind, title, weekId, closesAt, ...(kind === 'quiz' && template !== null && { templateId: template }) }),
     onSuccess: async work => { await refresh(`/courses/${courseId}`, '/my/'); onClose(); setTitle(''); void navigate(`/work/${work.id}`); }
   });
   const fields = make.error instanceof ApiError ? make.error.fields : {};
@@ -31,6 +34,7 @@ export function NewWork({ courseId, weekId, open, onClose }: { courseId: number;
         <form className="space-y-4" onSubmit={event => { event.preventDefault(); make.mutate(); }}>
           <Field label="Title" error={fields.title}>{props => <Input {...props} autoFocus value={title} onChange={event => setTitle(event.target.value)} required maxLength={160} />}</Field>
           <Field label={kind === 'quiz' ? 'Closes' : 'Due'} hint="You can leave this empty for now." error={fields.closesAt}>{props => <WhenInput {...props} value={closesAt} onChange={setClosesAt} />}</Field>
+          {kind === 'quiz' && <Field label="Settings" hint={templates.find(row => row.id === template)?.description || 'You can change every setting later.'}>{props => <Choice id={props.id} value={template} onChange={setTemplate} items={[{ value: null, label: 'The usual ones' }, ...templates.map(row => ({ value: row.id as number | null, label: row.name }))]} />}</Field>}
           {make.error && !Object.keys(fields).length && <p role="alert" className="text-destructive">{messageOf(make.error)}</p>}
           <Button type="submit" size="lg" className="w-full justify-between" disabled={make.isPending}>Make a draft<ArrowRight className="size-4" /></Button>
         </form>

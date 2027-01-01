@@ -8,12 +8,13 @@ import { GroupHead, Page } from '@/components/app/page';
 import { AccountButton } from '@/components/app/shell';
 import { Empty, Failed, Loading } from '@/components/app/state';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { clock, daysFromNow, longDay } from '@/lib/time';
 import type { ActivityPage } from '@/lib/types';
 
 type Row = ActivityPage['items'][number];
-const WHERE: Record<string, (id: number) => string> = { person: id => `/people/${id}`, course: id => `/courses/${id}`, work: id => `/work/${id}`, question: id => `/questions/${id}`, attempt: id => `/attempts/${id}`, message: id => `/inbox/${id}` };
+const WHERE: Record<string, (id: number) => string> = { person: id => `/people/${id}`, course: id => `/courses/${id}`, share: id => `/courses/${id}/questions`, work: id => `/work/${id}`, question: id => `/questions/${id}`, attempt: id => `/attempts/${id}`, message: id => `/inbox/${id}` };
 const FIELD: Record<string, string> = { departmentId: 'department', classId: 'class', extraMinutes: 'extra minutes', endsAt: 'end', startsOn: 'first day', endsOn: 'last day', courseId: 'course', officeHours: 'office hours', schoolName: 'school name', timeZone: 'time zone' };
 const nameIn = (values: unknown) => { const source = (values ?? {}) as Record<string, unknown>; const found = source.name ?? source.title ?? source.code; return typeof found === 'string' ? found : ''; };
 export const sentence = (row: Row) => [row.action, nameIn(row.after) || nameIn(row.before)].filter(Boolean).join(': ');
@@ -27,13 +28,13 @@ export function Change({ row }: { row: Pick<Row, 'before' | 'after'> }) {
   return <ul className="mt-1 text-[13px] text-muted-foreground md:text-xs">{keys.slice(0, 6).map(key => <li key={key}>{FIELD[key] ?? key}: {show(before![key])} became <span className="text-foreground">{show(after![key])}</span></li>)}{keys.length > 6 && <li>and {keys.length - 6} more</li>}</ul>;
 }
 
-const KINDS = [{ value: 'all', label: 'Everything' }, { value: 'person', label: 'People' }, { value: 'course', label: 'Courses' }, { value: 'work', label: 'Work' }, { value: 'attempt', label: 'Grades' }, { value: 'settings', label: 'Settings' }, { value: 'import', label: 'Tables' }];
+const KINDS = [{ value: 'all', label: 'Everything' }, { value: 'person', label: 'People' }, { value: 'course', label: 'Courses' }, { value: 'work', label: 'Work' }, { value: 'attempt', label: 'Grades' }, { value: 'settings', label: 'Settings' }, { value: 'import', label: 'Tables' }, { value: 'share', label: 'Shared' }];
 
 export function ActivityLog() {
   const [params, setParams] = useSearchParams();
-  const [kind, query] = [params.get('kind') ?? 'all', params.get('q') ?? ''];
+  const [kind, query, day] = [params.get('kind') ?? 'all', params.get('q') ?? '', params.get('day') ?? ''];
   const set = (key: string, value: string) => setParams(old => { const next = new URLSearchParams(old); if (value && value !== 'all') next.set(key, value); else next.delete(key); return next; }, { replace: true });
-  const path = `/activity?${new URLSearchParams({ ...(kind !== 'all' && { target: kind }), ...(query && { q: query }) })}`;
+  const path = `/activity?${new URLSearchParams({ ...(kind !== 'all' && { target: kind }), ...(query && { q: query }), ...(day && { on: day }) })}`;
   const { data, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: [path, 'pages'], initialPageParam: 0, queryFn: ({ pageParam, signal }) => api.get<ActivityPage>(pageParam ? `${path}${path.endsWith('?') ? '' : '&'}before=${pageParam}` : path, signal),
     getNextPageParam: page => page.more ? page.items.at(-1)!.id : undefined
@@ -42,7 +43,7 @@ export function ActivityLog() {
   const days = [...new Set(rows.map(row => new Date(row.at).toDateString()))];
   const dayName = (day: string) => { const away = daysFromNow(new Date(day)); return away === 0 ? 'Today' : away === -1 ? 'Yesterday' : longDay(new Date(day)); };
   return (
-    <Page title="Activity" actions={<AccountButton />} toolbar={<><Pills label="Kind" value={kind} onChange={next => set('kind', next)} items={KINDS} className="min-w-0" /><span className="ml-auto hidden w-56 md:flex"><SearchBox filters={{ query, setQuery: text => set('q', text) }} label="Search what happened" /></span></>}>
+    <Page title="Activity" actions={<AccountButton />} toolbar={<><Pills label="Kind" value={kind} onChange={next => set('kind', next)} items={KINDS} className="min-w-0" /><Input type="date" aria-label="Only this day" value={day} onChange={event => set('day', event.target.value)} className="ml-auto w-[150px] shrink-0 max-lg:hidden md:h-7 dark:[color-scheme:dark]" /><span className="hidden w-56 md:flex max-lg:ml-auto"><SearchBox filters={{ query, setQuery: text => set('q', text) }} label="Search what happened" /></span></>}>
       {error ? <Failed error={error} retry={refetch} /> : !data ? <Loading rows={12} /> : !rows.length ? <Empty title="Nothing here">What people change shows up here, with the values before and after.</Empty> : (
         <div className="pb-8">
           {days.map(day => <section key={day}><GroupHead title={dayName(day)} />{rows.filter(row => new Date(row.at).toDateString() === day).map(row => {

@@ -12,10 +12,12 @@ const option = z.object({ id: key, text: line(1000), /** For the teacher: what s
 const options = z.array(option).min(2, 'Give at least two answers.').max(12).refine(unique, 'Every answer needs an id of its own.')
   .refine(list => new Set(list.map(item => item.text)).size === list.length, 'Two answers are the same.');
 
-/** A blank for a number or for a text, in a table or in a question with parts. */
+/** A blank for a number, for a text or for one of a few choices such as + and -, in a table or in a question with parts. */
 const blank = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('number'), value: numeric, tolerance }),
-  z.object({ kind: z.literal('text'), accept: z.array(line(300)).min(1, 'Give at least one right answer.').max(30), exactCase: z.boolean().default(false) })
+  z.object({ kind: z.literal('text'), accept: z.array(line(300)).min(1, 'Give at least one right answer.').max(30), exactCase: z.boolean().default(false) }),
+  z.object({ kind: z.literal('pick'), options: z.array(line(60)).min(2, 'Give at least two choices.').max(8).refine(list => new Set(list).size === list.length, 'Two choices are the same.'), right: line(60) })
+    .refine(pick => pick.options.includes(pick.right), { path: ['right'], error: 'The right one is missing from the choices.' })
 ]);
 export type Blank = z.infer<typeof blank>;
 
@@ -84,7 +86,11 @@ export const questionBody = z.object({
   hint: z.string().trim().max(1000).default(''),
   explanation: z.string().trim().max(4000).default(''),
   level: z.enum(['easy', 'medium', 'hard']).default('medium'),
-  points: z.number().positive('Give more than zero points.').max(1000).multipleOf(0.01).default(1)
+  points: z.number().positive('Give more than zero points.').max(1000).multipleOf(0.01).default(1),
+  /** Share of the points that a wrong guess costs here. Null takes what the quiz says. */
+  penalty: z.number().min(0).max(1).multipleOf(0.01).nullable().default(null),
+  /** A teacher looks at every answer, also where the computer could grade it. */
+  byHand: z.boolean().default(false)
 });
 export type QuestionInput = z.input<typeof questionBody>;
 /** A question that the server has checked, with every field. */

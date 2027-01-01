@@ -3,16 +3,19 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db, type Tx } from '../db';
 import {
-  attempts, courseMembers, extraTime, files, gradeGroups, questions, quizQuestions, quizzes, readingsDone, submissionFiles, submissions,
+  attempts, courseMembers, courses, extraTime, files, gradeGroups, questions, quizQuestions, quizzes, readingsDone, submissionFiles, submissions,
   users, weeks, work, worksheets
 } from '../db/schema';
-import { badRequest, conflict, notFound } from '../lib/errors';
+import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { round } from '../lib/grading';
 import { idParam, moment, required, route, text } from '../lib/route';
 import { courseFor } from './access';
 import { record } from './activity';
 import { attemptsOf, closeExpired, hasAttempts, live, moveEnds, resultsVisible } from './attempts';
 import type { CurrentUser } from './session';
+import { workReach, type Reach } from './shares';
+import { quizSettings, settingsFrom } from './templates';
+import type { QuizSettings } from '../../shared/quiz';
 
 const score = z.number().min(0).max(100_000).multipleOf(0.01);
 const common = {
@@ -20,15 +23,13 @@ const common = {
   opensAt: moment.nullable(), closesAt: moment.nullable()
 };
 const quizFields = {
-  minutes: z.number().int().min(1).max(1440).nullable(), tries: z.number().int().min(1).max(50).nullable(),
-  mixQuestions: z.boolean(), mixOptions: z.boolean(), penalty: z.number().min(0).max(1).multipleOf(0.01),
-  results: z.enum(['at_once', 'after_close', 'by_hand']), showKey: z.boolean(), allowed: text(300),
+  ...quizSettings,
   sebKey: z.string().trim().toLowerCase().regex(/^[0-9a-f]{64}$/, 'The config key has 64 characters from 0 to 9 and a to f.').nullable()
 };
 const worksheetFields = {
   latePenalty: score.nullable(), helpful: z.array(z.object({ title: required(160), materialId: z.number().int().nullable().default(null) })).max(20)
 };
-const createBody = z.object({ kind: z.enum(['quiz', 'worksheet', 'reading']), ...common }).partial().required({ kind: true, title: true });
+const createBody = z.object({ kind: z.enum(['quiz', 'worksheet', 'reading']), templateId: z.number().int(), ...common }).partial().required({ kind: true, title: true });
 const patchBody = z.object({
   ...common, points: score, quiz: z.object(quizFields).partial(), worksheet: z.object(worksheetFields).partial()
 }).partial();
@@ -41,6 +42,16 @@ export async function workFor(user: CurrentUser, id: number, need: 'view' | 'tea
   const course = await courseFor(user, row.item.courseId, need);
   if (!course.teaches && !row.item.publishedAt) throw notFound('This work');
   return { ...row, course };
+}
+
+/** A quiz of a course where the person teaches, or one that was shared with them. Guests see nothing about students. */
+async function quizFor(user: CurrentUser, id: number, need: Reach): Promise<Awaited<ReturnType<typeof workFor>> & { reach: Reach }> {
+  const [item] = await db.select({ id: work.id, courseId: work.courseId }).from(work).where(and(eq(work.id, id), eq(work.kind, 'quiz')));
+  const reach = item && await workReach(user, item);
+  if (!reach || reach === 'own') return { ...await workFor(user, id, need === 'read' ? 'view' : 'teach'), reach: 'own' };
+  if (need === 'own' || (need === 'edit' && reach === 'read')) throw forbidden();
+  const [row] = await db.select({ item: work, quiz: quizzes, course: courses }).from(work).innerJoin(quizzes, eq(quizzes.workId, work.id)).innerJoin(courses, eq(courses.id, work.courseId)).where(eq(work.id, id));
+  return { ...row!, worksheet: null, course: { ...row!.course, teaches: true, starred: false }, reach };
 }
 
 const inSameCourse = async (courseId: number, body: { weekId?: number | null; gradeGroupId?: number | null }) => {
@@ -59,15 +70,15 @@ const inOrder = (times: { opensAt?: Date | null; closesAt?: Date | null }) => {
   }
 };
 
-export async function createWork(tx: Tx, courseId: number, body: z.infer<typeof createBody>, userId: number) {
+export async function createWork(tx: Tx, courseId: number, { templateId: _t, ...body }: z.infer<typeof createBody>, userId: number, settings: Partial<QuizSettings> = {}) {
   const [item] = await tx.insert(work).values({ ...body, courseId, createdBy: userId, points: body.kind === 'worksheet' ? 10 : 0 }).returning();
-  if (body.kind === 'quiz') await tx.insert(quizzes).values({ workId: item!.id });
+  if (body.kind === 'quiz') await tx.insert(quizzes).values({ ...settings, workId: item!.id });
   if (body.kind === 'worksheet') await tx.insert(worksheets).values({ workId: item!.id });
   return item!;
 }
 
 /** Where a piece of work stands for one student. */
-export type WorkState = 'soon' | 'todo' | 'started' | 'handed_in' | 'graded' | 'done' | 'missed';
+export type WorkState = 'soon' | 'todo' | 'started' | 'handed_in' | 'graded' | 'done' | 'missed' | 'returned';
 
 /** The work of some courses as one student sees it, each with its state and, when it is out, its points. */
 export async function workOf(user: CurrentUser, courseIds: number[]) {
@@ -102,6 +113,7 @@ export async function workOf(user: CurrentUser, courseIds: number[]) {
     } else if (row.kind === 'worksheet') {
       if (submission?.gradedAt) { state = 'graded'; given = afterLate(submission, latePenalty); }
       else if (submission?.submittedAt) state = 'handed_in';
+      else if (submission?.comment) state = 'returned';
       else if (closed && latePenalty === null) state = 'missed';
       else if (submission) state = 'started';
     } else if (readAt) state = 'done';
@@ -140,15 +152,15 @@ interface Listed { questionId: number; points: number; prompt: string; topic: st
 interface Extra { userId: number; name: string; minutes: number }
 
 async function getWork(user: CurrentUser, id: number) {
-  const { item, quiz, worksheet, course } = await workFor(user, id, 'view');
-  const base = { ...item, course: { id: course.id, title: course.title, icon: course.icon, color: course.color }, teaches: course.teaches, worksheet };
+  const { item, quiz, worksheet, course, reach } = await quizFor(user, id, 'read');
+  const base = { ...item, reach, course: { id: course.id, title: course.title, icon: course.icon, color: course.color }, teaches: course.teaches, worksheet };
   if (course.teaches) {
     const [list, extra, started]: [Listed[], Extra[], { id: number }[]] = await Promise.all([
       quiz ? db.select({
         questionId: quizQuestions.questionId, points: quizQuestions.points, prompt: questions.prompt, topic: questions.topic,
         kind: sql<string>`${questions.content}->>'kind'`, level: questions.level
       }).from(quizQuestions).innerJoin(questions, eq(questions.id, quizQuestions.questionId)).where(eq(quizQuestions.workId, id)).orderBy(asc(quizQuestions.position)) : [],
-      quiz ? db.select({ userId: extraTime.userId, name: users.name, minutes: extraTime.minutes }).from(extraTime)
+      quiz && reach === 'own' ? db.select({ userId: extraTime.userId, name: users.name, minutes: extraTime.minutes }).from(extraTime)
         .innerJoin(users, eq(users.id, extraTime.userId)).where(eq(extraTime.workId, id)).orderBy(asc(users.name)) : [],
       db.select({ id: attempts.id }).from(attempts).where(eq(attempts.workId, id)).limit(1)
     ]);
@@ -191,12 +203,13 @@ export const workRoutes = Router()
     await courseFor(user, params.id, 'teach');
     await inSameCourse(params.id, body);
     inOrder(body);
-    const item = await db.transaction(tx => createWork(tx, params.id, body, user.id));
+    const settings = body.templateId === undefined || body.kind !== 'quiz' ? {} : await settingsFrom(user, params.id, body.templateId);
+    const item = await db.transaction(tx => createWork(tx, params.id, body, user.id, settings));
     return getWork(user, item.id);
   }))
   .get('/work/:id', route({ params: idParam }, ({ params, user }) => getWork(user, params.id)))
   .patch('/work/:id', route({ params: idParam, body: patchBody }, async ({ params, body: { quiz, worksheet, ...body }, user }) => {
-    const found = await workFor(user, params.id, 'teach');
+    const found = await quizFor(user, params.id, 'edit');
     await inSameCourse(found.item.courseId, body);
     inOrder({ ...found.item, ...body });
     if (body.points !== undefined && found.item.kind !== 'worksheet') throw badRequest('The points come from the questions.');
@@ -247,7 +260,8 @@ export const workRoutes = Router()
 
   /** A new draft with the same questions and settings, here or in another course of the same teacher. */
   .post('/work/:id/copy', route({ params: idParam, body: z.object({ courseId: z.number().int().optional(), weekId: z.number().int().nullable().default(null) }), status: 201 }, async ({ params, body, user }) => {
-    const { item, quiz, worksheet } = await workFor(user, params.id, 'teach');
+    const { item, quiz, worksheet, course } = await quizFor(user, params.id, 'read');
+    if (!course.teaches) throw forbidden();
     const courseId = body.courseId ?? item.courseId;
     await courseFor(user, courseId, 'teach');
     await inSameCourse(courseId, body);
@@ -280,7 +294,8 @@ export const workRoutes = Router()
   .put('/work/:id/questions', route({
     params: idParam, body: z.object({ questions: z.array(z.object({ id: z.number().int(), points: score.positive() })).max(300) })
   }, async ({ params, body, user }) => {
-    const { item } = await forQuiz(user, params.id);
+    const { item, quiz } = await quizFor(user, params.id, 'edit');
+    if (!quiz) throw notFound('This quiz');
     const ids = body.questions.map(question => question.id);
     if (new Set(ids).size !== ids.length) throw badRequest('A question can be in a quiz only once.');
     await db.transaction(async tx => {

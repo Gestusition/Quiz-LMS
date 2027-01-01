@@ -21,6 +21,8 @@ import { pictureRoutes } from './modules/pictures';
 import { overviewRoutes } from './modules/overview';
 import { peopleRoutes, pickerRoutes } from './modules/people';
 import { questionRoutes } from './modules/questions';
+import { shareRoutes } from './modules/shares';
+import { templateRoutes } from './modules/templates';
 import { schoolRoutes } from './modules/school';
 import { searchRoutes } from './modules/search';
 import { loadUser } from './modules/session';
@@ -72,7 +74,7 @@ export function createApp() {
     })
     .use(sameOrigin, express.json({ limit: '2mb' }), loadUser)
     .use(authRoutes, settingsRoutes, activityRoutes, peopleRoutes, pickerRoutes, schoolRoutes, courseRoutes, fileRoutes)
-    .use(questionRoutes, workRoutes, attemptRoutes, submissionRoutes, gradingRoutes, gradeRoutes, myRoutes, attendanceRoutes, inboxRoutes, importRoutes, overviewRoutes, pictureRoutes, assistantRoutes, searchRoutes, docsRoutes(() => api))
+    .use(questionRoutes, shareRoutes, templateRoutes, workRoutes, attemptRoutes, submissionRoutes, gradingRoutes, gradeRoutes, myRoutes, attendanceRoutes, inboxRoutes, importRoutes, overviewRoutes, pictureRoutes, assistantRoutes, searchRoutes, docsRoutes(() => api))
     .use(() => { throw new AppError(404, 'not_found', 'This address does not exist.'); });
 
   return express()

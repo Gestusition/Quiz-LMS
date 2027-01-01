@@ -17,7 +17,7 @@ import { questionBody, type AnswerValue, type QuestionContent } from '../shared/
 import { config } from './config';
 import { db, migrateDb, pool, type Tx } from './db';
 import {
-  attemptItems, attempts, classes, courseMembers, courses, departments, faculties, files, materials, pictures, posts, presence, questions, quizQuestions, quizzes, sessionsHeld, signInCodes,
+  attemptItems, attempts, blocks, classes, courseMembers, courses, departments, faculties, files, materials, pictures, posts, presence, questions, quizQuestions, quizTemplates, quizzes, sessionsHeld, shares, signInCodes,
   submissionFiles, submissions, terms, threads, users, weeks, work, worksheets
 } from './db/schema';
 import { hashSecret } from './lib/password';
@@ -52,7 +52,10 @@ const day = (value: unknown) => /^\d{4}-\d\d-\d\d/.exec(text(value))?.[0] ?? nul
 const plusDays = (value: string, days: number) => new Date(Date.parse(`${value}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 const clamp = (value: unknown, from: number, to: number, otherwise: number) => { const number = Number(value); return value === null || value === '' || !Number.isFinite(number) ? otherwise : Math.min(to, Math.max(from, number)); };
 
-const blank = (right: string, more: string[] = []) => {
+const SIGNS = ['+', '-'];
+const blank = (right: string, more: string[] = [], choices: string[] = []) => {
+  const options = [...new Set(choices.map(item => item.trim()).filter(Boolean))];
+  if (options.length > 1 && options.includes(right)) return { kind: 'pick' as const, options: options.slice(0, 8), right };
   const number = Number(right);
   return right !== '' && Number.isFinite(number) ? { kind: 'number' as const, value: number, tolerance: Math.abs(number) * 0.001 } : { kind: 'text' as const, accept: [...new Set([right, ...more].map(item => item.trim()).filter(Boolean))].slice(0, 30), exactCase: false };
 };
@@ -70,12 +73,13 @@ export function convertQuestion(row: Old, parts: Old[], table: Old | undefined):
       case 'FB': return { kind: 'text', accept: [right, ...parts.flatMap(part => parse<string[]>(part.acceptedAnswers, []))].map(String).filter(Boolean), exactCase: false };
       case 'SA': return { kind: 'number', value: Number(right), tolerance: Math.abs(Number(right)) * 0.001, unit: '' };
       case 'OR': return { kind: 'order', items: options.map(({ id, text: step }) => ({ id, text: step.slice(0, 500) })) };
-      case 'MP': return { kind: 'parts', parts: parts.map((part, index) => ({ id: `p${index + 1}`, label: [text(part.partLabel, 20), text(part.partText, 270)].filter(Boolean).join(' '), weight: clamp(part.points, 0.01, 100, 1), blank: blank(text(part.correctAnswer, 300), parse<string[]>(part.acceptedAnswers, [])) })) };
+      case 'MP': return { kind: 'parts', parts: parts.map((part, index) => ({ id: `p${index + 1}`, label: [text(part.partLabel, 20), text(part.partText, 270)].filter(Boolean).join(' '), weight: clamp(part.points, 0.01, 100, 1), blank: blank(text(part.correctAnswer, 300), parse<string[]>(part.acceptedAnswers, []), part.answerType === 'sign' ? SIGNS : []) })) };
       case 'MT': {
-        const columns = parse<{ header?: string }[]>(table?.columnsJson, []).map((column, index) => ({ id: `c${index + 1}`, label: text(column.header, 60) || String(index + 1) }));
+        const list = parse<{ header?: string; type?: string }[]>(table?.columnsJson, []);
+        const columns = list.map((column, index) => ({ id: `c${index + 1}`, label: text(column.header, 60) || String(index + 1) }));
         const cell = (key: string) => { const [, r, c] = /^r(\d+)_c(\d+)$/.exec(key) ?? []; return r === undefined ? null : `${r}:c${Number(c) + 1}`; };
-        const turn = <T>(source: unknown, make: (value: string) => T) => Object.fromEntries(Object.entries(parse<Record<string, unknown>>(source, {})).flatMap(([key, value]) => { const to = cell(key); return to && text(value) ? [[to, make(text(value, 60))] as const] : []; }));
-        return { kind: 'table', columns, rows: clamp(table?.rowCount, 1, 20, 1), given: turn(table?.prefillJson, value => value), blanks: turn(table?.correctDataJson, value => blank(value)) };
+        const turn = <T>(source: unknown, make: (value: string, type?: string) => T) => Object.fromEntries(Object.entries(parse<Record<string, unknown>>(source, {})).flatMap(([key, value]) => { const to = cell(key); return to && text(value) ? [[to, make(text(value, 60), list[Number(to.split(':c')[1]) - 1]?.type)] as const] : []; }));
+        return { kind: 'table', columns, rows: clamp(table?.rowCount, 1, 20, 1), given: turn(table?.prefillJson, value => value), blanks: turn(table?.correctDataJson, (value, type) => blank(value, [], type === 'sign' ? SIGNS : [])) };
       }
       default: return { kind: 'essay', key: '', rubric: [] };
     }
@@ -98,6 +102,8 @@ export function convertAnswer(content: QuestionContent, raw: unknown): AnswerVal
     default: return old;
   }
 }
+
+const resultsOf = (policy: unknown) => /manual/.test(text(policy)) ? 'by_hand' as const : /close|end/.test(text(policy)) ? 'after_close' as const : 'at_once' as const;
 
 const TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.pdf': 'application/pdf', '.txt': 'text/plain' };
 
@@ -195,7 +201,7 @@ export async function moveOld(folder: string, uploads: string | null) {
           const again = seen.get(termId) ?? 0;
           seen.set(termId, again + 1);
           const [course] = await tx.insert(courses).values({
-            termId, code: `${text(row.code, 16).toUpperCase() || `C${row.id}`}${again ? `-${again + 1}` : ''}`, title: text(row.title, 120) || text(row.code, 20), departmentId: places.department.get(Number(offering?.departmentId ?? row.departmentId)) ?? null,
+            termId, description: lines(row.description, 5000), code: `${text(row.code, 16).toUpperCase() || `C${row.id}`}${again ? `-${again + 1}` : ''}`, title: text(row.title, 120) || text(row.code, 20), departmentId: places.department.get(Number(offering?.departmentId ?? row.departmentId)) ?? null,
             credits: clamp(row.credits, 0, 60, 3), capacity: Number(offering?.capacity) > 0 ? clamp(offering!.capacity, 1, 5000, 1) : null, published: row.visibility === 'published', officeHours: officeHours(offering?.instructorId ?? row.createdBy)
           }).returning();
           if (offering) { byOffering.set(Number(offering.id), course!.id); join(course!.id, offering.instructorId, 'teacher'); }
@@ -236,7 +242,7 @@ export async function moveOld(folder: string, uploads: string | null) {
         if (!file && !/^https?:\/\//.test(url)) return;
         const position = (placed.get(weekId) ?? 0) + 1;
         placed.set(weekId, position);
-        await tx.insert(materials).values({ weekId, kind: file ? 'file' : 'link', title: text(row.title, 160) || 'Material', detail: '', url: file ? null : url, fileId: file?.id ?? null, position });
+        await tx.insert(materials).values({ weekId, kind: file ? 'file' : 'link', title: text(row.title, 160) || 'Material', detail: '', url: file ? null : url, fileId: file?.id ?? null, opensAt: moment(row.visibleFrom), closesAt: moment(row.visibleUntil), position });
         count('materials');
       };
       for (const row of old.read('content', 'week_resources')) { const weekId = weekOf.get(Number(row.weekId)); if (weekId) await addMaterial(weekId, row, row.content); }
@@ -259,6 +265,13 @@ export async function moveOld(folder: string, uploads: string | null) {
       const tableOf = new Map(old.read('assessment', 'question_table_config').map(row => [Number(row.questionId), row]));
       const quizRows = old.read('assessment', 'quizzes');
       const listed = groupBy(old.read('assessment', 'quiz_questions'), 'quizId');
+      /** What a wrong answer cost in a quiz of version 1, where only questions marked as "negative" lost points. */
+      const costOf = (row: Old) => {
+        const list = (listed.get(Number(row.id)) ?? []).map(item => Number(item.points) || 1);
+        const fixed = Number(row.penaltyPerWrong) || 0;
+        return Math.round(clamp(fixed && list.length ? fixed * list.length / list.reduce((sum, one) => sum + one, 0) : row.penaltyRatio, 0, 1, 0) * 100) / 100;
+      };
+      const costFor = (id: number) => Math.max(0, ...quizRows.filter(row => listed.get(Number(row.id))?.some(item => Number(item.questionId) === id)).map(costOf));
       const fallback = [...byCourse.values()][0];
       /** One question for each course that uses it, because a bank belongs to one course now. */
       const made = new Map<string, typeof questions.$inferSelect>();
@@ -277,6 +290,7 @@ export async function moveOld(folder: string, uploads: string | null) {
         if (picture?.mime.startsWith('image/')) { const code = randomBytes(16).toString('base64url'); await tx.insert(pictures).values({ key: code, ...picture, uploadedBy: who(row.createdBy) }); prompt = `${prompt}\n\n![Picture](/api/pictures/${code})`; }
         const [question] = await tx.insert(questions).values({
           courseId, topic: text(topics.get(Number(row.categoryId))?.name, 60), prompt: prompt || 'Question', content, level: (text(row.difficulty).toLowerCase() || 'medium') as 'medium', points: clamp(row.points, 0.01, 1000, 1),
+          byHand: row.gradingType === 'manual' && content.kind !== 'essay', penalty: row.gradingType !== 'negative' ? 0 : content.kind === 'choice' || content.kind === 'truth' ? null : costFor(id),
           hint: lines(row.hintText, 1000), explanation: lines(row.explanationText, 4000), createdBy: who(row.createdBy)
         }).returning();
         made.set(key, question!);
@@ -286,6 +300,7 @@ export async function moveOld(folder: string, uploads: string | null) {
       for (const row of source.values()) { const courseId = byCourse.get(Number(topics.get(Number(row.categoryId))?.courseId)) ?? fallback; if (courseId) await questionIn(courseId, Number(row.id)); }
 
       // Quizzes with their attempts
+      const placedWork = new Map<string, { id: number; courseId: number }>();
       const tries = groupBy(old.read('assessment', 'quiz_attempts'), 'quizId');
       const answersOf = groupBy(old.read('assessment', 'attempt_answers'), 'attemptId');
       for (const row of quizRows) {
@@ -303,8 +318,10 @@ export async function moveOld(folder: string, uploads: string | null) {
         const policy = text(row.showResultPolicy);
         await tx.insert(quizzes).values({
           workId: item!.id, minutes: minutes || null, tries: allowed >= 99 ? null : Math.max(1, allowed), mixQuestions: row.shuffleQuestions === 1, mixOptions: row.shuffleOptions === 1, showKey: row.showCorrectAnswers !== 0,
-          results: /manual/.test(policy) ? 'by_hand' : /close|end/.test(policy) ? 'after_close' : 'at_once', releasedAt: moment(row.manualResultReleasedAt), penalty: row.penaltyEnabled === 1 ? clamp(row.penaltyRatio, 0, 1, 0) : 0
+          results: resultsOf(policy), releasedAt: moment(row.manualResultReleasedAt), penalty: costOf(row)
         });
+        placedWork.set(`quiz ${row.id}`, { id: item!.id, courseId });
+        if (Number(row.penaltyPerWrong) > 0) notes.push(`"${item!.title}" took ${row.penaltyPerWrong} points for a wrong answer. It is ${Math.round(costOf(row) * 100)}% of the points now.`);
         if (row.requiresSeb === 1) notes.push(`"${item!.title}" needed Safe Exam Browser. Enter its key again in the settings of the quiz.`);
         if (list.length) await tx.insert(quizQuestions).values(list.map(({ question, points }, index) => ({ workId: item!.id, questionId: question.id, points, position: index + 1 })));
         count('quizzes');
@@ -337,6 +354,7 @@ export async function moveOld(folder: string, uploads: string | null) {
         if (!courseId) continue;
         const [item] = await tx.insert(work).values({ courseId, kind: 'worksheet', title: text(row.title, 160) || 'Worksheet', body: lines(row.description), points: 100, closesAt: moment(row.dueDate), publishedAt: row.status === 'draft' ? null : moment(row.createdAt) ?? new Date(), createdBy: who(row.createdBy) }).returning();
         await tx.insert(worksheets).values({ workId: item!.id, latePenalty: null });
+        placedWork.set(`assignment ${row.id}`, { id: item!.id, courseId });
         count('worksheets');
         for (const sheet of sheets.get(Number(row.id)) ?? []) {
           const userId = who(sheet.studentId);
@@ -358,9 +376,46 @@ export async function moveOld(folder: string, uploads: string | null) {
         const heldOn = day(row.sessionDate);
         if (!courseId || !heldOn) continue;
         const [held] = await tx.insert(sessionsHeld).values({ courseId, heldOn, topic: text(row.topic, 120), createdBy: who(row.createdBy) }).returning();
-        const list = (marks.get(Number(row.id)) ?? []).flatMap(mark => { const userId = who(mark.studentId); return userId && ['present', 'late', 'excused', 'absent'].includes(String(mark.status)) ? [{ sessionId: held!.id, userId, status: mark.status as 'present' }] : []; });
+        const list = (marks.get(Number(row.id)) ?? []).flatMap(mark => { const userId = who(mark.studentId); return userId && ['present', 'late', 'excused', 'absent'].includes(String(mark.status)) ? [{ sessionId: held!.id, userId, status: mark.status as 'present', note: text(mark.note, 200) }] : []; });
         if (list.length) await tx.insert(presence).values(list);
         count('attendance lists');
+      }
+
+      // Templates and what teachers shared with each other. The templates of the system are part of Quiz LMS.
+      for (const row of old.read('assessment', 'exam_templates')) {
+        const courseId = byCourse.get(Number(row.courseId)) ?? null;
+        if (row.isSystem === 1 || (!courseId && !who(row.createdBy))) continue;
+        const from = parse<Record<string, unknown>>(row.defaultsJson, {});
+        const tries = clamp(from.maxAttempts ?? from.attemptsAllowed, 1, 999, 1);
+        await tx.insert(quizTemplates).values({ name: text(row.name, 80) || 'Template', description: text(row.description, 200), courseId, createdBy: who(row.createdBy), settings: {
+          minutes: clamp(from.timeLimitMinutes, 0, 1440, 0) || clamp(from.durationMinutes, 0, 1440, 0) || null, tries: tries >= 99 ? null : Math.min(50, tries), mixQuestions: from.shuffleQuestions !== false, mixOptions: from.shuffleOptions !== false,
+          penalty: clamp(from.penaltyRatio, 0, 1, 0), results: resultsOf(from.showResultPolicy), showKey: from.showCorrectAnswers !== false && from.showCorrectAnswers !== 0, allowed: ''
+        } });
+        count('templates');
+      }
+      for (const row of old.read('users', 'resource_access_grants')) {
+        const teacher = person.get(Number(row.teacherUserId));
+        if (teacher?.role !== 'teacher') continue;
+        const category = topics.get(Number(row.resourceType === 'category' ? row.resourceId : source.get(Number(row.resourceId))?.categoryId));
+        const courseId = row.resourceType === 'quiz' ? placedWork.get(`quiz ${row.resourceId}`)?.courseId : byCourse.get(Number(category?.courseId)) ?? fallback;
+        const target = row.resourceType === 'quiz' ? { workId: placedWork.get(`quiz ${row.resourceId}`)?.id } : row.resourceType === 'category' ? { topic: category && text(category.name, 60) } : { questionId: made.get(`${courseId} ${row.resourceId}`)?.id };
+        if (!courseId || Object.values(target)[0] === undefined || members.get(`${courseId} ${teacher.id}`)?.role === 'teacher') continue;
+        await tx.insert(shares).values({ courseId, ...target, userId: teacher.id, canEdit: row.accessLevel === 'write', createdBy: who(row.grantedBy) }).onConflictDoNothing();
+        count('shares');
+      }
+
+      // Blocks that still hold
+      const KINDS = { account_suspended: 'account', quiz_blocked: 'quizzes', assignment_blocked: 'worksheets', chat_muted: 'messages', course_access_blocked: 'course' } as const;
+      for (const row of old.read('users', 'user_restrictions')) {
+        const one = person.get(Number(row.userId));
+        const kind = KINDS[row.restrictionType as keyof typeof KINDS];
+        const endsAt = moment(row.endsAt);
+        if (!one || one.role === 'admin' || !kind || row.isActive !== 1 || (endsAt && endsAt <= new Date())) continue;
+        const only = row.scopeType === 'quiz' || row.scopeType === 'assignment' ? placedWork.get(`${row.scopeType} ${row.scopeId}`) : undefined;
+        const courseId = row.scopeType === 'course' ? byCourse.get(Number(row.scopeId)) : only?.courseId;
+        if ((row.scopeType !== 'global' && !courseId) || (kind === 'course' && !courseId)) { notes.push(`A block of ${text(row.reason, 60) || 'somebody'} had no place any more and was left out.`); continue; }
+        await tx.insert(blocks).values({ userId: one.id, kind, courseId: kind === 'account' ? null : courseId ?? null, workId: kind === 'quizzes' || kind === 'worksheets' ? only?.id ?? null : null, reason: text(row.reason, 300) || 'Moved from version 1', endsAt, createdBy: who(row.createdBy) });
+        count('blocks');
       }
 
       // Messages

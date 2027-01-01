@@ -1,4 +1,4 @@
-import { questionBody, type QuestionContent, type QuestionInput } from '../../shared/questions';
+import { questionBody, type Blank, type QuestionContent, type QuestionInput } from '../../shared/questions';
 
 /** A question as a model writes it. One flat shape is far easier to get right than one shape for each kind. */
 export interface Written {
@@ -11,7 +11,13 @@ const texts = (items: unknown) => Array.isArray(items) ? items.map(item => Strin
 const ids = (items: string[]) => items.map((text, index) => ({ id: `o${index + 1}`, text }));
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const asNumber = (value: unknown) => { const number = Number(String(value).trim().replace(',', '.')); return String(value).trim() === '' ? NaN : number; };
-const blank = (answer: unknown) => { const value = asNumber(answer); return Number.isNaN(value) ? { kind: 'text' as const, accept: String(answer).split('|').map(text => text.trim()).filter(Boolean), exactCase: false } : { kind: 'number' as const, value, tolerance: 0 }; };
+/** An answer such as "+ {+; -}" is a choice: the right one, and then what the student chooses from. */
+const blank = (answer: unknown) => {
+  const pick = /^(.+?)\s*\{(.+;.+)\}$/s.exec(String(answer).trim());
+  if (pick) return { kind: 'pick' as const, right: pick[1]!.trim(), options: pick[2]!.split(';').map(text => text.trim()).filter(Boolean) };
+  const value = asNumber(answer); return Number.isNaN(value) ? { kind: 'text' as const, accept: String(answer).split('|').map(text => text.trim()).filter(Boolean), exactCase: false } : { kind: 'number' as const, value, tolerance: 0 };
+};
+const solution = (one: Blank) => one.kind === 'number' ? one.value : one.kind === 'pick' ? `${one.right} {${one.options.join('; ')}}` : one.accept.join('|');
 
 /** Turns it into a question of Quiz LMS, or says what is wrong in words that the model can act on. */
 export function toQuestion(raw: Written): { question: QuestionInput } | { problem: string } {
@@ -69,7 +75,7 @@ export function describe(question: { prompt: string; content: QuestionContent; l
   const more: Record<string, unknown> = 'options' in content ? { options: content.options.map(option => option.text), right: content.options.filter(option => [content.right].flat().includes(option.id)).map(option => option.text) }
     : content.kind === 'truth' ? { right: [content.right] } : content.kind === 'text' ? { right: content.accept } : content.kind === 'number' ? { right: [content.value], tolerance: content.tolerance, unit: content.unit }
       : content.kind === 'order' ? { items: content.items.map(item => item.text) } : content.kind === 'essay' ? { key: content.key, rubric: content.rubric.map(({ label, points }) => ({ label, points })) }
-        : content.kind === 'parts' ? { parts: content.parts.map(part => ({ label: part.label, answer: part.blank.kind === 'number' ? part.blank.value : part.blank.accept.join('|') })) }
-          : { columns: content.columns.map(column => column.label), rows: Array.from({ length: content.rows }, (_, row) => content.columns.map(({ id }) => { const cell = content.blanks[`${row}:${id}`]; return cell ? `=${cell.kind === 'number' ? cell.value : cell.accept.join('|')}` : content.given[`${row}:${id}`] ?? ''; })) };
+        : content.kind === 'parts' ? { parts: content.parts.map(part => ({ label: part.label, answer: solution(part.blank) })) }
+          : { columns: content.columns.map(column => column.label), rows: Array.from({ length: content.rows }, (_, row) => content.columns.map(({ id }) => { const cell = content.blanks[`${row}:${id}`]; return cell ? `=${solution(cell)}` : content.given[`${row}:${id}`] ?? ''; })) };
   return { kind: content.kind, prompt: question.prompt, ...more, topic: question.topic, level: question.level, points: question.points };
 }

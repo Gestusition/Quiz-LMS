@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronUp, GripVertical, Link2, Paperclip, Plus, Trash2, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Clock, GripVertical, Link2, Paperclip, Plus, Trash2, X } from 'lucide-react';
 import { Reorder, useDragControls } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -19,13 +19,18 @@ import { useDraft } from '@/hooks/use-draft';
 import { api, client, messageOf, refresh } from '@/lib/api';
 import { due, moment } from '@/lib/time';
 import type { Course, TeacherWork, Week } from '@/lib/types';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 import { iconFor, size } from './week';
 import { workState } from './work-edit';
 
 type Material = Week['materials'][number];
 const fail = (error: unknown) => { toast.error(messageOf(error)); };
 
-function MaterialRow({ material, onRemove, onRename }: { material: Material; onRemove: () => void; onRename: (title: string) => void }) {
+/** When students see a material, in a few words. Nothing when it is always there. */
+const timesOf = ({ opensAt, closesAt }: Material) => [opensAt && `from ${due(opensAt)}`, closesAt && `until ${due(closesAt)}`].filter(Boolean).join(' ');
+
+function MaterialRow({ material, onRemove, onRename, onTimes }: { material: Material; onRemove: () => void; onRename: (title: string) => void; onTimes: () => void }) {
   const drag = useDragControls();
   const [title, setTitle] = useState(material.title);
   const Icon = iconFor(material);
@@ -35,6 +40,8 @@ function MaterialRow({ material, onRemove, onRename }: { material: Material; onR
       <a href={material.kind === 'link' ? material.url! : `/api/files/${material.fileId}`} target="_blank" rel="noreferrer" aria-label={`Open ${material.title}`} className="text-muted-foreground hover:text-foreground"><Icon className="size-[19px] md:size-4" /></a>
       <input aria-label="Title of the material" value={title} onChange={event => setTitle(event.target.value)} onBlur={() => { if (title.trim() && title !== material.title) onRename(title); else setTitle(material.title); }} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} className="h-full min-w-0 flex-1 bg-transparent font-medium outline-none" />
       <span className="shrink-0 text-muted-foreground">{material.detail || (material.bytes ? size(material.bytes) : '')}</span>
+      {timesOf(material) && <span className="shrink-0 text-muted-foreground max-md:hidden">{timesOf(material)}</span>}
+      <Button variant="ghost" size="icon" className={cn(!timesOf(material) && 'md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100')} aria-label={`When students see ${material.title}`} title={timesOf(material) ? `Students see it ${timesOf(material)}` : 'Choose when students see it'} onClick={onTimes}><Clock /></Button>
       <Button variant="ghost" size="icon" aria-label={`Remove ${material.title}`} onClick={onRemove}><X /></Button>
     </Reorder.Item>
   );
@@ -61,6 +68,8 @@ export function WeekEdit({ week }: { week: Week }) {
   const addLink = useMutation({ mutationFn: (value: { title: string; url: string }) => api.post<Week>(`/weeks/${week.id}/links`, value), onSuccess: next => { keep(next); setLink(null); }, onError: fail });
   const rename = useMutation({ mutationFn: ({ id, name }: { id: number; name: string }) => api.patch<Week>(`/materials/${id}`, { title: name }), onSuccess: keep, onError: fail });
   const drop = useMutation({ mutationFn: (id: number) => api.delete(`/materials/${id}`), onMutate: id => setItems(old => old.filter(item => item.id !== id)), onSettled: () => refresh(`/weeks/${week.id}`, `/courses/${week.courseId}`), onError: fail });
+  const [times, setTimes] = useState<{ id: number; title: string; opensAt: string | null; closesAt: string | null } | null>(null);
+  const time = useMutation({ mutationFn: ({ id, opensAt: from, closesAt: until }: NonNullable<typeof times>) => api.patch<Week>(`/materials/${id}`, { opensAt: from, closesAt: until }), onSuccess: next => { keep(next); setTimes(null); }, onError: fail });
   const order = useMutation({ mutationFn: (ids: number[]) => api.put(`/weeks/${week.id}/materials/order`, { ids }), onError: fail });
   const remove = useMutation({ mutationFn: () => api.delete(`/weeks/${week.id}`), onSuccess: () => { void refresh('/courses', '/weeks/'); void navigate(`/courses/${week.courseId}`, { replace: true }); }, onError: fail });
 
@@ -97,7 +106,7 @@ export function WeekEdit({ week }: { week: Week }) {
         <section className="mt-6">
           <h2 className="text-xs text-muted-foreground">Resources</h2>
           <Reorder.Group as="ul" axis="y" values={items} onReorder={setItems} onPointerUp={() => { if (items.some((item, other) => item.id !== week.materials[other]?.id) && items.length === week.materials.length) order.mutate(items.map(item => item.id)); }} className="mt-1">
-            {items.map(item => <MaterialRow key={item.id} material={item} onRemove={() => drop.mutate(item.id)} onRename={name => rename.mutate({ id: item.id, name })} />)}
+            {items.map(item => <MaterialRow key={item.id} material={item} onRemove={() => drop.mutate(item.id)} onRename={name => rename.mutate({ id: item.id, name })} onTimes={() => setTimes({ id: item.id, title: item.title, opensAt: item.opensAt, closesAt: item.closesAt })} />)}
           </Reorder.Group>
           <input ref={picker} type="file" multiple hidden onChange={event => { if (event.target.files?.length) upload.mutate([...event.target.files]); event.target.value = ''; }} />
           {link ? (
@@ -120,6 +129,11 @@ export function WeekEdit({ week }: { week: Week }) {
         </section>
       </article>
       <NewWork courseId={week.courseId} weekId={week.id} open={making} onClose={() => setMaking(false)} />
+      <Dialog open={Boolean(times)} onOpenChange={next => { if (!next) setTimes(null); }}>
+        <DialogContent className="gap-4"><DialogTitle className="text-[17px] font-semibold">When students see it</DialogTitle><DialogDescription>{times?.title}. Empty fields mean as long as the week is open.</DialogDescription>
+          {times && <form className="space-y-4" onSubmit={event => { event.preventDefault(); time.mutate(times); }}><Field label="From">{props => <WhenInput {...props} value={times.opensAt} onChange={opensAt => setTimes({ ...times, opensAt })} />}</Field><Field label="Until">{props => <WhenInput {...props} value={times.closesAt} onChange={closesAt => setTimes({ ...times, closesAt })} />}</Field><Button type="submit" size="lg" className="w-full" disabled={time.isPending}>Save</Button></form>}
+        </DialogContent>
+      </Dialog>
       <AlertDialog open={asking} onOpenChange={setAsking}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete week {week.number}?</AlertDialogTitle><AlertDialogDescription>Its text, files and links are gone then. Quizzes and worksheets stay in the course, and the later weeks move up.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel variant="secondary">Keep it</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => remove.mutate()}>Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     </Page>
   );

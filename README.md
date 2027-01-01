@@ -20,8 +20,9 @@ Admins look after people and terms.
 - Weeks with text, formulas, pictures and files that open on a date
 - Nine kinds of questions: one or several right answers, true or false, text, number, order, table, parts, essay. Graphs are drawn from a formula.
 - A question bank with a filter that says how many questions each click would show
+- Templates for the settings of a quiz, and sharing: a question, a topic, the whole bank or a quiz, to read or to edit, with teachers of other courses
 - A live view while a quiz runs, more time for everybody or for some, Safe Exam Browser
-- Grading one question for the whole class, with a rubric, hidden names and the keyboard
+- Grading one question for the whole class, with a rubric, hidden names and the keyboard. A worksheet can go back to the student to change it.
 - Results with charts, a gradebook with weights, attendance, messages, export for Excel
 
 **For admins**

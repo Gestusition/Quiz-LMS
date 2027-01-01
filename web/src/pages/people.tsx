@@ -18,7 +18,7 @@ import { Input } from '@/components/ui/input';
 import { usePhone } from '@/hooks/use-media';
 import { api, ApiError, client, messageOf, refresh } from '@/lib/api';
 import { ago, moment } from '@/lib/time';
-import type { ActivityPage, CourseList, PeoplePage, Person, School, SignInCodes } from '@/lib/types';
+import type { ActivityPage, CourseList, PeoplePage, Person, School, SignInCodes, TeacherWork } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { deviceName } from './account';
 import { Change, sentence } from './activity';
@@ -48,17 +48,21 @@ function useCodes() {
 }
 
 function BlockDialog({ person, onClose }: { person: Person; onClose: () => void }) {
-  const [form, setForm] = useState<{ kind: keyof typeof BLOCKS; courseId: number | null; reason: string; endsAt: string | null }>({ kind: 'account', courseId: null, reason: '', endsAt: null });
+  const [form, setForm] = useState<{ kind: keyof typeof BLOCKS; courseId: number | null; workId: number | null; reason: string; endsAt: string | null }>({ kind: 'account', courseId: null, workId: null, reason: '', endsAt: null });
   const { data: courses = [] } = useQuery<CourseList>({ queryKey: ['/courses'] });
+  const single = form.kind === 'quizzes' || form.kind === 'worksheets';
+  const { data: work } = useQuery<TeacherWork>({ queryKey: [`/courses/${form.courseId}/work`], enabled: single && form.courseId !== null });
+  const pieces = work?.items.filter(item => item.kind === (form.kind === 'quizzes' ? 'quiz' : 'worksheet')) ?? [];
   const own = person.courses.map(course => ({ value: course.id as number | null, label: course.title }));
   const items = own.length ? own : courses.map(course => ({ value: course.id as number | null, label: course.title }));
-  const save = useMutation({ mutationFn: () => api.post<Person>(`/people/${person.id}/blocks`, form.kind === 'account' ? { kind: form.kind, reason: form.reason, endsAt: form.endsAt } : form), onSuccess: next => { changed(next); onClose(); } });
+  const save = useMutation({ mutationFn: () => api.post<Person>(`/people/${person.id}/blocks`, form.kind === 'account' ? { kind: form.kind, reason: form.reason, endsAt: form.endsAt } : form.kind === 'quizzes' || form.kind === 'worksheets' ? form : { kind: form.kind, courseId: form.courseId, reason: form.reason, endsAt: form.endsAt }), onSuccess: next => { changed(next); onClose(); } });
   const errors = save.error instanceof ApiError ? save.error.fields : {};
   return (
     <Dialog open onOpenChange={next => { if (!next) onClose(); }}>
       <DialogContent className="gap-4"><DialogTitle className="text-[17px] font-semibold">Block {person.name}</DialogTitle><DialogDescription>They read the reason when they try. Their work and grades stay.</DialogDescription>
-        <Field label="What">{props => <Choice id={props.id} value={form.kind} onChange={kind => setForm({ ...form, kind, courseId: kind === 'course' ? items[0]?.value ?? null : null })} items={Object.entries(BLOCKS).map(([value, label]) => ({ value: value as keyof typeof BLOCKS, label }))} />}</Field>
-        {form.kind !== 'account' && <Field label="Where">{props => <Choice id={props.id} value={form.courseId} onChange={courseId => setForm({ ...form, courseId })} items={form.kind === 'course' ? items : [{ value: null, label: 'In every course' }, ...items]} />}</Field>}
+        <Field label="What">{props => <Choice id={props.id} value={form.kind} onChange={kind => setForm({ ...form, kind, workId: null, courseId: kind === 'course' ? items[0]?.value ?? null : null })} items={Object.entries(BLOCKS).map(([value, label]) => ({ value: value as keyof typeof BLOCKS, label }))} />}</Field>
+        {form.kind !== 'account' && <Field label="Where">{props => <Choice id={props.id} value={form.courseId} onChange={courseId => setForm({ ...form, courseId, workId: null })} items={form.kind === 'course' ? items : [{ value: null, label: 'In every course' }, ...items]} />}</Field>}
+        {single && form.courseId !== null && pieces.length > 0 && <Field label="Which">{props => <Choice id={props.id} value={form.workId} onChange={workId => setForm({ ...form, workId })} items={[{ value: null, label: form.kind === 'quizzes' ? 'Every quiz' : 'Every worksheet' }, ...pieces.map(item => ({ value: item.id as number | null, label: item.title }))]} />}</Field>}
         <Field label="Reason" error={errors.reason}>{props => <Input {...props} value={form.reason} maxLength={300} onChange={event => setForm({ ...form, reason: event.target.value })} />}</Field>
         <Field label="Until" hint="Empty means until somebody lifts it." error={errors.endsAt}>{props => <WhenInput {...props} value={form.endsAt} onChange={endsAt => setForm({ ...form, endsAt })} />}</Field>
         {save.error && !Object.keys(errors).length && <p role="alert" className="text-destructive">{messageOf(save.error)}</p>}
@@ -113,7 +117,7 @@ function Details({ id }: { id: number }) {
     <>
       <div className="mb-3 flex items-center gap-3"><Avatar name={person.name} picture={person.picture} className="size-10 text-[14px] md:size-10 md:text-[14px]" /><p className="min-w-0 text-[15px] leading-5 font-medium">{[person.title, person.name].filter(Boolean).join(' ')}</p></div>
       <Facts items={[['Number', <span key="n" className="truncate">{person.number}</span>], ['Role', roleName(person.role)], ['Email', <span key="e" className="truncate" title={person.email ?? undefined}>{person.email ?? 'None'}</span>], ['Belongs to', placeOf(person) || 'Nothing yet'], person.extraMinutes > 0 && ['Extra time', `${person.extraMinutes} minutes`], ['Seen', person.lastSeenAt ? moment(person.lastSeenAt) : 'Never']]} />
-      {person.blocks.map(block => <p key={block.id} className="mt-3 rounded-md bg-muted px-3 py-2"><span className="font-medium text-destructive">Blocked: {BLOCKS[block.kind].toLowerCase()}{block.course && `, ${block.course}`}</span><br />{block.reason}</p>)}
+      {person.blocks.map(block => <p key={block.id} className="mt-3 rounded-md bg-muted px-3 py-2"><span className="font-medium text-destructive">Blocked: {BLOCKS[block.kind].toLowerCase()}{block.work ? `, ${block.work}` : ''}{block.course && `, ${block.course}`}</span><br />{block.reason}</p>)}
       {person.courses.length > 0 && <PanelSection title="Courses" count={person.courses.length}>{person.courses.map(course => <Link key={course.id} to={`/courses/${course.id}`} className="flex h-11 items-center gap-2 text-soft hover:text-foreground md:h-7"><CourseIcon course={course} /><span className="truncate">{course.title}</span></Link>)}</PanelSection>}
     </>
   );

@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { CodesDialog } from '@/components/app/codes';
 import { Avatar, CourseIcon, Ring } from '@/components/app/glyphs';
-import { GroupHead, Page, PanelSection } from '@/components/app/page';
+import { Facts, GroupHead, Page, PanelSection } from '@/components/app/page';
 import { AccountButton } from '@/components/app/shell';
 import { Failed, Loading } from '@/components/app/state';
 import { Button } from '@/components/ui/button';
@@ -50,6 +50,7 @@ export function OverviewPage() {
   const ignore = useMutation({ mutationFn: (body: { key: string; ignore: boolean }) => api.post('/overview/ignore', body), onSuccess: () => refresh('/overview'), onError: fail });
   if (error) return <Page title="Overview"><Failed error={error} retry={refetch} /></Page>;
   if (!data) return <Page title="Overview"><Loading rows={10} /></Page>;
+  const marks = data.attendance.reduce((sum, row) => sum + row.count, 0);
   const finding = (row: Overview['findings'][number], out: boolean) => (
     <div key={row.key} className="group relative mx-2 flex min-h-[60px] items-center gap-3.5 rounded-md px-3 py-1.5 hover:bg-muted md:min-h-[41px] md:gap-3"><TriangleAlert aria-label={row.level === 'wrong' ? 'Wrong' : 'Worth a look'} className={cn('size-[18px] shrink-0 md:size-[15px]', row.level === 'wrong' ? 'text-destructive' : 'text-warn')} /><div className="min-w-0 flex-1 md:flex md:gap-3"><Link to={row.to} className="block shrink-0 font-medium outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring">{row.title}</Link><span className="block text-[13px] text-muted-foreground md:truncate md:text-ui">{row.detail}</span></div><Button variant="ghost" size="icon" className="relative z-10 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100" title={out ? 'Show it again' : 'This is fine, hide it'} aria-label={out ? `Show again: ${row.title}` : `Hide: ${row.title}`} onClick={() => ignore.mutate({ key: row.key, ignore: !out })}>{out ? <Undo2 /> : <EyeOff />}</Button></div>
   );
@@ -61,6 +62,7 @@ export function OverviewPage() {
           <>
             {(['student', 'teacher', 'admin'] as const).map(role => { const row = data.people.find(item => item.role === role); return <Link key={role} to={`/people?role=${role}`} className="-mx-2 flex min-h-12 items-baseline gap-2 rounded-md px-2 py-2 hover:bg-accent/60"><span className="text-[22px] leading-7 font-semibold tracking-[-0.03em]">{row?.total ?? 0}</span><span className="text-soft">{ROLE[role][row?.total === 1 ? 0 : 1]}</span><span className="ml-auto text-muted-foreground">{row?.week ?? 0} this week</span></Link>; })}
             {data.term && <PanelSection title={data.term.name}><p className="text-muted-foreground">{shortDay(readDay(data.term.startsOn))} to {shortDay(readDay(data.term.endsOn))}, {data.term.courses} {data.term.courses === 1 ? 'course' : 'courses'}</p></PanelSection>}
+            {marks > 0 && <PanelSection title="Attendance"><Facts items={([['present', 'Here'], ['late', 'Late'], ['excused', 'Excused'], ['absent', 'Absent']] as const).map(([status, label]) => { const number = data.attendance.find(row => row.status === status)?.count ?? 0; return [label, `${number}, ${Math.round(number / marks * 100)}%`]; })} /></PanelSection>}
             {log && log.items.length > 0 && <PanelSection title="Lately">{log.items.slice(0, 7).map(row => <p key={row.id} className="flex gap-2 py-1 leading-5"><span className="min-w-0 flex-1 text-muted-foreground"><span className="text-foreground">{row.actor ?? 'Somebody who left'}</span> {sentence(row)}</span><span className="text-muted-foreground">{ago(row.at)}</span></p>)}<Link to="/activity" className="mt-1 flex min-h-9 items-center gap-1.5 font-medium text-soft hover:text-foreground">Everything<ArrowRight className="size-3.5" /></Link></PanelSection>}
           </>
         )

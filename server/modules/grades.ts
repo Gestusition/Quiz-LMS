@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import { Router } from 'express';
 import { db } from '../db';
 import { attempts, courseMembers, courses, gradeGroups, submissions, terms, users, work, worksheets } from '../db/schema';
@@ -58,7 +58,7 @@ async function gradebook(courseId: number) {
   const ids = items.map(item => item.id);
   const [tries, sheets] = ids.length ? await Promise.all([
     db.select().from(attempts).where(inArray(attempts.workId, ids)),
-    db.select().from(submissions).where(and(inArray(submissions.workId, ids), isNotNull(submissions.submittedAt)))
+    db.select().from(submissions).where(and(inArray(submissions.workId, ids), or(isNotNull(submissions.submittedAt), ne(submissions.comment, ''))))
   ]) : [[], []];
   const now = new Date();
   return {
@@ -69,7 +69,7 @@ async function gradebook(courseId: number) {
         const over = item.closesAt !== null && item.closesAt <= now;
         if (item.kind === 'worksheet') {
           const sheet = sheets.find(row => row.workId === item.id && row.userId === student.id);
-          return { given: sheet ? afterLate(sheet, item.latePenalty) : null, missed: !sheet && over && item.latePenalty === null };
+          return { given: sheet?.submittedAt ? afterLate(sheet, item.latePenalty) : null, missed: !sheet && over && item.latePenalty === null };
         }
         const own = tries.filter(row => row.workId === item.id && row.userId === student.id);
         const scores = own.filter(row => row.score !== null).map(row => row.score! / row.maxScore);

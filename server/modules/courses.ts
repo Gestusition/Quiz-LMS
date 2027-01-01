@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, lte, notExists, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 import { db, type Conn, type Tx } from '../db';
@@ -27,11 +27,11 @@ export const courseCode = required(20).toUpperCase().regex(/^[\p{L}\d][\p{L}\d .
 const courseBody = z.object({
   code: courseCode, title: required(120), termId: z.number().int(), departmentId: z.number().int().nullable().default(null),
   icon: look.icon.default('book-open'), color: look.color.default('teal'), art: look.art.default('surface'),
-  officeHours: text(120).default(''), credits: z.number().int().min(0).max(60).default(3), capacity: z.number().int().min(1).max(5000).nullable().default(null), meetings: z.array(meetingBody).max(14).default([])
+  description: text(5000).default(''), officeHours: text(120).default(''), credits: z.number().int().min(0).max(60).default(3), capacity: z.number().int().min(1).max(5000).nullable().default(null), meetings: z.array(meetingBody).max(14).default([])
 });
 const coursePatch = z.object({
   code: courseCode, title: required(120), departmentId: z.number().int().nullable(), ...look,
-  officeHours: text(120), cover: pictureKey.nullable(), credits: z.number().int().min(0).max(60), capacity: z.number().int().min(1).max(5000).nullable(), letters: letterSteps.nullable(), published: z.boolean(), meetings: z.array(meetingBody).max(14)
+  description: text(5000), officeHours: text(120), cover: pictureKey.nullable(), credits: z.number().int().min(0).max(60), capacity: z.number().int().min(1).max(5000).nullable(), letters: letterSteps.nullable(), published: z.boolean(), meetings: z.array(meetingBody).max(14)
 }).partial();
 
 const weekBody = z.object({
@@ -77,7 +77,7 @@ export async function getCourse(user: CurrentUser, id: number) {
       id: weeks.id, number: weeks.number, title: weeks.title, summary: weeks.summary, startsOn: weeks.startsOn, endsOn: weeks.endsOn, opensAt: weeks.opensAt,
       materials: count(materials.id), done: count(materialsDone.materialId)
     }).from(weeks)
-      .leftJoin(materials, eq(materials.weekId, weeks.id))
+      .leftJoin(materials, and(eq(materials.weekId, weeks.id), course.teaches ? undefined : shownNow()))
       .leftJoin(materialsDone, and(eq(materialsDone.materialId, materials.id), eq(materialsDone.userId, user.id)))
       .where(eq(weeks.courseId, id)).groupBy(weeks.id).orderBy(asc(weeks.number)),
     db.select({ count: count() }).from(courseMembers).where(and(eq(courseMembers.courseId, id), eq(courseMembers.role, 'student'), isNull(courseMembers.leftAt)))
@@ -89,6 +89,8 @@ export async function getCourse(user: CurrentUser, id: number) {
 }
 export type Course = Awaited<ReturnType<typeof getCourse>>;
 
+/** Students see a material between its two times, if it has some. */
+export const shownNow = () => and(or(isNull(materials.opensAt), lte(materials.opensAt, sql`now()`)), or(isNull(materials.closesAt), gt(materials.closesAt, sql`now()`)));
 const isOpen = (week: { opensAt: Date | null }) => week.opensAt !== null && week.opensAt <= new Date();
 
 async function weekFor(user: CurrentUser, id: number, need: 'view' | 'teach') {
@@ -102,12 +104,12 @@ async function weekFor(user: CurrentUser, id: number, need: 'view' | 'teach') {
 export async function getWeek(user: CurrentUser, id: number) {
   const { week, course } = await weekFor(user, id, 'view');
   const items = await db.select({
-    id: materials.id, kind: materials.kind, title: materials.title, detail: materials.detail, url: materials.url, fileId: materials.fileId,
+    id: materials.id, kind: materials.kind, title: materials.title, detail: materials.detail, url: materials.url, fileId: materials.fileId, opensAt: materials.opensAt, closesAt: materials.closesAt,
     mime: files.mime, bytes: files.bytes, doneAt: materialsDone.doneAt
   }).from(materials)
     .leftJoin(files, eq(files.id, materials.fileId))
     .leftJoin(materialsDone, and(eq(materialsDone.materialId, materials.id), eq(materialsDone.userId, user.id)))
-    .where(eq(materials.weekId, id)).orderBy(asc(materials.position), asc(materials.id));
+    .where(and(eq(materials.weekId, id), course.teaches ? undefined : shownNow())).orderBy(asc(materials.position), asc(materials.id));
   return { ...week, open: isOpen(week), teaches: course.teaches, materials: items };
 }
 export type Week = Awaited<ReturnType<typeof getWeek>>;
@@ -143,6 +145,7 @@ const shiftDay = (value: string, days: number) => new Date(Date.parse(`${value}T
 /** Copies a course into another term: weeks as drafts with moved dates, and their materials. People and work stay behind. */
 async function copyCourse(user: CurrentUser, id: number, termId: number) {
   const source = await courseFor(user, id, 'teach');
+  const moved = (time: Date | null, days: number) => time && new Date(time.getTime() + days * 86_400_000);
   return db.transaction(async tx => {
     const [from] = await tx.select().from(terms).where(eq(terms.id, source.termId));
     const [to] = await tx.select().from(terms).where(eq(terms.id, termId));
@@ -152,7 +155,7 @@ async function copyCourse(user: CurrentUser, id: number, termId: number) {
     const days = Math.round((Date.parse(to.startsOn) - Date.parse(from!.startsOn)) / 604_800_000) * 7;
     const [copy] = await tx.insert(courses).values({
       code: source.code, title: source.title, termId, departmentId: source.departmentId, icon: source.icon, color: source.color, art: source.art,
-      officeHours: source.officeHours, credits: source.credits, capacity: source.capacity, letters: source.letters
+      description: source.description, officeHours: source.officeHours, credits: source.credits, capacity: source.capacity, letters: source.letters
     }).returning();
     const times = await tx.select().from(meetings).where(eq(meetings.courseId, id));
     await setMeetings(tx, copy!.id, times.map(({ kind, weekday, startsAt, endsAt, room }) => ({ kind, weekday, startsAt, endsAt, room })));
@@ -164,7 +167,7 @@ async function copyCourse(user: CurrentUser, id: number, termId: number) {
       }).returning();
       const items = await tx.select().from(materials).where(eq(materials.weekId, week.id));
       if (items.length) {
-        await tx.insert(materials).values(items.map(({ kind, title, detail, url, fileId, position }) => ({ weekId: next!.id, kind, title, detail, url, fileId, position })));
+        await tx.insert(materials).values(items.map(({ kind, title, detail, url, fileId, position, opensAt, closesAt }) => ({ weekId: next!.id, kind, title, detail, url, fileId, position, opensAt: moved(opensAt, days), closesAt: moved(closesAt, days) })));
       }
     }
     await record(tx, user.id, 'copied a course', 'course', copy!.id, undefined, { from: id, code: copy!.code, term: to.name });
@@ -180,7 +183,9 @@ const addMaterial = async (tx: Tx, weekId: number, values: Omit<typeof materials
 const teachesMaterial = async (user: CurrentUser, id: number, need: 'view' | 'teach' = 'teach') => {
   const [material] = await db.select().from(materials).where(eq(materials.id, id));
   if (!material) throw notFound('This material');
-  await weekFor(user, material.weekId, need);
+  const { course } = await weekFor(user, material.weekId, need);
+  const now = new Date();
+  if (!course.teaches && ((material.opensAt && material.opensAt > now) || (material.closesAt && material.closesAt <= now))) throw notFound('This material');
   return material;
 };
 
@@ -312,8 +317,10 @@ export const courseRoutes = Router()
     });
     return getWeek(user, params.id);
   })))
-  .patch('/materials/:id', route({ params: idParam, body: z.object({ title: required(160), detail: text(80) }).partial() }, async ({ params, body, user }) => {
+  .patch('/materials/:id', route({ params: idParam, body: z.object({ title: required(160), detail: text(80), opensAt: moment.nullable(), closesAt: moment.nullable() }).partial() }, async ({ params, body, user }) => {
     const material = await teachesMaterial(user, params.id);
+    const times = { ...material, ...body };
+    if (times.opensAt && times.closesAt && times.closesAt <= times.opensAt) throw badRequest('The end comes after the start.', { closesAt: 'The end comes after the start.' });
     if (Object.keys(body).length) await db.update(materials).set(body).where(eq(materials.id, params.id));
     return getWeek(user, material.weekId);
   }))

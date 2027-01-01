@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowRight, Calendar, Camera, CircleDot, FileText, Image, Paperclip, Plus, X } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { DotArt } from '@/components/app/dot-art';
 import { CourseIcon, Ring } from '@/components/app/glyphs';
@@ -125,6 +125,7 @@ function Worksheet({ work, mine }: { work: Work; mine: Mine }) {
             {submission!.comment && <Prose className="mt-3 text-[15px] text-foreground">{submission!.comment}</Prose>}
           </section>
         )}
+        {!graded && submission?.comment && <section className="mt-5 rounded-xl bg-muted p-5"><p className="font-medium">{sent ? 'Your teacher wrote before' : 'Your teacher gave this back'}</p><Prose className="mt-1.5 text-[15px] text-foreground">{submission.comment}</Prose>{!sent && <p className="mt-2 text-muted-foreground">Change it and hand it in again. It still counts as handed in when you first did.</p>}</section>}
         {work.body && <Prose className="mt-5 text-[16px] text-foreground md:text-[14.5px]">{work.body}</Prose>}
         {mine.state === 'soon' ? <p className="mt-8 text-muted-foreground">You can hand in from {moment(work.opensAt!)}.</p> : (
           <>
@@ -180,6 +181,7 @@ export function WorkPage() {
   const { data: work, error, refetch } = useQuery<Work>({ queryKey: [`/work/${id}`] });
   const { data: course } = useQuery<Course>({ queryKey: [`/courses/${work?.course.id}`], enabled: Boolean(work) });
   if (error) return <Page title="Work" back="/"><Failed error={error} retry={refetch} /></Page>;
+  if (work?.reach === 'read' && work.teaches) return <Navigate to="/shared" replace />;
   if (work?.teaches) return <WorkEdit work={work} />;
   if (!work || !work.mine) return <Page title="Work" back="/"><Loading /></Page>;
   if (work.kind === 'worksheet') return <Worksheet key={id} work={work} mine={work.mine} />;

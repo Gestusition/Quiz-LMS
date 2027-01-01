@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Check, Clock, Copy, Download, FileInput, Minus, Plus, Trash2, X } from 'lucide-react';
+import { Check, Clock, Copy, Download, FileInput, Minus, Plus, StickyNote, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -9,7 +9,7 @@ import { Field } from '@/components/app/field';
 import { Avatar, COURSE_COLORS, COURSE_ICONS, Ring } from '@/components/app/glyphs';
 import { Letters } from '@/components/app/letters';
 import { NewWork } from '@/components/app/new-work';
-import { PicturePick } from '@/components/app/picture';
+import { PicturePick, PictureTextarea } from '@/components/app/picture';
 import { PeoplePicker } from '@/components/app/people-picker';
 import { Empty, Loading } from '@/components/app/state';
 import { KIND, points } from '@/components/app/work-row';
@@ -149,12 +149,13 @@ export function AttendanceTab({ course }: { course: Course }) {
   const remove = useMutation({ mutationFn: (id: number) => api.delete(`/attendance/${id}`), onSuccess: reload, onError: fail });
   const code = useMutation({ mutationFn: ({ id, minutes }: { id: number; minutes: number }) => api.post(`/attendance/${id}/code`, { minutes }), onSuccess: (_, { id, minutes }) => { setWatching(minutes ? id : null); void reload(); }, onError: fail });
   const mark = useMutation({
-    mutationFn: ({ id, marks }: { id: number; marks: { userId: number; status: Mark | null }[] }) => api.put(`/attendance/${id}/marks`, { marks }),
+    mutationFn: ({ id, marks }: { id: number; marks: { userId: number; status: Mark | null; note?: string }[] }) => api.put(`/attendance/${id}/marks`, { marks }),
     onMutate: ({ id, marks }) => {
       const at = data!.sessions.findIndex(row => row.id === id);
-      client.setQueryData<Attendance>(key, old => old && { ...old, students: old.students.map(student => { const next = marks.find(row => row.userId === student.id); return next ? { ...student, marks: student.marks.map((own, index) => index === at ? next.status && { status: next.status, bySelf: false } : own) } : student; }) });
+      client.setQueryData<Attendance>(key, old => old && { ...old, students: old.students.map(student => { const next = marks.find(row => row.userId === student.id); return next ? { ...student, marks: student.marks.map((own, index) => index === at ? next.status && { status: next.status, note: next.note ?? own?.note ?? '', bySelf: false } : own) } : student; }) });
     }, onSettled: reload, onError: fail
   });
+  const [noting, setNoting] = useState<{ id: number; userId: number; name: string; status: Mark; note: string } | null>(null);
   if (!data) return <Loading className="px-0" />;
   const shown = data.sessions.find(row => row.id === watching && row.code);
   return (
@@ -166,10 +167,15 @@ export function AttendanceTab({ course }: { course: Course }) {
             <th key={row.id} scope="col" className="min-w-[92px] px-1 pb-2 text-center align-bottom font-medium shadow-[inset_0_-1px_0_var(--input)]"><span className="block">{shortDay(readDay(row.heldOn))}</span><span className="mt-1 flex justify-center gap-0.5 font-normal">{row.heldOn === today && <Button variant={row.code ? 'default' : 'secondary'} className="h-9 px-2 md:h-6" onClick={() => row.code ? setWatching(row.id) : code.mutate({ id: row.id, minutes: 10 })}>Code</Button>}<Button variant="ghost" className="h-9 px-1.5 md:h-6" title="Everybody without a mark was there" onClick={() => { const marks = data.students.filter(student => !student.marks[data.sessions.indexOf(row)]).map(student => ({ userId: student.id, status: 'present' as const })); if (marks.length) mark.mutate({ id: row.id, marks }); }}>All</Button><Button variant="ghost" size="icon" className="size-9 md:size-6" aria-label={`Delete the list of ${row.heldOn}`} onClick={() => { if (data.students.every(student => !student.marks[data.sessions.indexOf(row)]) || confirm('Delete this list with its marks?')) remove.mutate(row.id); }}><Trash2 /></Button></span></th>
           ))}</tr></thead>
           <tbody>{data.students.map(student => <tr key={student.id}><th scope="row" className="sticky left-0 z-10 h-12 border-b bg-background pr-3 text-left font-medium md:h-10 md:bg-card">{student.name}</th><td className={cn('border-b px-3 text-right', student.percent !== null && student.percent < 70 ? 'font-medium text-destructive' : 'text-soft')}>{student.percent === null ? '–' : `${student.percent}%`}</td>{student.marks.map((own, index) => { const row = data.sessions[index]!; const look = own && MARK[own.status]; const Icon = look?.icon; return (
-            <td key={row.id} className="border-b px-1 text-center"><button aria-label={`${student.name}, ${row.heldOn}: ${look?.label ?? 'no mark'}`} title={own?.bySelf ? 'Marked with the code' : undefined} onClick={() => mark.mutate({ id: row.id, marks: [{ userId: student.id, status: NEXT[(NEXT.indexOf(own?.status ?? null) + 1) % NEXT.length]! }] })} className={cn('inline-flex h-10 w-[84px] items-center justify-center gap-1 rounded-md transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7', 'hover:bg-accent', !look && 'text-faint')}>{Icon ? <><Icon className={cn('size-3.5', look.look)} />{look.label}</> : '–'}</button></td>
+            <td key={row.id} className="group/cell relative border-b px-1 text-center">{own && <button aria-label={`${own.note ? 'Change the note' : 'Add a note'}: ${student.name}, ${row.heldOn}`} title={own.note || 'Add a note'} onClick={() => setNoting({ id: row.id, userId: student.id, name: student.name, status: own.status, note: own.note })} className={cn('absolute top-1/2 right-0 z-10 max-md:right-2 grid size-7 -translate-y-1/2 place-items-center rounded outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring md:size-5', own.note ? 'text-foreground' : 'text-faint md:opacity-0 md:group-hover/cell:opacity-100')}><StickyNote className="size-3.5 md:size-3" /></button>}<button aria-label={`${student.name}, ${row.heldOn}: ${look?.label ?? 'no mark'}`} title={own?.bySelf ? 'Marked with the code' : undefined} onClick={() => mark.mutate({ id: row.id, marks: [{ userId: student.id, status: NEXT[(NEXT.indexOf(own?.status ?? null) + 1) % NEXT.length]! }] })} className={cn('inline-flex h-10 w-[84px] items-center justify-center gap-1 max-md:w-[116px] max-md:pr-7 rounded-md transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7', 'hover:bg-accent', !look && 'text-faint')}>{Icon ? <><Icon className={cn('size-3.5', look.look)} />{look.label}</> : '–'}</button></td>
           ); })}</tr>)}</tbody>
         </table><ScrollBar orientation="horizontal" /></ScrollArea>
       )}
+      <Dialog open={Boolean(noting)} onOpenChange={next => { if (!next) setNoting(null); }}>
+        <DialogContent className="gap-4"><DialogTitle className="text-[17px] font-semibold">Note on {noting?.name}</DialogTitle><DialogDescription>The student can read it too.</DialogDescription>
+          {noting && <form className="space-y-3" onSubmit={event => { event.preventDefault(); mark.mutate({ id: noting.id, marks: [{ userId: noting.userId, status: noting.status, note: noting.note }] }); setNoting(null); }}><Input autoFocus aria-label="Note" maxLength={200} value={noting.note} onChange={event => setNoting({ ...noting, note: event.target.value })} placeholder="Brought a letter from the doctor" /><Button type="submit" size="lg" className="w-full">Save</Button></form>}
+        </DialogContent>
+      </Dialog>
       <Dialog open={Boolean(shown)} onOpenChange={next => { if (!next) setWatching(null); }}>
         <DialogContent className="justify-items-center gap-2 py-12 text-center sm:max-w-2xl"><DialogTitle className="text-[17px] font-semibold">Type this code on the page of {course.title}</DialogTitle><DialogDescription>{shown?.codeUntil && `It works for ${left(shown.codeUntil)} more.`}</DialogDescription>
           <p className="my-6 font-mono text-[72px] leading-none font-medium tracking-[0.18em] md:text-[132px]">{shown?.code}</p>
@@ -208,8 +214,8 @@ function Timetable({ value, onChange }: { value: Meeting[]; onChange: (value: Me
 export function CourseSettings({ course }: { course: Course }) {
   const navigate = useNavigate();
   const { data: school } = useQuery<School>({ queryKey: ['/school'] });
-  const { code, title, officeHours, cover, credits, capacity, published, icon, color, art, departmentId, letters } = course;
-  const form = useDraft({ code, title, officeHours, cover, credits, capacity, published, icon, color, art, departmentId, letters, meetings: course.meetings.map(({ kind, weekday, startsAt, endsAt, room }) => ({ kind, weekday, startsAt, endsAt, room })) as Meeting[] },
+  const { code, title, description, officeHours, cover, credits, capacity, published, icon, color, art, departmentId, letters } = course;
+  const form = useDraft({ code, title, description, officeHours, cover, credits, capacity, published, icon, color, art, departmentId, letters, meetings: course.meetings.map(({ kind, weekday, startsAt, endsAt, room }) => ({ kind, weekday, startsAt, endsAt, room })) as Meeting[] },
     async next => { client.setQueryData([`/courses/${course.id}`], await api.patch<Course>(`/courses/${course.id}`, next)); void refresh('/courses', '/my/'); });
   const { draft, change } = form;
   const [termId, setTermId] = useState<number | null>(null);
@@ -223,6 +229,7 @@ export function CourseSettings({ course }: { course: Course }) {
       <DraftState status={form.status} />
       <Toggle label="Students can see this course" hint={draft.published ? 'Hide it, and only teachers find it.' : 'Only teachers find it now.'} checked={draft.published} onChange={next => change({ published: next })} />
       <div className="grid gap-4 md:grid-cols-[140px_1fr]"><Field label="Code">{props => <Input {...props} value={draft.code} onChange={event => change({ code: event.target.value })} />}</Field><Field label="Title">{props => <Input {...props} value={draft.title} onChange={event => change({ title: event.target.value })} />}</Field></div>
+      <Field label="About this course">{props => <PictureTextarea {...props} value={draft.description} onChange={event => change({ description: event.target.value })} maxLength={5000} placeholder="What it covers, which book you use, how the grade is made. Students read it on top of the weeks." className="min-h-24" />}</Field>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-[1fr_1fr_100px_100px]"><Field label="Department" className="max-md:col-span-2">{props => <Choice id={props.id} value={draft.departmentId} onChange={next => change({ departmentId: next })} items={[{ value: null, label: 'None' }, ...departments.map(row => ({ value: row.id as number | null, label: row.name }))]} />}</Field><Field label="Office hours" className="max-md:col-span-2">{props => <Input {...props} value={draft.officeHours} onChange={event => change({ officeHours: event.target.value })} placeholder="Tue 14:00, A-317" />}</Field><Field label="Credits">{props => <NumberInput {...props} min={0} max={60} value={draft.credits} onChange={next => change({ credits: next ?? 0 })} />}</Field><Field label="Places">{props => <NumberInput {...props} min={1} value={draft.capacity} onChange={next => change({ capacity: next })} placeholder="No limit" />}</Field></div>
       <Timetable value={draft.meetings} onChange={meetings => change({ meetings })} />
       <Look value={draft} onChange={change} />

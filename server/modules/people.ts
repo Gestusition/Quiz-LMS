@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, or, sql, type SQ
 import { Router } from 'express';
 import { z } from 'zod';
 import { db, type Conn, type Tx } from '../db';
-import { blocks, classes, courseMembers, courses, departments, sessions, signInCodes, users } from '../db/schema';
+import { blocks, classes, courseMembers, courses, departments, sessions, signInCodes, users, work } from '../db/schema';
 import { badRequest, conflict, notFound } from '../lib/errors';
 import { hashSecret } from '../lib/password';
 import { like } from '../lib/like';
@@ -107,9 +107,9 @@ async function getPerson(id: number, conn: Conn = db) {
       .from(courseMembers).innerJoin(courses, eq(courses.id, courseMembers.courseId))
       .where(and(eq(courseMembers.userId, id), isNull(courseMembers.leftAt))).orderBy(asc(courses.title)),
     conn.select({
-      id: blocks.id, kind: blocks.kind, courseId: blocks.courseId, course: courses.title, reason: blocks.reason,
+      id: blocks.id, kind: blocks.kind, courseId: blocks.courseId, course: courses.title, workId: blocks.workId, work: work.title, reason: blocks.reason,
       createdAt: blocks.createdAt, endsAt: blocks.endsAt, createdBy: blocks.createdBy
-    }).from(blocks).leftJoin(courses, eq(courses.id, blocks.courseId))
+    }).from(blocks).leftJoin(courses, eq(courses.id, blocks.courseId)).leftJoin(work, eq(work.id, blocks.workId))
       .where(and(eq(blocks.userId, id), isNull(blocks.liftedAt), or(isNull(blocks.endsAt), gt(blocks.endsAt, new Date()))))
       .orderBy(desc(blocks.id)),
     conn.select({ id: sessions.id, device: sessions.device, createdAt: sessions.createdAt, lastSeenAt: sessions.lastSeenAt })
@@ -192,11 +192,14 @@ export type SignInCode = Awaited<ReturnType<typeof giveCode>>;
 const blockBody = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('account'), reason: required(300), endsAt: moment.nullable().default(null) }),
   z.object({ kind: z.literal('course'), courseId: z.number().int(), reason: required(300), endsAt: moment.nullable().default(null) }),
-  z.object({ kind: z.enum(['quizzes', 'worksheets', 'messages']), courseId: z.number().int().nullable().default(null), reason: required(300), endsAt: moment.nullable().default(null) })
+  z.object({ kind: z.enum(['quizzes', 'worksheets', 'messages']), courseId: z.number().int().nullable().default(null), /** One quiz or worksheet alone. */ workId: z.number().int().nullable().default(null), reason: required(300), endsAt: moment.nullable().default(null) })
 ]);
 
 async function addBlock(id: number, body: z.infer<typeof blockBody>, actor: CurrentUser) {
-  const courseId = body.kind === 'account' ? null : body.courseId;
+  const workId = 'workId' in body ? body.workId : null;
+  const [only] = workId === null ? [] : await db.select({ courseId: work.courseId, kind: work.kind }).from(work).where(eq(work.id, workId));
+  if (workId !== null && only?.kind !== (body.kind === 'quizzes' ? 'quiz' : body.kind === 'worksheets' ? 'worksheet' : null)) throw badRequest('Choose a quiz or a worksheet that fits.');
+  const courseId = body.kind === 'account' ? null : only?.courseId ?? body.courseId;
   if (body.endsAt && body.endsAt <= new Date()) throw badRequest('Choose an end in the future.', { endsAt: 'Choose an end in the future.' });
   await db.transaction(async tx => {
     const [person] = await tx.select().from(users).where(eq(users.id, id)).for('update');
@@ -204,12 +207,12 @@ async function addBlock(id: number, body: z.infer<typeof blockBody>, actor: Curr
     if (person.role === 'admin') throw badRequest('An admin cannot be blocked. Change the role first.');
     const [old] = await tx.select({ id: blocks.id }).from(blocks).where(and(
       eq(blocks.userId, id), eq(blocks.kind, body.kind), isNull(blocks.liftedAt), or(isNull(blocks.endsAt), gt(blocks.endsAt, new Date())),
-      courseId === null ? isNull(blocks.courseId) : eq(blocks.courseId, courseId)
+      courseId === null ? isNull(blocks.courseId) : eq(blocks.courseId, courseId), workId === null ? isNull(blocks.workId) : eq(blocks.workId, workId)
     ));
     if (old) throw conflict('This is blocked already.');
-    await tx.insert(blocks).values({ userId: id, kind: body.kind, courseId, reason: body.reason, endsAt: body.endsAt, createdBy: actor.id });
+    await tx.insert(blocks).values({ userId: id, kind: body.kind, courseId, workId, reason: body.reason, endsAt: body.endsAt, createdBy: actor.id });
     if (body.kind === 'account') await tx.delete(sessions).where(eq(sessions.userId, id));
-    await record(tx, actor.id, 'blocked a person', 'person', id, undefined, { kind: body.kind, courseId, reason: body.reason, endsAt: body.endsAt });
+    await record(tx, actor.id, 'blocked a person', 'person', id, undefined, { kind: body.kind, courseId, workId, reason: body.reason, endsAt: body.endsAt });
   });
   return getPerson(id);
 }

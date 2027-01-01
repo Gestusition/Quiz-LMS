@@ -1,10 +1,11 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Archive, Copy, Eye, FileInput, MessageSquareText, PenLine, Plus, Tags } from 'lucide-react';
+import { Archive, Copy, Eye, FileInput, MessageSquareText, PenLine, Plus, Share2, Tags } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import type { QuestionKind } from '../../../shared/questions';
 import { CopyItems } from '@/components/app/copy-menu';
+import { ShareDialog } from '@/components/app/share';
 import { Topics } from '@/components/app/topics';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { DotBar } from '@/components/app/dots';
@@ -49,7 +50,7 @@ function Details({ id }: { id: number }) {
         </ul>
       )}
       <div className="mt-3.5"><Facts items={[
-        ['Kind', QUESTION_KIND[content.kind].label], ['Topic', question.topic || 'None'], ['Level', LEVEL[question.level]], ['Points', points(question.points)],
+        ['Kind', QUESTION_KIND[content.kind].label], ['Topic', question.topic || 'None'], ['Level', LEVEL[question.level]], ['Points', points(question.points)], question.byHand && ['Graded', 'By hand'], question.penalty !== null && ['A wrong answer costs', question.penalty ? `${Math.round(question.penalty * 100)}%` : 'Nothing'],
         ['Got it right', question.right === null ? 'No answers yet' : `${question.right}% of ${question.answers}`]
       ]} /></div>
       {question.usedIn.length > 0 && <PanelSection title="Used in" count={question.usedIn.length}>{question.usedIn.map(quiz => <Link key={quiz.id} to={`/work/${quiz.id}`} className="flex h-11 items-center truncate text-soft hover:text-foreground md:h-7">{quiz.title}</Link>)}</PanelSection>}
@@ -66,6 +67,7 @@ export function QuestionBank() {
   const { data, error, refetch } = useQuery<QuestionList>({ queryKey: [`/courses/${id}/questions`] });
   const [chosen, setChosen] = useState<number | null>(null);
   const [naming, setNaming] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const groups = useMemo<FilterGroup<Row>[]>(() => [
     { key: 'topic', label: 'Topic', of: row => row.topic || '-', items: (data?.topics ?? []).map(({ topic }) => ({ value: topic || '-', label: topic || 'No topic' })) },
     { key: 'kind', label: 'Kind', of: row => row.kind, items: (Object.entries(QUESTION_KIND) as [QuestionKind, (typeof QUESTION_KIND)[QuestionKind]][]).filter(([kind]) => data?.items.some(row => row.kind === kind)).map(([value, { label, icon: Icon }]) => ({ value, label, icon: <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground md:size-3.5" /> })) },
@@ -84,7 +86,7 @@ export function QuestionBank() {
       actions={<><Button variant="secondary" asChild className="max-md:hidden"><Link to={`/import?kind=questions&course=${id}`}><FileInput />Read in</Link></Button>{staff && <Button variant="secondary" className="max-md:hidden" onClick={() => setOpen(true)}><MessageSquareText />Write with help</Button>}<Button asChild><Link to={`/courses/${id}/questions/new`}><Plus />Question</Link></Button></>}
       toolbar={<>
         <SearchBox filters={filters} />
-        <FilterButton filters={filters} />{(data?.topics.length ?? 0) > 1 && <Button variant="ghost" className="max-md:hidden" onClick={() => setNaming(true)}><Tags />Topics</Button>}<FilterChips filters={filters} className="hidden md:flex" />
+        <FilterButton filters={filters} />{(data?.topics.length ?? 0) > 1 && <Button variant="ghost" className="max-md:hidden" onClick={() => setNaming(true)}><Tags />Topics</Button>}{data && data.items.length > 0 && <Button variant="ghost" className="max-md:hidden" onClick={() => setSharing(true)}><Share2 />Share</Button>}<FilterChips filters={filters} className="hidden md:flex" />
         <span className="ml-auto hidden text-muted-foreground md:block">{data && `${filters.shown.length} of ${data.items.length}`}</span>
       </>}
       panel={filters.open ? { title: 'Filter', content: <FilterPanel filters={filters} />, footer: <FilterFooter filters={filters} what={filters.shown.length === 1 ? 'question' : 'questions'} />, close: () => filters.setOpen(false) }
@@ -111,16 +113,17 @@ export function QuestionBank() {
           {!filters.shown.length && <Empty title="Nothing fits" action={<Button variant="secondary" onClick={filters.clear}>Clear the filters</Button>} />}
         </div>
       )}
+      {sharing && data && <ShareDialog courseId={id} target={{ topics: data.topics.map(row => row.topic) }} onClose={() => setSharing(false)} />}
       {naming && data && <Topics courseId={id} topics={data.topics} onClose={() => setNaming(false)} />}
     </Page>
   );
 }
 
-const bodyOf = ({ topic, prompt, figure, content, hint, explanation, level, points: value }: Question): QuestionDraft => ({ topic, prompt, figure: figure as QuestionDraft['figure'], content: content as QuestionDraft['content'], hint, explanation, level, points: value });
+const bodyOf = ({ topic, prompt, figure, content, hint, explanation, level, points: value, penalty, byHand }: Question): QuestionDraft => ({ topic, prompt, figure: figure as QuestionDraft['figure'], content: content as QuestionDraft['content'], hint, explanation, level, points: value, penalty, byHand });
 /** Empty lines in a list of right answers are only there while somebody types. */
 const tidy = (draft: QuestionDraft): QuestionDraft => {
   const list = (accept: string[]) => accept.map(text => text.trim()).filter(Boolean);
-  const blank = <T extends { kind: string }>(item: T): T => 'accept' in item ? { ...item, accept: list(item.accept as string[]) } : item;
+  const blank = <T extends { kind: string }>(item: T): T => 'accept' in item ? { ...item, accept: list(item.accept as string[]) } : 'options' in item ? { ...item, options: list(item.options as string[]) } : item;
   const { content } = draft;
   if (content.kind === 'text') return { ...draft, content: blank(content) };
   if (content.kind === 'parts') return { ...draft, content: { ...content, parts: content.parts.map(part => ({ ...part, blank: blank(part.blank) })) } };
@@ -129,7 +132,7 @@ const tidy = (draft: QuestionDraft): QuestionDraft => {
 };
 
 /** One question with everything around it. Used in the bank and inside a quiz. */
-export function QuestionEditor({ question, topics, view }: { question: Question; topics: string[]; view: 'edit' | 'preview' }) {
+export function QuestionEditor({ question, topics, view, inQuiz }: { question: Question; topics: string[]; view: 'edit' | 'preview'; inQuiz?: React.ComponentProps<typeof QuestionForm>['inQuiz'] }) {
   const { draft, change, status } = useDraft(bodyOf(question), async next => { await api.put(`/questions/${question.id}`, tidy(next)); void refresh(`/courses/${question.courseId}/questions`, '/questions/', '/work/'); });
   const regrade = useMutation({
     mutationFn: () => api.post<{ attempts: number; skipped: number }>(`/questions/${question.id}/regrade`),
@@ -137,11 +140,11 @@ export function QuestionEditor({ question, topics, view }: { question: Question;
   });
   return (
     <div className="mx-auto max-w-[740px] px-5 pt-4 pb-16 md:px-6">
-      <div className="mb-4 flex min-h-7 items-center gap-3"><DraftState status={status} /></div>
-      {question.answers > 0 && view === 'edit' && (
+      <div className="mb-4 flex min-h-7 items-center gap-3">{question.reach === 'read' ? <span className="text-muted-foreground">This question belongs to another course. Copy it to change it.</span> : <DraftState status={status} />}</div>
+      {question.answers > 0 && question.reach === 'own' && view === 'edit' && (
         <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-muted px-3.5 py-2.5"><span className="min-w-0 flex-1">{question.answers} {question.answers === 1 ? 'student has' : 'students have'} answered this already. They keep what they got, unless you grade them again with the new key.</span><Button variant="secondary" disabled={regrade.isPending || status.state !== 'saved'} onClick={() => regrade.mutate()}>Grade again</Button></p>
       )}
-      {view === 'edit' ? <QuestionForm courseId={question.courseId} question={draft} onChange={change} topics={topics} /> : <QuestionPreview key={JSON.stringify(draft.content)} question={tidy(draft)} />}
+      {view === 'edit' && question.reach !== 'read' ? <QuestionForm courseId={question.courseId} question={draft} onChange={change} topics={topics} inQuiz={inQuiz} /> : <QuestionPreview key={JSON.stringify(draft.content)} question={tidy(draft)} />}
     </div>
   );
 }
@@ -154,14 +157,22 @@ export function QuestionPage() {
   const id = Number(useParams().id);
   const [view, setView] = useState<'edit' | 'preview'>('edit');
   const { data: question, error, refetch } = useQuery<Question>({ queryKey: [`/questions/${id}`] });
-  const { data: course } = useQuery<Course>({ queryKey: [`/courses/${question?.courseId}`], enabled: Boolean(question) });
-  const { data: list } = useQuery<QuestionList>({ queryKey: [`/courses/${question?.courseId}/questions`], enabled: Boolean(question) });
+  const own = question?.reach === 'own';
+  const { data: course } = useQuery<Course>({ queryKey: [`/courses/${question?.courseId}`], enabled: own });
+  const { data: list } = useQuery<QuestionList>({ queryKey: [`/courses/${question?.courseId}/questions`], enabled: own });
+  const [sharing, setSharing] = useState(false);
   if (error) return <Page title="Question" back="/courses"><Failed error={error} retry={refetch} /></Page>;
   if (!question) return <Page title="Question" back="/courses"><Loading /></Page>;
+  if (!own) return (
+    <Page title="Question" back="/shared" actions={question.reach === 'edit' && <ViewSwitch view={view} onChange={setView} />} crumbs={[{ label: 'Shared with you', to: '/shared' }, { label: question.topic || 'Question' }]}>
+      <QuestionEditor key={id} question={question} topics={[question.topic]} view={view} />
+    </Page>
+  );
   return (
-    <Page title="Question" back={`/courses/${question.courseId}/questions`} place={{ courseId: question.courseId }} actions={<ViewSwitch view={view} onChange={setView} />}
+    <Page title="Question" back={`/courses/${question.courseId}/questions`} place={{ courseId: question.courseId }} actions={<><Button variant="ghost" size="icon" aria-label="Share with a teacher" title="Share with a teacher" onClick={() => setSharing(true)}><Share2 /></Button><ViewSwitch view={view} onChange={setView} /></>}
       crumbs={[{ label: course?.title ?? '', to: `/courses/${question.courseId}`, icon: course && <CourseIcon course={course} /> }, { label: 'Questions', to: `/courses/${question.courseId}/questions` }, { label: question.topic || 'Question' }]}>
       <QuestionEditor key={id} question={question} topics={list?.topics.map(row => row.topic) ?? []} view={view} />
+      {sharing && <ShareDialog courseId={question.courseId} target={{ questionId: id }} onClose={() => setSharing(false)} />}
     </Page>
   );
 }

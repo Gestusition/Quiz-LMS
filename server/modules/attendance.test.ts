@@ -22,7 +22,7 @@ describe('attendance', () => {
     await db.update(sessionsHeld).set({ codeUntil: new Date(Date.now() - 1000) }).where(eq(sessionsHeld.id, held));
     expect((await other.post(`/courses/${id}/check-in`, { code })).status).toBe(400);
     const { students } = (await teacher.get(`/courses/${id}/attendance`)).body;
-    expect(students.find((row: any) => row.id === student.user.id).marks).toEqual([{ status: 'present', bySelf: true }]);
+    expect(students.find((row: any) => row.id === student.user.id).marks).toEqual([{ status: 'present', note: '', bySelf: true }]);
     expect(students.find((row: any) => row.id === other.user.id).marks).toEqual([null]);
   });
 

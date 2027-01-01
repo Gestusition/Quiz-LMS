@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z, type ZodType } from 'zod';
+import { API_TEXTS, UPLOADS } from './api-texts';
 import { route, type About } from './lib/route';
 
 interface Layer { route?: { path: string; stack: { method: string; handle: { about?: About } }[] }; handle: { stack?: Layer[] } }
@@ -8,7 +9,7 @@ const schemaOf = (schema: ZodType) => z.toJSONSchema(schema, { io: 'input', unre
 const GROUPS: [RegExp, string][] = [
   [/^\/(my|search)\b/, 'My pages'],
   [/^\/(auth|session|me)\b/, 'Signing in'], [/^\/(people|people-picker|import|pictures)\b/, 'People'], [/^\/(school|faculties|departments|classes|terms|settings|activity|overview)\b/, 'School'],
-  [/\/(attendance|check-in|my-attendance)\b/, 'Attendance'], [/^\/(inbox|threads|posts)\b/, 'Messages'], [/^\/(assistant|chats|sources|passages)\b|\/sources\b/, 'Assistant'], [/questions|topics|pictures/, 'Questions'],
+  [/\/(attendance|check-in|my-attendance)\b/, 'Attendance'], [/^\/(inbox|threads|posts)\b/, 'Messages'], [/^\/(assistant|chats|sources|passages)\b|\/sources\b/, 'Assistant'], [/shares\b|quiz-templates/, 'Sharing and templates'], [/questions|topics|pictures/, 'Questions'],
   [/^\/(work|attempts|submissions|to-grade)\b|\/work$/, 'Work and grading'], [/grade/, 'Grades'], [/^\/(courses|weeks|materials)\b/, 'Courses']
 ];
 
@@ -26,10 +27,15 @@ export function describeApi(api: Router) {
         const body = about.body && schemaOf(about.body);
         delete body?.$schema;
         const access = about.access ?? 'public';
+        const name = `${method.toUpperCase()} ${path}`;
+        const [summary = '', who] = API_TEXTS[name] ?? [];
+        const upload = UPLOADS[name];
+        const roles = { public: 'Everybody', 'signed-in': 'Everybody who is signed in', student: 'Students', teacher: 'Teachers', admin: 'Admins' } as const;
         (paths[path] ??= {})[method] = {
-          tags: [GROUPS.find(([pattern]) => pattern.test(layer.route!.path))?.[1] ?? 'Other'], 'x-access': access,
+          summary, tags: [GROUPS.find(([pattern]) => pattern.test(layer.route!.path))?.[1] ?? 'Other'], 'x-access': access, 'x-who': who ?? [access].flat().map(role => roles[role]).join(' and '),
           security: access === 'public' ? [] : [{ session: [] }], parameters: [...inside(about.params, 'path'), ...inside(about.query, 'query')],
           ...(body && { requestBody: { required: true, content: { 'application/json': { schema: body } } } }),
+          ...(upload && { requestBody: { required: true, content: { 'multipart/form-data': { schema: { type: 'object', properties: { [upload]: { type: 'string', format: 'binary' } }, required: [upload] } } } } }),
           responses: { [about.status ?? 200]: { description: 'Done' }, default: { description: 'An error with a code and a message', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } } }
         };
       }
