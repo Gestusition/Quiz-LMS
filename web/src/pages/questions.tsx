@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Archive, Copy, Eye, PenLine, Plus, Search } from 'lucide-react';
+import { Archive, Copy, Eye, FileInput, PenLine, Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -7,7 +7,7 @@ import type { QuestionKind } from '../../../shared/questions';
 import { DotBar } from '@/components/app/dots';
 import { DraftState } from '@/components/app/controls';
 import { Pills } from '@/components/app/field';
-import { FilterButton, FilterChips, FilterFooter, FilterPanel, useFilters, type FilterGroup } from '@/components/app/filters';
+import { FilterButton, FilterChips, FilterFooter, FilterPanel, SearchBox, useFilters, type FilterGroup } from '@/components/app/filters';
 import { CourseIcon } from '@/components/app/glyphs';
 import { Facts, Page, PanelSection, usePanelOpen } from '@/components/app/page';
 import { Inline, Prose } from '@/components/app/prose';
@@ -75,9 +75,9 @@ export function QuestionBank() {
   return (
     <Page
       title="Questions" back={`/courses/${id}`} place={{ courseId: id }} crumbs={[{ label: course?.title ?? '', to: `/courses/${id}`, icon: course && <CourseIcon course={course} /> }, { label: 'Questions' }]}
-      actions={<Button asChild><Link to={`/courses/${id}/questions/new`}><Plus />Question</Link></Button>}
+      actions={<><Button variant="secondary" asChild className="max-md:hidden"><Link to={`/import?kind=questions&course=${id}`}><FileInput />Read in</Link></Button><Button asChild><Link to={`/courses/${id}/questions/new`}><Plus />Question</Link></Button></>}
       toolbar={<>
-        <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md bg-card px-3 text-muted-foreground shadow-[inset_0_0_0_1px_var(--input)] focus-within:shadow-[inset_0_0_0_1.5px_var(--foreground)] md:h-7 md:max-w-[280px] md:bg-muted md:px-2.5 md:shadow-none"><Search aria-hidden className="size-4 shrink-0 md:size-3.5" /><input aria-label="Search questions" value={filters.query} onChange={event => filters.setQuery(event.target.value)} placeholder="Search" className="w-full min-w-0 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground md:text-ui" /></label>
+        <SearchBox filters={filters} />
         <FilterButton filters={filters} /><FilterChips filters={filters} className="hidden md:flex" />
         <span className="ml-auto hidden text-muted-foreground md:block">{data && `${filters.shown.length} of ${data.items.length}`}</span>
       </>}

@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { useUser } from '@/lib/session';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
+import { CourseMessages } from './inbox';
 import { AttendanceTab, CourseSettings, GradebookTab, NewCourse, NewWeek, TeachPeople, TeachWork } from './course-teach';
 
 export function Courses() {
@@ -43,7 +44,7 @@ export function Courses() {
   );
 }
 
-type Tab = 'weeks' | 'work' | 'grades' | 'people' | 'attendance' | 'settings';
+type Tab = 'weeks' | 'work' | 'grades' | 'people' | 'attendance' | 'messages' | 'settings';
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const lectureTimes = (course: Course) => [...new Set(course.meetings.map(meeting => `${DAY_NAMES[meeting.weekday]} ${meeting.startsAt.slice(0, 5)}`))].join(', ') || 'Not set';
 
@@ -140,7 +141,7 @@ export function CoursePage() {
         </div>}
       <div className="px-5 md:px-8">
         <div className="flex h-[52px] items-center md:h-12">
-          <Pills label="Parts of the course" value={tab} onChange={value => setSearch(value === 'weeks' ? {} : { tab: value }, { replace: true })} className="-ml-3 md:-ml-2.5" items={[{ value: 'weeks', label: 'Weeks' }, { value: 'work', label: 'Work' }, { value: 'grades', label: 'Grades' }, { value: 'people', label: 'People' }, { value: 'attendance', label: 'Attendance' }, ...(course.teaches ? [{ value: 'settings' as const, label: 'Settings' }] : [])]} />
+          <Pills label="Parts of the course" value={tab} onChange={value => setSearch(value === 'weeks' ? {} : { tab: value }, { replace: true })} className="-ml-3 md:-ml-2.5" items={[{ value: 'weeks', label: 'Weeks' }, { value: 'work', label: 'Work' }, { value: 'grades', label: 'Grades' }, { value: 'people', label: 'People' }, { value: 'attendance', label: 'Attendance' }, { value: 'messages', label: 'Messages' }, ...(course.teaches ? [{ value: 'settings' as const, label: 'Settings' }] : [])]} />
           {course.teaches && <Button variant="ghost" asChild className="ml-1 max-md:hidden"><Link to={`/courses/${id}/questions`}><Library />Questions</Link></Button>}
           {current && <span className="ml-auto hidden text-muted-foreground md:block">Week {current.number} of {course.weeks.length}</span>}
         </div>
@@ -158,6 +159,7 @@ export function CoursePage() {
           {tab === 'grades' && (course.teaches ? <GradebookTab course={course} /> : <GradesTab grades={grades} />)}
           {tab === 'people' && (course.teaches ? <TeachPeople course={course} /> : <People course={course} />)}
           {tab === 'attendance' && (course.teaches ? <AttendanceTab course={course} /> : <MyAttendance course={course} />)}
+          {tab === 'messages' && <CourseMessages courseId={id} teaches={course.teaches} />}
           {tab === 'settings' && course.teaches && <CourseSettings key={course.id} course={course} />}
         </div>
       </div>

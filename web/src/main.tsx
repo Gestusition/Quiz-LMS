@@ -10,6 +10,8 @@ import { Toaster } from './components/ui/sonner';
 import { TooltipProvider } from './components/ui/tooltip';
 import { ApiError, client } from './lib/api';
 import { restart, useSession } from './lib/session';
+import { Account } from './pages/account';
+import { ActivityLog } from './pages/activity';
 import { CalendarPageView } from './pages/calendar';
 import { CoursePage, Courses } from './pages/courses';
 import { Exam } from './pages/exam';
@@ -17,8 +19,14 @@ import { Grades } from './pages/grades';
 import { MyWork } from './pages/my-work';
 import { Result } from './pages/result';
 import { GradePage } from './pages/grade';
+import { ImportPage } from './pages/import';
+import { InboxPage } from './pages/inbox';
 import { LivePage, ResultsPage } from './pages/live';
+import { OverviewPage } from './pages/overview';
+import { People, PersonPage } from './pages/people';
 import { NewQuestion, QuestionBank, QuestionPage } from './pages/questions';
+import { SchoolPage } from './pages/school';
+import { SettingsPage } from './pages/settings';
 import { ChoosePassword, Setup, SignIn } from './pages/sign-in';
 import { Today, ToGrade } from './pages/today';
 import { WeekPage } from './pages/week';
@@ -45,7 +53,10 @@ function App() {
     <Routes>
       <Route path="/exam/:id" element={<Exam />} />
       <Route element={<Shell />}>
-        <Route path="/" element={data.user.role === 'student' ? <MyWork /> : data.user.role === 'teacher' ? <Today /> : <Courses />} />
+        <Route path="/" element={data.user.role === 'student' ? <MyWork /> : data.user.role === 'teacher' ? <Today /> : <OverviewPage />} />
+        <Route path="/inbox" element={<InboxPage />} />
+        <Route path="/inbox/:id" element={<InboxPage />} />
+        <Route path="/account" element={<Account />} />
         <Route path="/calendar" element={<CalendarPageView />} />
         <Route path="/grades" element={<Grades />} />
         <Route path="/courses" element={<Courses />} />
@@ -62,6 +73,16 @@ function App() {
             <Route path="/courses/:id/questions" element={<QuestionBank />} />
             <Route path="/courses/:id/questions/new" element={<NewQuestion />} />
             <Route path="/questions/:id" element={<QuestionPage />} />
+            <Route path="/import" element={<ImportPage />} />
+          </>
+        )}
+        {data.user.role === 'admin' && (
+          <>
+            <Route path="/people" element={<People />} />
+            <Route path="/people/:id" element={<PersonPage />} />
+            <Route path="/school" element={<SchoolPage />} />
+            <Route path="/activity" element={<ActivityLog />} />
+            <Route path="/settings" element={<SettingsPage />} />
           </>
         )}
         <Route path="/sign-in" element={<Navigate to="/" replace />} />

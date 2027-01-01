@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Activity, BookOpen, Building2, Calendar, ChartNoAxesColumn, CircleDashed, House, LogOut, Monitor, Moon, PanelLeft, PenLine, Settings2, Sun, Users, type LucideIcon } from 'lucide-react';
+import { Activity, BookOpen, Building2, Calendar, ChartNoAxesColumn, CircleDashed, House, Inbox as InboxIcon, LogOut, Monitor, Moon, PanelLeft, PenLine, Settings2, Sun, UserRound, Users, type LucideIcon } from 'lucide-react';
 import { motion, MotionConfig } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
@@ -21,13 +21,14 @@ import { CrowdedContext, PlaceContext, TabsContext, type Place } from './page';
 interface NavItem { to: string; label: string; icon: LucideIcon; tab?: string }
 const NAV: Record<User['role'], NavItem[]> = {
   student: [
-    { to: '/', label: 'My work', icon: CircleDashed, tab: 'Work' }, { to: '/calendar', label: 'Calendar', icon: Calendar, tab: 'Calendar' },
+    { to: '/', label: 'My work', icon: CircleDashed, tab: 'Work' }, { to: '/inbox', label: 'Inbox', icon: InboxIcon, tab: 'Inbox' }, { to: '/calendar', label: 'Calendar', icon: Calendar, tab: 'Calendar' },
     { to: '/grades', label: 'Grades', icon: ChartNoAxesColumn, tab: 'Grades' }
   ],
   teacher: [
-    { to: '/', label: 'Today', icon: House, tab: 'Today' }, { to: '/to-grade', label: 'To grade', icon: PenLine, tab: 'Grade' }, { to: '/calendar', label: 'Calendar', icon: Calendar, tab: 'Calendar' }
+    { to: '/', label: 'Today', icon: House, tab: 'Today' }, { to: '/to-grade', label: 'To grade', icon: PenLine, tab: 'Grade' }, { to: '/inbox', label: 'Inbox', icon: InboxIcon, tab: 'Inbox' }, { to: '/calendar', label: 'Calendar', icon: Calendar, tab: 'Calendar' }
   ],
   admin: [
+    { to: '/', label: 'Overview', icon: House, tab: 'Overview' }, { to: '/inbox', label: 'Inbox', icon: InboxIcon, tab: 'Inbox' }, { to: '/courses', label: 'Courses', icon: BookOpen },
     { to: '/people', label: 'People', icon: Users, tab: 'People' }, { to: '/school', label: 'School', icon: Building2, tab: 'School' },
     { to: '/activity', label: 'Activity', icon: Activity, tab: 'Activity' }, { to: '/settings', label: 'Settings', icon: Settings2 }
   ]
@@ -38,6 +39,7 @@ const isAt = (path: string, to: string) => to === '/' ? path === '/' : path === 
 const readTheme = () => { try { return localStorage.getItem('theme') ?? 'system'; } catch { return 'system'; } };
 function AccountMenu({ children, side }: { children: React.ReactNode; side: 'top' | 'bottom' | 'right' }) {
   const user = useUser();
+  const phone = usePhone();
   const [theme, setTheme] = useState(readTheme);
   const choose = (value: string) => {
     setTheme(value);
@@ -57,6 +59,8 @@ function AccountMenu({ children, side }: { children: React.ReactNode; side: 'top
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild><Link to="/account"><UserRound />Your account</Link></DropdownMenuItem>
+        {phone && user.role === 'admin' && <><DropdownMenuItem asChild><Link to="/courses"><BookOpen />Courses</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/settings"><Settings2 />Settings</Link></DropdownMenuItem></>}
         <DropdownMenuItem onSelect={signOut}><LogOut />Sign out</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -67,12 +71,13 @@ function AccountMenu({ children, side }: { children: React.ReactNode; side: 'top
 function NavRow({ to, icon, label, small, active, aside }: { to: string; icon: React.ReactNode; label: string; small: boolean; active: boolean; aside?: React.ReactNode }) {
   const row = (
     <Link
-      to={to} aria-current={active ? 'page' : undefined} aria-label={small ? label : undefined}
+      to={to} aria-current={active ? 'page' : undefined} aria-label={small ? aside ? `${label}, ${aside} new` : label : undefined}
       className={cn('group relative flex h-[30px] items-center gap-2.5 rounded-md px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring', active ? 'font-medium' : 'text-soft hover:text-foreground', small && 'mx-auto h-[34px] w-[34px] justify-center px-0')}
     >
       {active && <motion.span layoutId="nav" transition={SLIDE} className="absolute inset-0 -z-10 rounded-md bg-accent" />}
       <span key={String(active)} className={cn('shrink-0', active && 'animate-pop motion-reduce:animate-none')}>{icon}</span>
       {!small && <><span className="truncate">{label}</span>{aside && <span className="ml-auto text-xs font-normal text-muted-foreground">{aside}</span>}</>}
+      {small && aside && <i aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-brand ring-2 ring-background" />}
     </Link>
   );
   if (!small) return row;
@@ -110,9 +115,13 @@ function WeekTree({ courseId, weekId }: { courseId: number; weekId?: number }) {
   );
 }
 
+/** How many messages are new. Asked for now and then, so that the number comes by itself. */
+const useUnread = () => useQuery<{ count: number }>({ queryKey: ['/inbox/unread'], refetchInterval: 45_000 }).data?.count ?? 0;
+
 function Sidebar({ place, courses, crowded }: { place: Place; courses: CourseList; crowded: boolean }) {
   const user = useUser();
   const { pathname } = useLocation();
+  const unread = useUnread();
   const narrow = useMedia('(max-width: 1023px)');
   const [closed, setClosed] = useStored<boolean>('menu-closed', false);
   // On a crowded page the choice counts only until somebody leaves it.
@@ -133,7 +142,7 @@ function Sidebar({ place, courses, crowded }: { place: Place; courses: CourseLis
         <ScrollArea className="-mx-2 min-h-0 flex-1 px-2">
           <nav aria-label="Menu">
             {NAV[user.role].map(({ to, label, icon: Icon }) => (
-              <NavRow key={to} to={to} label={label} small={small} active={isAt(pathname, to)} icon={<Icon className={small ? 'size-[17px]' : 'size-4'} strokeWidth={1.8} />} />
+              <NavRow key={to} to={to} label={label} small={small} active={isAt(pathname, to)} aside={to === '/inbox' && unread > 0 ? unread : undefined} icon={<Icon className={small ? 'size-[17px]' : 'size-4'} strokeWidth={1.8} />} />
             ))}
             {current.length > 0 && (small ? <i aria-hidden className="mx-auto my-2 block h-px w-5 bg-input" /> : <h2 className="mt-3.5 flex h-7 items-center px-2 text-xs text-muted-foreground">{user.role === 'student' ? 'Courses' : 'Teaching'}</h2>)}
             {current.map(course => (
@@ -159,6 +168,7 @@ function Sidebar({ place, courses, crowded }: { place: Place; courses: CourseLis
 
 function TabBar() {
   const user = useUser();
+  const unread = useUnread();
   const { pathname } = useLocation();
   const items: (NavItem & { tab?: string })[] = [...NAV[user.role].filter(item => item.tab), ...(user.role === 'admin' ? [] : [{ to: '/courses', label: 'Courses', icon: BookOpen, tab: 'Courses' }])];
   return (
@@ -167,7 +177,7 @@ function TabBar() {
         const active = isAt(pathname, to);
         return (
           <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={cn('flex h-[58px] flex-col items-center justify-center gap-1 text-[11px] leading-3 font-medium', !active && 'text-muted-foreground')}>
-            <span key={String(active)} className={cn(active && 'animate-pop motion-reduce:animate-none')}><Icon className="size-[22px]" strokeWidth={1.8} /></span>{tab}
+            <span key={String(active)} className={cn('relative', active && 'animate-pop motion-reduce:animate-none')}><Icon className="size-[22px]" strokeWidth={1.8} />{to === '/inbox' && unread > 0 && <i aria-label={`${unread} new`} className="absolute -top-1 -right-2 grid h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[10px] leading-none font-semibold text-white not-italic dark:text-background">{unread}</i>}</span>{tab}
           </Link>
         );
       })}

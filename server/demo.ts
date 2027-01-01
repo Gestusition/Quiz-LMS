@@ -1,10 +1,11 @@
 /** Fills an empty database with a school to look around in. The dates are set around today. */
 import type { QuestionContent, QuestionInput } from '../shared/questions';
 import { questionBody } from '../shared/questions';
+import { eq } from 'drizzle-orm';
 import { db, migrateDb, pool } from './db';
 import {
-  attemptItems, attempts, classes, courseMembers, courses, departments, faculties, gradeGroups, materials, materialsDone, meetings, questions, quizQuestions, quizzes,
-  submissions, terms, users, weeks, work, worksheets
+  activity, attemptItems, attempts, classes, courseMembers, courses, departments, faculties, gradeGroups, materials, materialsDone, meetings, questions, quizQuestions, quizzes,
+  posts, presence, sessionsHeld, submissions, terms, threadReads, threads, users, weeks, work, worksheets
 } from './db/schema';
 import { grade, round } from './lib/grading';
 import { hashSecret } from './lib/password';
@@ -73,7 +74,7 @@ async function main() {
     const rooms = await tx.insert(classes).values([1, 2, 3, 4].flatMap(year => ['A', 'B'].map(section => ({ departmentId: computer.id, year, section })))).returning();
     const [second, secondB] = rooms.filter(room => room.year === 2);
 
-    await tx.insert(users).values({ role: 'admin', name: 'Pelin Öz', number: 'pelin.oz', email: 'pelin.oz@uni.example', passwordHash, departmentId: computer.id });
+    const admin = one(await tx.insert(users).values({ role: 'admin', name: 'Pelin Öz', number: 'pelin.oz', email: 'pelin.oz@uni.example', passwordHash, departmentId: computer.id }).returning());
     const [deniz, seda, levent] = await tx.insert(users).values([['Deniz Karaca', 'deniz.karaca', computer.id], ['Seda Erol', 'seda.erol', maths.id], ['Levent Ay', 'levent.ay', maths.id]]
       .map(([name, number, departmentId]) => ({ role: 'teacher' as const, name: String(name), number: String(number), email: `${number}@uni.example`, passwordHash, departmentId: Number(departmentId) }))).returning();
     const students = await tx.insert(users).values(NAMES.map((name, index) => ({
@@ -177,6 +178,45 @@ async function main() {
     await makeWork({ courseId: databases.id, kind: 'worksheet', title: 'Normal forms', closesAt: at(9, 18), body: 'Bring the table into third normal form.', createdBy: levent!.id });
     await makeWork({ courseId: statistics.id, kind: 'reading', title: 'Read chapter 5.2', closesAt: at(6, 23, 59), createdBy: seda!.id });
     await makeWork({ courseId: statistics.id, kind: 'worksheet', title: 'Confidence intervals', closesAt: at(8, 23, 59), body: 'Use the data of the class survey.', createdBy: seda!.id });
+
+    // Lists of the last lectures, and messages of every kind.
+    for (const [index, topic] of ['Fixed points', 'Least squares', 'Linear systems', 'Error analysis', 'Root finding', 'Newton and secant'].entries()) {
+      const held = one(await tx.insert(sessionsHeld).values({ courseId: numeric.id, heldOn: day(at((index - 5) * 7 - 5)), topic, createdBy: deniz!.id }).returning());
+      await tx.insert(presence).values(students.map(student => {
+        const luck = random();
+        return { sessionId: held.id, userId: student.id, status: luck < 0.82 ? 'present' as const : luck < 0.9 ? 'late' as const : luck < 0.94 ? 'excused' as const : 'absent' as const, bySelf: luck < 0.7 };
+      }));
+    }
+    const write = async (values: Omit<typeof threads.$inferInsert, 'lastAt'>, lines: [authorId: number, body: string, hoursAgo: number][], read: number[] = []) => {
+      const time = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
+      const thread = one(await tx.insert(threads).values({ ...values, createdBy: values.createdBy ?? lines[0]![0], createdAt: time(lines[0]![2]), lastAt: time(lines.at(-1)![2]) }).returning());
+      await tx.insert(posts).values(lines.map(([authorId, body, hours]) => ({ threadId: thread.id, authorId, body, createdAt: time(hours) })));
+      const readers = [...new Set([lines.at(-1)![0], ...read])];
+      await tx.insert(threadReads).values(readers.map(userId => ({ threadId: thread.id, userId })));
+    };
+    await tx.update(courseMembers).set({ joinedAt: at(-80) });
+    await tx.update(users).set({ createdAt: at(-90) });
+    for (const [index, { id }] of students.entries()) if (index % 9 !== 7) await tx.update(users).set({ lastSeenAt: new Date(now.getTime() - random() * random() * 20 * 86_400_000) }).where(eq(users.id, id));
+    await write({ kind: 'news', courseId: null, title: 'The library stays open until midnight', open: false }, [[admin.id, 'During the exam weeks the library is open from 8:00 to 24:00, also on Saturday and Sunday.', 70]], [elif.id]);
+    await write({ kind: 'news', courseId: numeric.id, title: 'What to bring to the midterm', open: true }, [
+      [deniz!.id, 'Bring a calculator and **one page of notes**, written by hand.\n\n- The quiz opens in B-204 and on your own computer\n- You have 90 minutes\n- Weeks 10 to 13 count, and a little of this week', 50],
+      [students[3]!.id, 'May the page be written on both sides?', 47], [deniz!.id, 'Yes, both sides.', 46]
+    ], [elif.id]);
+    await write({ kind: 'question', courseId: numeric.id, title: 'Why does the secant method need two points?' }, [
+      [students[5]!.id, 'Newton needs one starting point. Why does the secant method need two?', 27],
+      [students[8]!.id, 'Because the slope comes from the last two guesses: $x_{n+1} = x_n - f(x_n)\\,\\frac{x_n - x_{n-1}}{f(x_n) - f(x_{n-1})}$', 25],
+      [deniz!.id, 'Exactly. You save the derivative and pay with a second start. The order drops from $2$ to about $1.618$.', 21]
+    ]);
+    await write({ kind: 'question', courseId: numeric.id, title: 'Could you look at question 4 again?', personId: elif.id }, [
+      [elif.id, 'In *Root finding* I wrote $x_2 = 1.4167$ and got no points. Is the rounding wrong?', 5], [deniz!.id, 'The quiz asked for four decimals, and yours has four. I graded it again, please look.', 2]
+    ]);
+    await write({ kind: 'question', courseId: programming.id, title: 'Groups for the final project' }, [[students[11]!.id, 'We are two and look for a third person. Anybody?', 30]]);
+    await write({ kind: 'help', title: 'Cannot sign in', personId: students[20]!.id, open: false }, [[students[20]!.id, 'I have a new phone and do not know my password. I am in A-204 until four.', 1]]);
+    await tx.insert(activity).values([
+      { actorId: admin.id, action: 'added a term', target: 'term', targetId: term.id, after: { name: 'Fall term' }, createdAt: at(-90, 10) },
+      { actorId: admin.id, action: 'changed a person', target: 'person', targetId: elif.id, before: { extraMinutes: 0 }, after: { extraMinutes: 15 }, createdAt: at(-6, 11) },
+      { actorId: deniz!.id, action: 'graded a question again', target: 'question', targetId: bank[3]!.id, after: { title: 'Root finding' }, createdAt: new Date(now.getTime() - 2 * 3_600_000) }
+    ]);
   });
   console.log(`The demo is ready. Everybody has the password "${DEMO_PASSWORD}".\n  Student: 20260114\n  Teacher: deniz.karaca\n  Admin:   pelin.oz`);
 }

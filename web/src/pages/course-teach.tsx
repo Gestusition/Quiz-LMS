@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Check, Clock, Copy, Download, Minus, Plus, Trash2, X } from 'lucide-react';
+import { Check, Clock, Copy, Download, FileInput, Minus, Plus, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -7,6 +7,7 @@ import { Choice, DraftState, NumberInput, Toggle } from '@/components/app/contro
 import { DotArt } from '@/components/app/dot-art';
 import { Field } from '@/components/app/field';
 import { Avatar, COURSE_COLORS, COURSE_ICONS, Ring } from '@/components/app/glyphs';
+import { Letters } from '@/components/app/letters';
 import { NewWork } from '@/components/app/new-work';
 import { PeoplePicker } from '@/components/app/people-picker';
 import { Empty, Loading } from '@/components/app/state';
@@ -78,7 +79,7 @@ export function TeachPeople({ course }: { course: Course }) {
   return (
     <>
       {(['teacher', 'student'] as const).map(role => { const people = data.filter(person => person.role === role); return (
-        <section key={role} className="mb-5"><div className="flex h-11 items-center border-t border-input md:h-10"><h2 className="font-medium">{role === 'teacher' ? 'Teachers' : 'Students'}</h2><span className="ml-2 text-muted-foreground">{people.length}{role === 'student' && course.capacity ? ` of ${course.capacity}` : ''}</span><Button variant="ghost" className="ml-auto" onClick={() => setAdding(role)}><Plus />Add</Button></div>
+        <section key={role} className="mb-5"><div className="flex h-11 items-center border-t border-input md:h-10"><h2 className="font-medium">{role === 'teacher' ? 'Teachers' : 'Students'}</h2><span className="ml-2 text-muted-foreground">{people.length}{role === 'student' && course.capacity ? ` of ${course.capacity}` : ''}</span><Button variant="ghost" className="ml-auto" onClick={() => setAdding(role)}><Plus />Add</Button>{role === 'student' && <Button variant="ghost" asChild><Link to={`/import?kind=members&course=${course.id}`}><FileInput />Read in</Link></Button>}</div>
           {people.map(person => <div key={person.id} className="group -mx-3 flex h-14 items-center gap-3 rounded-md px-3 hover:bg-muted md:h-10"><Avatar name={person.name} className="md:size-6 md:text-[9.5px]" /><span className="min-w-0 md:w-56"><span className="block truncate font-medium">{person.name}</span><span className="block truncate text-[13px] text-muted-foreground md:hidden">{person.number}</span></span><span className="hidden w-32 font-mono text-xs text-muted-foreground md:block">{person.number}</span><span className="hidden truncate text-muted-foreground lg:block">{person.email}</span><span className="ml-auto hidden text-muted-foreground md:block">{person.lastSeenAt ? `Seen ${due(person.lastSeenAt)}` : 'Never signed in'}</span><Button variant="ghost" size="icon" className="max-md:ml-auto md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100" aria-label={`Take ${person.name} out`} onClick={() => remove.mutate(person)}><X /></Button></div>)}
           {!people.length && <p className="py-4 text-muted-foreground">Nobody yet.</p>}
         </section>
@@ -224,7 +225,7 @@ export function CourseSettings({ course }: { course: Course }) {
       <Look value={draft} onChange={change} />
       <section className="border-t border-input pt-4"><h2 className="font-medium">Letter grades</h2>
         <Toggle label="This course has letters of its own" hint="Otherwise those of the school count" checked={steps !== null} onChange={on => change({ letters: on ? [['AA', 90], ['BA', 85], ['BB', 80], ['CB', 75], ['CC', 70], ['DC', 65], ['DD', 60], ['FD', 50], ['FF', 0]].map(([letter, from]) => ({ letter: String(letter), from: Number(from) })) : null })} />
-        {steps && <div className="mt-2 flex flex-wrap gap-2">{steps.map((step, index) => <div key={index} className="flex w-[148px] items-center gap-1.5"><Input aria-label="Letter" value={step.letter} onChange={event => change({ letters: steps.map((row, at) => at === index ? { ...row, letter: event.target.value } : row) })} className="w-14 shrink-0" /><span className="text-muted-foreground">from</span><NumberInput aria-label={`Lowest percentage for ${step.letter}`} min={0} max={100} value={step.from} onChange={from => change({ letters: steps.map((row, at) => at === index ? { ...row, from: from ?? 0 } : row) })} /></div>)}</div>}
+        {steps && <div className="mt-2"><Letters steps={steps} onChange={next => change({ letters: next })} /></div>}
       </section>
       <section className="border-t border-input pt-4"><h2 className="font-medium">Use it again</h2><p className="mt-1 text-muted-foreground">Copies the weeks, files and links into another term and moves the dates. Students, answers and grades stay here.</p>
         <div className="mt-3 flex max-w-sm gap-2"><Choice label="Term" value={termId} onChange={setTermId} items={[{ value: null, label: terms.length ? 'Choose a term' : 'There is no other term' }, ...terms.map(term => ({ value: term.id as number | null, label: term.name }))]} /><Button className="md:h-9" disabled={!termId || copy.isPending} onClick={() => copy.mutate()}>Copy</Button></div></section>
