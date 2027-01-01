@@ -51,7 +51,7 @@ export function Result() {
             {item.result && item.result.rubric.length > 0 && item.result.gradedAt && (
               <ul className="mt-4 space-y-1.5">{item.result.rubric.map(line => <li key={line.id} className={cn('flex items-center gap-2.5', !line.met && 'text-muted-foreground')}><span className={cn('grid size-4 place-items-center rounded-sm', line.met ? 'bg-primary text-primary-foreground' : 'shadow-[inset_0_0_0_1.5px_var(--faint)]')}>{line.met && <Check aria-label="Met" className="size-3" />}</span>{line.label}<span className="ml-auto text-muted-foreground">{points(line.points)}</span></li>)}</ul>
             )}
-            {item.result?.comment && <div className="mt-4 rounded-lg bg-brand-soft px-4 py-3"><Prose className="text-foreground">{item.result.comment}</Prose></div>}
+            {item.result?.comment && <div className="mt-4 rounded-lg bg-muted px-4 py-3"><Prose className="text-foreground">{item.result.comment}</Prose></div>}
             {item.explanation && <details className="mt-4" open={item.result?.given != null && item.result.given < item.points}><summary className="w-fit cursor-pointer font-medium">Explanation</summary><Prose className="mt-1.5">{item.explanation}</Prose></details>}
           </section>
         ))}

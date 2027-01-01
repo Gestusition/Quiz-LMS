@@ -113,7 +113,7 @@ function Details({ id }: { id: number }) {
     <>
       <div className="mb-3 flex items-center gap-3"><Avatar name={person.name} picture={person.picture} className="size-10 text-[14px] md:size-10 md:text-[14px]" /><p className="min-w-0 text-[15px] leading-5 font-medium">{[person.title, person.name].filter(Boolean).join(' ')}</p></div>
       <Facts items={[['Number', <span key="n" className="truncate">{person.number}</span>], ['Role', roleName(person.role)], ['Email', <span key="e" className="truncate" title={person.email ?? undefined}>{person.email ?? 'None'}</span>], ['Belongs to', placeOf(person) || 'Nothing yet'], person.extraMinutes > 0 && ['Extra time', `${person.extraMinutes} minutes`], ['Seen', person.lastSeenAt ? moment(person.lastSeenAt) : 'Never']]} />
-      {person.blocks.map(block => <p key={block.id} className="mt-3 rounded-md bg-destructive/8 px-3 py-2"><span className="font-medium text-destructive">Blocked: {BLOCKS[block.kind].toLowerCase()}{block.course && `, ${block.course}`}</span><br />{block.reason}</p>)}
+      {person.blocks.map(block => <p key={block.id} className="mt-3 rounded-md bg-muted px-3 py-2"><span className="font-medium text-destructive">Blocked: {BLOCKS[block.kind].toLowerCase()}{block.course && `, ${block.course}`}</span><br />{block.reason}</p>)}
       {person.courses.length > 0 && <PanelSection title="Courses" count={person.courses.length}>{person.courses.map(course => <Link key={course.id} to={`/courses/${course.id}`} className="flex h-11 items-center gap-2 text-soft hover:text-foreground md:h-7"><CourseIcon course={course} /><span className="truncate">{course.title}</span></Link>)}</PanelSection>}
     </>
   );
@@ -162,7 +162,7 @@ export function People() {
           {data.items.map(row => {
             const on = beside && !choices.open && row.id === selected?.id;
             return (
-              <div key={row.id} className={cn('group relative mx-2 flex h-[62px] items-center gap-3 rounded-md px-3 md:h-[41px]', picked.has(row.id) ? 'bg-brand-soft' : on ? 'bg-accent/70' : 'hover:bg-muted', !row.active && 'text-muted-foreground')}>
+              <div key={row.id} className={cn('group relative mx-2 flex h-[62px] items-center gap-3 rounded-md px-3 md:h-[41px]', picked.has(row.id) ? 'bg-accent' : on ? 'bg-accent/70' : 'hover:bg-muted', !row.active && 'text-muted-foreground')}>
                 {!phone && <Tick on={picked.has(row.id)} label={`Choose ${row.name}`} onClick={() => pick(row.id)} />}
                 <Avatar name={row.name} picture={row.picture} className="md:size-5 md:text-[8.5px]" />
                 <span className="min-w-0 flex-1"><Link to={`/people/${row.id}`} onClick={event => { if (beside && !on && !event.metaKey && !event.ctrlKey) { event.preventDefault(); setChosen(row.id); } }} className="block truncate font-medium outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring">{row.name}</Link><span className="block truncate text-[13px] text-muted-foreground md:hidden">{[roleName(row.role), placeOf(row)].filter(Boolean).join(', ')}</span></span>
@@ -220,7 +220,7 @@ export function PersonPage() {
         <PersonForm key={JSON.stringify(formOf(person))} start={formOf(person)} locked busy={save.isPending} error={save.error} onSave={form => save.mutate(form)} submit="Save" />
         <section className="mt-8 border-t border-input pt-3"><h3 className="font-medium">Access</h3>
           <Toggle label="The account is open" hint="A closed account cannot sign in. Everything in it stays." checked={person.active} onChange={active => save.mutate({ active })} />
-          {person.blocks.map(block => <div key={block.id} className="mt-2 flex items-center gap-3 rounded-lg bg-destructive/8 px-3.5 py-2.5"><p className="min-w-0 flex-1"><span className="font-medium">{BLOCKS[block.kind]}{block.course ? ` in ${block.course}` : ''}</span><span className="block text-soft">{block.reason}{block.endsAt ? `, until ${moment(block.endsAt)}` : ''}</span></p><Button variant="secondary" onClick={() => lift.mutate(block.id)}>Lift</Button></div>)}
+          {person.blocks.map(block => <div key={block.id} className="mt-2 flex items-center gap-3 rounded-lg bg-muted px-3.5 py-2.5"><p className="min-w-0 flex-1"><span className="font-medium">{BLOCKS[block.kind]}{block.course ? ` in ${block.course}` : ''}</span><span className="block text-soft">{block.reason}{block.endsAt ? `, until ${moment(block.endsAt)}` : ''}</span></p><Button variant="secondary" onClick={() => lift.mutate(block.id)}>Lift</Button></div>)}
           {person.picture && <p className="mt-2 flex items-center gap-3"><Avatar name={person.name} picture={person.picture} className="size-9 md:size-9" /><span className="text-soft">This picture was added by {person.name}.</span><Button variant="ghost" className="ml-auto" onClick={() => save.mutate({ picture: null })}>Take it away</Button></p>}
           {person.role !== 'admin' && <Button variant="ghost" className="mt-1.5 -ml-2.5" onClick={() => setBlocking(true)}><Plus />Block something</Button>}
         </section>

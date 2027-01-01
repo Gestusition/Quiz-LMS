@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Toggle } from '@/components/app/controls';
 import { Field } from '@/components/app/field';
 import { Letters } from '@/components/app/letters';
+import { ModelForm } from '@/components/app/model-form';
 import { Page } from '@/components/app/page';
 import { AccountButton } from '@/components/app/shell';
 import { Failed, Loading } from '@/components/app/state';
@@ -39,6 +40,7 @@ export function SettingsPage() {
           <div className="grid gap-4 md:grid-cols-2"><Field label="Name" hint="Stands on the sign-in page." error={errors.schoolName}>{props => <Input {...props} value={form.schoolName} maxLength={120} onChange={event => setForm({ ...form, schoolName: event.target.value })} />}</Field><Field label="Time zone" hint="Lectures and days are counted in it." error={errors.timeZone}>{props => <><Input {...props} list="zones" value={form.timeZone} onChange={event => setForm({ ...form, timeZone: event.target.value })} /><datalist id="zones">{zones.map(zone => <option key={zone} value={zone} />)}</datalist></>}</Field></div>
         </Part>
         <Part title="Letter grades" text="A course can have its own in its settings."><Letters steps={form.letters} onChange={letters => setForm({ ...form, letters })} />{errors.letters && <p role="alert" className="mt-2 text-destructive">{errors.letters}</p>}</Part>
+        <Part title="Assistant" text="Helps teachers to write questions, weeks and messages. Names of students are never sent."><ModelForm owner="school" /></Part>
         <Part title="Maintenance" text="Shuts everybody out except admins, also in the middle of an exam.">
           <Toggle label="Quiz LMS is closed" checked={form.maintenance.on} onChange={on => setForm({ ...form, maintenance: { ...form.maintenance, on } })} />
           <Field label="What people read" className="mt-3">{props => <Textarea {...props} value={form.maintenance.message} maxLength={300} onChange={event => setForm({ ...form, maintenance: { ...form.maintenance, message: event.target.value } })} placeholder="We are back at 18:00." />}</Field>

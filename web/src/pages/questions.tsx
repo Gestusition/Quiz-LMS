@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Archive, Copy, Eye, FileInput, PenLine, Plus } from 'lucide-react';
+import { Archive, Copy, Eye, FileInput, MessageSquareText, PenLine, Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -16,6 +16,7 @@ import { points } from '@/components/app/work-row';
 import { letter } from '@/components/exam/answer';
 import { LEVEL, newQuestion, QUESTION_KIND, QuestionForm, QuestionPreview, type QuestionDraft } from '@/components/exam/question-form';
 import { Button } from '@/components/ui/button';
+import { useAssistant } from '@/lib/assistant';
 import { useDraft } from '@/hooks/use-draft';
 import { api, messageOf, refresh } from '@/lib/api';
 import type { Course, Question, QuestionList, Work } from '@/lib/types';
@@ -40,7 +41,7 @@ function Details({ id }: { id: number }) {
           {content.options.map((option, index) => {
             const share = total ? Math.round(100 * (question.picks[option.id] ?? 0) / total) : 0;
             const good = (rights as unknown[]).includes(option.id);
-            return <li key={option.id} className="relative flex min-h-9 items-center gap-2.5 overflow-hidden rounded-md bg-card px-3 py-1.5 shadow-[inset_0_0_0_1px_var(--input)]"><i aria-hidden className={cn('absolute inset-y-0 left-0 transition-[width] duration-500 ease-panel', good ? 'bg-ok/12' : 'bg-muted')} style={{ width: `${share}%` }} /><span className="relative w-3 text-muted-foreground">{letter(index)}</span><span className={cn('relative min-w-0 flex-1 truncate', good && 'font-medium text-ok')}><Inline>{option.text}</Inline></span>{total > 0 && <span className="relative text-muted-foreground">{share}%</span>}</li>;
+            return <li key={option.id} className="relative flex min-h-9 items-center gap-2.5 overflow-hidden rounded-md bg-card px-3 py-1.5 shadow-[inset_0_0_0_1px_var(--input)]"><i aria-hidden className={cn('absolute inset-y-0 left-0 transition-[width] duration-500 ease-panel', good ? 'bg-accent' : 'bg-muted')} style={{ width: `${share}%` }} /><span className="relative w-3 text-muted-foreground">{letter(index)}</span><span className={cn('relative min-w-0 flex-1 truncate', good && 'font-medium text-ok')}><Inline>{option.text}</Inline></span>{total > 0 && <span className="relative text-muted-foreground">{share}%</span>}</li>;
           })}
         </ul>
       )}
@@ -54,6 +55,7 @@ function Details({ id }: { id: number }) {
 }
 
 export function QuestionBank() {
+  const { setOpen, staff } = useAssistant();
   const id = Number(useParams().id);
   const navigate = useNavigate();
   const beside = usePanelOpen();
@@ -75,7 +77,7 @@ export function QuestionBank() {
   return (
     <Page
       title="Questions" back={`/courses/${id}`} place={{ courseId: id }} crumbs={[{ label: course?.title ?? '', to: `/courses/${id}`, icon: course && <CourseIcon course={course} /> }, { label: 'Questions' }]}
-      actions={<><Button variant="secondary" asChild className="max-md:hidden"><Link to={`/import?kind=questions&course=${id}`}><FileInput />Read in</Link></Button><Button asChild><Link to={`/courses/${id}/questions/new`}><Plus />Question</Link></Button></>}
+      actions={<><Button variant="secondary" asChild className="max-md:hidden"><Link to={`/import?kind=questions&course=${id}`}><FileInput />Read in</Link></Button>{staff && <Button variant="secondary" className="max-md:hidden" onClick={() => setOpen(true)}><MessageSquareText />Write with help</Button>}<Button asChild><Link to={`/courses/${id}/questions/new`}><Plus />Question</Link></Button></>}
       toolbar={<>
         <SearchBox filters={filters} />
         <FilterButton filters={filters} /><FilterChips filters={filters} className="hidden md:flex" />
@@ -94,7 +96,7 @@ export function QuestionBank() {
             const { icon: Icon, label } = QUESTION_KIND[row.kind as QuestionKind];
             const on = beside && !filters.open && row.id === selected?.id;
             return (
-              <div key={row.id} className={cn('relative mx-2 flex min-h-[62px] items-center gap-3.5 rounded-md px-3 py-2 md:grid md:min-h-[45px] md:grid-cols-[1fr_130px_60px_150px] md:gap-0', on ? 'bg-brand-soft' : 'hover:bg-muted')}>
+              <div key={row.id} className={cn('relative mx-2 flex min-h-[62px] items-center gap-3.5 rounded-md px-3 py-2 md:grid md:min-h-[45px] md:grid-cols-[1fr_130px_60px_150px] md:gap-0', on ? 'bg-accent/70' : 'hover:bg-muted')}>
                 <span className="flex min-w-0 flex-1 items-center gap-3.5 md:gap-3 md:pr-4"><Icon aria-label={label} className="size-5 shrink-0 text-muted-foreground md:size-4" />
                   <Link to={`/questions/${row.id}`} onClick={event => { if (beside && !on && !event.metaKey && !event.ctrlKey) { event.preventDefault(); setChosen(row.id); filters.setOpen(false); } }} className="line-clamp-2 min-w-0 font-medium outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring md:block md:truncate"><Inline>{row.prompt}</Inline></Link></span>
                 <span className="hidden truncate pr-3 text-soft md:block">{row.topic}</span><span className="hidden text-muted-foreground md:block">{row.quizzes || 'Never'}</span>
@@ -132,7 +134,7 @@ export function QuestionEditor({ question, topics, view }: { question: Question;
     <div className="mx-auto max-w-[740px] px-5 pt-4 pb-16 md:px-6">
       <div className="mb-4 flex min-h-7 items-center gap-3"><DraftState status={status} /></div>
       {question.answers > 0 && view === 'edit' && (
-        <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-brand-soft px-3.5 py-2.5"><span className="min-w-0 flex-1">{question.answers} {question.answers === 1 ? 'student has' : 'students have'} answered this already. They keep what they got, unless you grade them again with the new key.</span><Button variant="secondary" disabled={regrade.isPending || status.state !== 'saved'} onClick={() => regrade.mutate()}>Grade again</Button></p>
+        <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-muted px-3.5 py-2.5"><span className="min-w-0 flex-1">{question.answers} {question.answers === 1 ? 'student has' : 'students have'} answered this already. They keep what they got, unless you grade them again with the new key.</span><Button variant="secondary" disabled={regrade.isPending || status.state !== 'saved'} onClick={() => regrade.mutate()}>Grade again</Button></p>
       )}
       {view === 'edit' ? <QuestionForm courseId={question.courseId} question={draft} onChange={change} topics={topics} /> : <QuestionPreview key={JSON.stringify(draft.content)} question={tidy(draft)} />}
     </div>

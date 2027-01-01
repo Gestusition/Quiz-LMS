@@ -43,10 +43,10 @@ export class Browser {
   cookie = '';
   constructor(private readonly address = `10.0.0.${Math.ceil(Math.random() * 250)}`) {}
 
-  async send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Answer> {
+  async send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}, signal?: AbortSignal): Promise<Answer> {
     const form = body instanceof FormData;
     const response = await fetch(`${base}/api${path}`, {
-      method,
+      method, signal,
       headers: {
         'X-Forwarded-For': this.address, ...(this.cookie && { Cookie: this.cookie }),
         ...(body !== undefined && !form && { 'Content-Type': 'application/json' }), ...headers

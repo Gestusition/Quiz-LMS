@@ -2,12 +2,14 @@ import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql }
 import { Router } from 'express';
 import { z } from 'zod';
 import { questionBody } from '../../shared/questions';
+import { fold } from '../../shared/text';
 import { db } from '../db';
 import { attemptItems, attempts, courseMembers, questions, quizQuestions, work } from '../db/schema';
-import { notFound } from '../lib/errors';
+import { conflict, notFound } from '../lib/errors';
+import { round } from '../lib/grading';
 import { idParam, route, text } from '../lib/route';
 import { courseFor } from './access';
-import { like } from './people';
+import { like } from '../lib/like';
 import type { CurrentUser } from './session';
 
 const listQuery = z.object({
@@ -28,7 +30,7 @@ const usage = db.$with('usage').as(
 );
 const quizCount = sql<number>`(select count(*) from ${quizQuestions} x where x.question_id = ${questions}.id)`.mapWith(Number);
 
-const listQuestions = async (courseId: number, { q, topic, state }: z.infer<typeof listQuery>) => {
+export const listQuestions = async (courseId: number, { q, topic, state }: z.infer<typeof listQuery>) => {
   const rows = await db.with(usage).select({
     id: questions.id, topic: questions.topic, prompt: questions.prompt, kind: sql<string>`${questions.content}->>'kind'`, level: questions.level,
     points: questions.points, quizzes: quizCount, answers: sql<number>`coalesce(${usage.answers}, 0)`.mapWith(Number), right: usage.right, updatedAt: questions.updatedAt
@@ -72,6 +74,32 @@ export const questionRoutes = Router()
   .get('/courses/:id/questions', route({ params: idParam, query: listQuery }, async ({ params, query, user }) => {
     await courseFor(user, params.id, 'teach');
     return listQuestions(params.id, query);
+  }))
+  /** Several at once, such as those of the assistant. What the bank has already stays single, and a draft can take them all. */
+  .post('/courses/:id/questions/many', route({ params: idParam, body: z.object({ questions: z.array(questionBody).min(1).max(50), workId: z.number().int().nullable().default(null) }), status: 201 }, async ({ params, body, user }) => {
+    await courseFor(user, params.id, 'teach');
+    return db.transaction(async tx => {
+      const known = new Map((await tx.select({ id: questions.id, prompt: questions.prompt }).from(questions).where(and(eq(questions.courseId, params.id), isNull(questions.archivedAt)))).map(row => [fold(row.prompt), row.id]));
+      const ids: number[] = [];
+      let added = 0;
+      for (const question of body.questions) {
+        let id = known.get(fold(question.prompt));
+        if (id === undefined) { [{ id }] = await tx.insert(questions).values({ ...question, courseId: params.id, createdBy: user.id }).returning({ id: questions.id }) as [{ id: number }]; added += 1; known.set(fold(question.prompt), id); }
+        ids.push(id);
+      }
+      if (body.workId !== null) {
+        const [item] = await tx.select().from(work).where(and(eq(work.id, body.workId), eq(work.courseId, params.id), eq(work.kind, 'quiz'))).for('update');
+        if (!item) throw notFound('This quiz');
+        if ((await tx.select({ id: attempts.id }).from(attempts).where(eq(attempts.workId, item.id)).limit(1)).length) throw conflict('Students have started. The list of questions is fixed now.');
+        const there = await tx.select({ id: quizQuestions.questionId, points: quizQuestions.points, position: quizQuestions.position }).from(quizQuestions).where(eq(quizQuestions.workId, item.id));
+        const fresh = [...new Set(ids)].filter(id => !there.some(row => row.id === id));
+        const last = Math.max(0, ...there.map(row => row.position));
+        const pointsOf = new Map(ids.map((id, index) => [id, body.questions[index]!.points]));
+        if (fresh.length) await tx.insert(quizQuestions).values(fresh.map((questionId, index) => ({ workId: item.id, questionId, points: pointsOf.get(questionId)!, position: last + index + 1 })));
+        await tx.update(work).set({ points: round([...there.map(row => row.points), ...fresh.map(id => pointsOf.get(id)!)].reduce((sum, points) => sum + points, 0)) }).where(eq(work.id, item.id));
+      }
+      return { ids, added };
+    });
   }))
   .post('/courses/:id/questions', route({ params: idParam, body: questionBody, status: 201 }, async ({ params, body, user }) => {
     await courseFor(user, params.id, 'teach');

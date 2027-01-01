@@ -36,7 +36,6 @@
   --input: #dadde1;
   --ring: #1457ff;
   --brand: #1457ff;
-  --brand-soft: #eaf0ff;
   --now: #ff3428;
   --ok: #1f9254;
   --warn: #d99207;
@@ -70,7 +69,6 @@
   --input: #303037;
   --ring: #6f97ff;
   --brand: #6f97ff;
-  --brand-soft: #16233f;
   --now: #ff5a4d;
   --ok: #4cc38a;
   --warn: #f0bf3f;
@@ -109,7 +107,6 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-brand: var(--brand);
-  --color-brand-soft: var(--brand-soft);
   --color-now: var(--now);
   --color-ok: var(--ok);
   --color-warn: var(--warn);

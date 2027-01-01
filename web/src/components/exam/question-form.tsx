@@ -109,7 +109,7 @@ function TableEdit({ content, onChange }: Edit<'table'>) {
             const key = `${row}:${column.id}`;
             const own = content.blanks[key];
             return <td key={key}>{own
-              ? <button type="button" aria-label={`Blank in row ${row + 1}, column ${index + 1}`} aria-pressed={cell === key} onClick={() => setCell(key)} className={cn('h-12 w-full rounded-md bg-ok/8 px-3 text-left text-ok md:h-9', cell === key ? 'shadow-[inset_0_0_0_1.5px_var(--ok)]' : 'shadow-[inset_0_0_0_1px_var(--ok)]')}>{own.kind === 'number' ? own.value : own.accept[0] || 'Text'}</button>
+              ? <button type="button" aria-label={`Blank in row ${row + 1}, column ${index + 1}`} aria-pressed={cell === key} onClick={() => setCell(key)} className={cn('h-12 w-full rounded-md px-3 text-left font-medium md:h-9', cell === key ? 'shadow-[inset_0_0_0_1.5px_var(--ok)]' : 'shadow-[inset_0_0_0_1px_var(--ok)]')}>{own.kind === 'number' ? own.value : own.accept[0] || 'Text'}</button>
               : <Input aria-label={`Row ${row + 1}, column ${index + 1}`} value={content.given[key] ?? ''} onFocus={() => setCell(key)} onChange={event => set({ given: { ...content.given, [key]: event.target.value } })} placeholder="Given" />}</td>;
           })}</tr>)}</tbody>
         </table>

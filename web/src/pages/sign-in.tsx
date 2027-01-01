@@ -28,7 +28,7 @@ function Front({ title, text, children }: { title: string; text?: string; childr
 }
 
 const Problem = ({ error }: { error: unknown }) => error && !(error instanceof ApiError && Object.keys(error.fields).length)
-  ? <p role="alert" className="rounded-md bg-destructive/8 px-3 py-2.5 text-destructive">{messageOf(error)}</p> : null;
+  ? <p role="alert" className="text-destructive">{messageOf(error)}</p> : null;
 const fieldsOf = (error: unknown) => error instanceof ApiError ? error.fields : {};
 
 function PasswordInput(props: React.ComponentProps<typeof Input>) {

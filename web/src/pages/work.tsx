@@ -55,7 +55,7 @@ function QuizFront({ work, mine, art }: { work: Work; mine: Mine; art: Course['a
           ? <Button className="h-[54px] justify-between gap-10 px-5 text-base md:h-11 md:text-[15px]" disabled={start.isPending} onClick={() => start.mutate(work.id)}>{label}<ArrowRight className="size-4" /></Button>
           : mine.attemptId && mine.triesUsed > 0 ? <Button asChild className="h-[54px] justify-between gap-10 px-5 text-base md:h-11 md:text-[15px]"><Link to={`/attempts/${mine.attemptId}`}>See your result<ArrowRight className="size-4" /></Link></Button> : null}
         <p className="text-soft max-md:order-first">{mine.canStart ? 'Your answers are saved as you go. If the page closes, open it again and go on.' : mine.state === 'missed' ? 'This quiz is closed, and you did not take it.' : mine.state === 'soon' ? 'You can start as soon as it opens.' : ''}</p>
-        {mine.canStart && mine.triesUsed > 0 && mine.attemptId && mine.state !== 'started' && <Link to={`/attempts/${mine.attemptId}`} className="text-brand md:ml-auto">See your last result</Link>}
+        {mine.canStart && mine.triesUsed > 0 && mine.attemptId && mine.state !== 'started' && <Link to={`/attempts/${mine.attemptId}`} className="underline underline-offset-4 md:ml-auto">See your last result</Link>}
       </div>
     </div>
   );
@@ -142,7 +142,7 @@ function Worksheet({ work, mine }: { work: Work; mine: Mine }) {
                   <button
                     onClick={() => picker.current?.click()} disabled={upload.isPending}
                     onDragOver={event => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={event => { event.preventDefault(); setOver(false); choose(event.dataTransfer.files); }}
-                    className={cn('flex h-[60px] w-full items-center justify-center gap-2 rounded-lg border border-dashed border-input text-muted-foreground transition-colors outline-none hover:border-faint hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring', over && 'border-brand bg-brand-soft text-brand')}
+                    className={cn('flex h-[60px] w-full items-center justify-center gap-2 rounded-lg border border-dashed border-input text-muted-foreground transition-colors outline-none hover:border-faint hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring', over && 'border-foreground bg-accent text-brand')}
                   ><Paperclip className="size-4" />{upload.isPending ? 'Uploading' : phone ? 'Add a file' : 'Drop files here, or choose them'}</button>
                 </li>
               )}

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Download, Timer } from 'lucide-react';
+import { Download, MessageSquareText, Timer } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -15,6 +15,7 @@ import { points } from '@/components/app/work-row';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { api, messageOf, refresh } from '@/lib/api';
+import { useAssistant } from '@/lib/assistant';
 import { downloadCsv } from '@/lib/csv';
 import { clock, left, moment } from '@/lib/time';
 import type { Live, Picked, Results, Work } from '@/lib/types';
@@ -57,7 +58,7 @@ function PersonRow({ person, total, ring, now }: { person: Person; total: number
   const aside = person.state === 'writing' ? person.endsAt ? `${left(person.endsAt, Date.parse(now))} left` : 'No limit' : lost ? `${left(now, Date.parse(person.lastSeenAt!))} ago, answers saved` : person.state === 'handed_in' ? clock(person.submittedAt!) : '';
   const name = person.attemptId && person.state === 'handed_in' ? <Link to={`/attempts/${person.attemptId}`} className="outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring">{person.name}</Link> : person.name;
   return (
-    <div className={cn('relative mx-2 flex h-[62px] items-center gap-3 rounded-md px-3 md:h-[37px]', lost ? 'bg-now/6' : person.state === 'handed_in' && 'hover:bg-muted')}>
+    <div className={cn('relative mx-2 flex h-[62px] items-center gap-3 rounded-md px-3 md:h-[37px]', person.state === 'handed_in' && 'hover:bg-muted')}>
       <Ring state={ring} className="max-md:hidden" /><Avatar name={person.name} picture={person.picture} className="md:size-5 md:text-[8.5px]" />
       <div className="min-w-0 flex-1 md:flex md:items-center md:gap-3"><p className="flex md:w-[150px] md:shrink-0"><span className="truncate font-medium">{name}</span><span className={cn('ml-auto pl-2 text-[13px] whitespace-nowrap md:hidden', lost ? 'text-destructive' : 'text-muted-foreground')}>{aside}</span></p>
         {person.state !== 'not_started' && <div role="img" aria-label={`${person.answered} of ${total} answered`} className="flex gap-[3px] max-md:mt-2 md:max-w-[300px] md:flex-1">{Array.from({ length: total }, (_, index) => <i key={index} className={cn('h-1.5 flex-1 rounded-[2px] transition-colors duration-500 md:h-2.5', index < person.answered ? lost ? 'bg-now/70' : person.state === 'handed_in' ? 'bg-thumb' : 'bg-foreground' : 'bg-accent')} />)}</div>}
@@ -80,7 +81,7 @@ export function LivePage() {
   const first = of('handed_in').sort((a, b) => a.submittedAt!.localeCompare(b.submittedAt!))[0];
   return (
     <Page
-      {...frameOf(work, 'Progress')} title={work.title} note={writing > 0 ? <span className="inline-flex items-center gap-1.5 font-medium text-brand"><i className="size-1.5 animate-pulse rounded-full bg-brand motion-reduce:animate-none" />Live</span> : undefined}
+      {...frameOf(work, 'Progress')} title={work.title} note={writing > 0 ? <span className="inline-flex items-center gap-1.5 "><i className="size-1.5 animate-pulse rounded-full bg-now motion-reduce:animate-none" />Live</span> : undefined}
       actions={!closed || writing ? <Button variant="secondary" onClick={() => setGiving(true)}><Timer />More time</Button> : undefined}
       toolbar={<><Tabs id={id} at="live" /><span className="ml-auto hidden text-muted-foreground md:block">You see progress, not answers</span></>}
       panel={{
@@ -103,6 +104,7 @@ export function LivePage() {
 }
 
 export function ResultsPage() {
+  const { ask, staff } = useAssistant();
   const id = Number(useParams().id);
   const [view, setView] = useState<'questions' | 'students'>('questions');
   const { data: work, error } = useQuery<Work>({ queryKey: [`/work/${id}`] });
@@ -126,13 +128,13 @@ export function ResultsPage() {
   return (
     <Page
       {...frameOf(work, 'Results')} title={work.title} note={<span className="md:hidden">{best.length} handed in</span>}
-      actions={<><Button variant="secondary" className="max-md:hidden" disabled={!results.attempts.length} onClick={save}><Download />Export</Button>{results.results === 'by_hand' && <Button variant={out ? 'secondary' : 'default'} disabled={release.isPending || (!out && !best.length)} onClick={() => release.mutate(!out)}>{out ? 'Take back' : 'Give out'}</Button>}</>}
+      actions={<>{staff && best.length > 2 && <Button variant="ghost" className="max-md:hidden" onClick={() => ask('What did the class find hard in this quiz, and what should I go through again?')}><MessageSquareText />Explain</Button>}<Button variant="secondary" className="max-md:hidden" disabled={!results.attempts.length} onClick={save}><Download />Export</Button>{results.results === 'by_hand' && <Button variant={out ? 'secondary' : 'default'} disabled={release.isPending || (!out && !best.length)} onClick={() => release.mutate(!out)}>{out ? 'Take back' : 'Give out'}</Button>}</>}
       toolbar={<><Tabs id={id} at="results" /><span className="ml-auto hidden text-muted-foreground md:block">{best.length} handed in{waiting > 0 && `, ${waiting} ${waiting === 1 ? 'answer' : 'answers'} to grade`}</span></>}
       panel={{
         title: 'Summary', content: (
           <>
             <Facts items={[['Average', mean === null ? 'None yet' : `${points(mean)} of ${points(work.points)}`], median !== null && ['Middle', points(median)], sorted.length > 0 && ['Highest', points(sorted.at(-1)!)], sorted.length > 0 && ['Lowest', points(sorted[0]!)], ['Students', out ? 'See their results' : results.results === 'after_close' ? 'See them when it closes' : 'See nothing yet']]} />
-            {waiting > 0 && <PanelSection title="Waits for points" count={waiting}>{results.questions.filter(question => question.waiting > 0).map(question => <Link key={question.questionId} to={`/grade/${id}?question=${question.questionId}`} className="flex min-h-11 items-center gap-2 py-1 text-soft hover:text-foreground md:min-h-8"><span className="line-clamp-2"><Inline>{question.prompt}</Inline></span><span className="ml-auto font-medium text-brand">{question.waiting}</span></Link>)}</PanelSection>}
+            {waiting > 0 && <PanelSection title="Waits for points" count={waiting}>{results.questions.filter(question => question.waiting > 0).map(question => <Link key={question.questionId} to={`/grade/${id}?question=${question.questionId}`} className="flex min-h-11 items-center gap-2 py-1 text-soft hover:text-foreground md:min-h-8"><span className="line-clamp-2"><Inline>{question.prompt}</Inline></span><span className="ml-auto font-medium">{question.waiting}</span></Link>)}</PanelSection>}
             {hard.length > 0 && <PanelSection title="Talk about in class" count={hard.length}>{hard.map(question => <Link key={question.questionId} to={`/questions/${question.questionId}`} className="block py-1.5 text-soft hover:text-foreground"><Inline>{question.prompt}</Inline><span className="mt-0.5 block text-destructive">{question.right}% of the points{question.empty > 0 && `, ${question.empty} left it empty`}</span></Link>)}</PanelSection>}
           </>
         )

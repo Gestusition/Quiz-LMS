@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -8,6 +8,7 @@ import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { idParam, moment, required, route } from '../lib/route';
 import { courseFor } from './access';
 import { record } from './activity';
+import { like } from '../lib/like';
 import { refuseBlocked, type CurrentUser } from './session';
 
 const person = alias(users, 'person');
@@ -64,6 +65,13 @@ async function listThreads(user: CurrentUser, { courseId, show, before }: z.infe
   return { items: rows.slice(0, size), more: rows.length > size };
 }
 export type Inbox = Awaited<ReturnType<typeof listThreads>>;
+
+/** For the search. Words in any message of a thread count. */
+export const findThreads = (user: CurrentUser, q: string, limit: number) => db.select({ id: threads.id, title: threads.title, course: courses.title, lastAt: threads.lastAt }).from(threads)
+  .leftJoin(courses, eq(courses.id, threads.courseId))
+  .leftJoin(me, and(eq(me.courseId, threads.courseId), eq(me.userId, user.id), isNull(me.leftAt)))
+  .where(and(readable(user), or(ilike(threads.title, like(q)), sql`exists (select 1 from ${posts} p where p.thread_id = ${threads.id} and p.deleted_at is null and p.body ilike ${like(q)})`)))
+  .orderBy(desc(threads.lastAt)).limit(limit);
 
 async function threadFor(user: CurrentUser, id: number) {
   const [thread] = await all(db, user).where(and(eq(threads.id, id), readable(user)));

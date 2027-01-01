@@ -6,6 +6,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { useMedia, usePhone } from '@/hooks/use-media';
 import { useStored } from '@/hooks/use-stored';
+import { useAssistantBeside } from '@/lib/assistant';
 import { cn } from '@/lib/utils';
 
 /** Which course and week the page is about, so that the menu can open that course. */
@@ -40,17 +41,27 @@ interface PageProps {
   children: React.ReactNode;
 }
 
+/** The assistant takes the place of the details, unless the screen has room for both. */
+function useBeside() {
+  const wide = useMedia('(min-width: 1700px)');
+  return Boolean(useAssistantBeside()?.open) && !wide;
+}
+
 /** Whether the details stand next to the page. On a narrow screen they open in a sheet instead. */
 export function usePanelOpen() {
   const narrow = useMedia('(max-width: 1023px)');
   const [wanted] = useStored<boolean>('panel', true);
-  return wanted && !narrow;
+  const beside = useBeside();
+  return wanted && !narrow && !beside;
 }
 
 export function Page({ title, crumbs, back, note, actions, toolbar, panel, dock, place, plain, children }: PageProps) {
   const phone = usePhone();
   const narrow = useMedia('(max-width: 1023px)');
-  const [wanted, setWanted] = useStored<boolean>('panel', true);
+  const [stored, setWanted] = useStored<boolean>('panel', true);
+  const beside = useBeside();
+  const assistant = useAssistantBeside();
+  const wanted = stored && !beside;
   const [sheet, setSheet] = useState(false);
   const setPlace = useContext(PlaceContext);
   const hideTabs = useContext(TabsContext);
@@ -62,7 +73,7 @@ export function Page({ title, crumbs, back, note, actions, toolbar, panel, dock,
   const close = panel?.close;
   const open = Boolean(panel) && !narrow && (wanted || Boolean(close));
   const panelButton = panel && !close && (narrow || !wanted) && (
-    <Button variant="ghost" size="icon" aria-label={`Show ${panel.title.toLowerCase()}`} onClick={() => narrow ? setSheet(true) : setWanted(true)}>{phone ? <Info /> : <PanelRight />}</Button>
+    <Button variant="ghost" size="icon" aria-label={`Show ${panel.title.toLowerCase()}`} onClick={() => { if (narrow) setSheet(true); else { setWanted(true); if (beside) assistant?.setOpen(false); } }}>{phone ? <Info /> : <PanelRight />}</Button>
   );
   const body = plain ? children : <ScrollArea className="min-h-0 flex-1">{children}</ScrollArea>;
 
