@@ -117,8 +117,7 @@ bun run test:server       # every test file makes a database of its own and remo
 bun run web:test
 ```
 
-Students and teachers can use all of it already. The pages for admins, messages, import and the AI
-assistant come next.
+Students, teachers and admins can use all of it already. The AI assistant comes next.
 
 ## Prerequisites
 

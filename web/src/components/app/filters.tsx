@@ -1,8 +1,9 @@
-import { Check, ListFilter, X } from 'lucide-react';
+import { Check, ListFilter, Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { fold } from '../../../../shared/text';
 import { cn } from '@/lib/utils';
 
 export interface FilterGroup<T> {
@@ -13,11 +14,10 @@ export interface FilterGroup<T> {
   items: { value: string; label: string; icon?: React.ReactNode }[];
 }
 
-/**
- * Filters a list that is already here. The choices live in the address, so that going back and sending a link keep them.
- * Inside a group one match is enough, and every group has to match. Each number says how many rows a click would show.
- */
-export function useFilters<T>(rows: T[] | undefined, groups: FilterGroup<T>[], search: (row: T) => string) {
+type Choosable = Pick<FilterGroup<never>, 'key' | 'label' | 'items'>;
+
+/** What somebody has chosen. It lives in the address, so that going back and sending a link keep it. */
+export function useChoices<G extends Choosable>(groups: G[]) {
   const [params, setParams] = useSearchParams();
   const [open, setOpen] = useState(false);
   const query = params.get('q') ?? '';
@@ -26,22 +26,11 @@ export function useFilters<T>(rows: T[] | undefined, groups: FilterGroup<T>[], s
   const write = useCallback((key: string, value: string) => setParams(old => {
     const next = new URLSearchParams(old);
     if (value) next.set(key, value); else next.delete(key);
+    next.delete('page');
     return next;
   }, { replace: true }), [setParams]);
   const toggle = (key: string, value: string) => { const now = chosen[key]!; write(key, (now.includes(value) ? now.filter(other => other !== value) : [...now, value]).join('~')); };
-  const clear = () => setParams(old => { const next = new URLSearchParams(old); for (const { key } of groups) next.delete(key); next.delete('q'); return next; }, { replace: true });
-
-  const result = useMemo(() => {
-    const words = query.toLocaleLowerCase('tr').split(/\s+/).filter(Boolean);
-    const found = (rows ?? []).filter(row => { const text = words.length ? search(row).toLocaleLowerCase('tr') : ''; return words.every(word => text.includes(word)); });
-    const fits = (row: T, group: FilterGroup<T>, values: string[]) => !values.length || [group.of(row)].flat().some(value => values.includes(value));
-    const counts: Record<string, number> = {};
-    for (const group of groups) {
-      const others = found.filter(row => groups.every(other => other === group || fits(row, other, chosen[other.key]!)));
-      for (const { value } of group.items) counts[`${group.key}:${value}`] = others.filter(row => [group.of(row)].flat().includes(value)).length;
-    }
-    return { shown: found.filter(row => groups.every(group => fits(row, group, chosen[group.key]!))), counts };
-  }, [rows, query, groups, chosen, search]);
+  const clear = () => setParams(old => { const next = new URLSearchParams(old); for (const { key } of groups) next.delete(key); next.delete('q'); next.delete('page'); return next; }, { replace: true });
 
   // F opens the filters, as long as nobody is writing.
   useEffect(() => {
@@ -56,9 +45,37 @@ export function useFilters<T>(rows: T[] | undefined, groups: FilterGroup<T>[], s
   }, []);
 
   const active = groups.flatMap(group => chosen[group.key]!.map(value => ({ key: group.key, value, label: group.items.find(item => item.value === value)?.label ?? value })));
-  return { ...result, groups, chosen, query, setQuery: (text: string) => write('q', text), toggle, clear, active, open, setOpen };
+  return { groups, chosen, query, setQuery: (text: string) => write('q', text), toggle, clear, active, open, setOpen };
 }
-type Filters = Omit<ReturnType<typeof useFilters>, 'shown' | 'groups'> & { shown: unknown[]; groups: Pick<FilterGroup<unknown>, 'key' | 'label' | 'items'>[] };
+
+/**
+ * Filters a list that is already here. Inside a group one match is enough, and every group has to match.
+ * Each number says how many rows a click would show.
+ */
+export function useFilters<T>(rows: T[] | undefined, groups: FilterGroup<T>[], search: (row: T) => string) {
+  const choices = useChoices(groups);
+  const { query, chosen } = choices;
+  const result = useMemo(() => {
+    const words = fold(query).split(/\s+/).filter(Boolean);
+    const found = (rows ?? []).filter(row => { const text = words.length ? fold(search(row)) : ''; return words.every(word => text.includes(word)); });
+    const fits = (row: T, group: FilterGroup<T>, values: string[]) => !values.length || [group.of(row)].flat().some(value => values.includes(value));
+    const counts: Record<string, number> = {};
+    for (const group of groups) {
+      const others = found.filter(row => groups.every(other => other === group || fits(row, other, chosen[other.key]!)));
+      for (const { value } of group.items) counts[`${group.key}:${value}`] = others.filter(row => [group.of(row)].flat().includes(value)).length;
+    }
+    const shown = found.filter(row => groups.every(group => fits(row, group, chosen[group.key]!)));
+    return { shown, total: shown.length, counts };
+  }, [rows, query, groups, chosen, search]);
+  return { ...choices, ...result };
+}
+type Filters = Omit<ReturnType<typeof useChoices>, 'groups'> & { groups: Choosable[]; counts: Record<string, number>; total: number };
+
+export const SearchBox = ({ filters, label = 'Search' }: { filters: Pick<Filters, 'query' | 'setQuery'>; label?: string }) => (
+  <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md bg-card px-3 text-muted-foreground shadow-[inset_0_0_0_1px_var(--input)] focus-within:shadow-[inset_0_0_0_1.5px_var(--foreground)] md:h-7 md:max-w-64 md:bg-muted md:px-2.5 md:shadow-none">
+    <Search aria-hidden className="size-4 shrink-0 md:size-3.5" /><input type="search" aria-label={label} placeholder={label} value={filters.query} onChange={event => filters.setQuery(event.target.value)} className="w-full min-w-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground max-md:text-base [&::-webkit-search-cancel-button]:hidden" />
+  </label>
+);
 
 export const FilterButton = ({ filters }: { filters: Filters }) => (
   <Button variant={filters.open ? 'secondary' : 'ghost'} aria-expanded={filters.open} onClick={() => filters.setOpen(!filters.open)} title="F">
@@ -107,5 +124,5 @@ export function FilterPanel({ filters }: { filters: Filters }) {
 }
 
 export const FilterFooter = ({ filters, what }: { filters: Filters; what: string }) => (
-  <div className="flex items-center gap-2"><span aria-live="polite" className="text-muted-foreground">{filters.shown.length} {what}</span><Button variant="secondary" className="ml-auto" disabled={!filters.active.length && !filters.query} onClick={filters.clear}>Clear</Button></div>
+  <div className="flex items-center gap-2"><span aria-live="polite" className="text-muted-foreground">{filters.total} {what}</span><Button variant="secondary" className="ml-auto" disabled={!filters.active.length && !filters.query} onClick={filters.clear}>Clear</Button></div>
 );

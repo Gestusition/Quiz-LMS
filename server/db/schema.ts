@@ -22,13 +22,14 @@ const lower = (column: AnyPgColumn) => sql`lower(${column})`;
 
 export const roleEnum = pgEnum('role', ['student', 'teacher', 'admin']);
 export const memberRoleEnum = pgEnum('member_role', ['student', 'teacher']);
-export const blockKindEnum = pgEnum('block_kind', ['account', 'course']);
+export const blockKindEnum = pgEnum('block_kind', ['account', 'course', 'quizzes', 'worksheets', 'messages']);
 export const meetingKindEnum = pgEnum('meeting_kind', ['lecture', 'lab']);
 export const materialKindEnum = pgEnum('material_kind', ['file', 'link']);
 export const workKindEnum = pgEnum('work_kind', ['quiz', 'worksheet', 'reading']);
 export const levelEnum = pgEnum('question_level', ['easy', 'medium', 'hard']);
 export const resultsEnum = pgEnum('results_when', ['at_once', 'after_close', 'by_hand']);
 export const presenceEnum = pgEnum('presence_status', ['present', 'late', 'excused', 'absent']);
+export const threadKindEnum = pgEnum('thread_kind', ['news', 'question', 'help']);
 export const artEnum = pgEnum('course_art', ['roots', 'surface', 'tree', 'tables']);
 
 /* School */
@@ -129,7 +130,8 @@ export const blocks = pgTable('blocks', {
   liftedAt: at()
 }, t => [
   index('blocks_user').on(t.userId),
-  check('blocks_course', sql`(${t.kind} = 'course') = (${t.courseId} is not null)`)
+  // Quizzes, worksheets and messages can be blocked in one course or, without a course, everywhere.
+  check('blocks_course', sql`case ${t.kind} when 'account' then ${t.courseId} is null when 'course' then ${t.courseId} is not null else true end`)
 ]);
 
 /* Courses */
@@ -427,6 +429,43 @@ export const presence = pgTable('presence', {
   bySelf: boolean().notNull().default(false),
   markedAt: created()
 }, t => [primaryKey({ columns: [t.sessionId, t.userId] }), index('presence_user').on(t.userId)]);
+
+/* Messages */
+
+export const threads = pgTable('threads', {
+  id: id(),
+  /** News come from teachers or the school, questions from anybody in a course, and help from people who cannot sign in. */
+  kind: threadKindEnum().notNull(),
+  /** News without a course are for the whole school. */
+  courseId: integer().references(() => courses.id, { onDelete: 'cascade' }),
+  title: text().notNull(),
+  /** Set when only this person and the teachers can read it. */
+  personId: integer().references(() => users.id, { onDelete: 'cascade' }),
+  open: boolean().notNull().default(true),
+  archivedAt: at(),
+  createdBy: integer().references(() => users.id, { onDelete: 'set null' }),
+  createdAt: created(),
+  lastAt: created()
+}, t => [
+  index('threads_course').on(t.courseId, t.lastAt), index('threads_last').on(t.lastAt), index('threads_person').on(t.personId),
+  check('threads_place', sql`case ${t.kind} when 'question' then ${t.courseId} is not null when 'help' then ${t.courseId} is null and ${t.personId} is not null else true end`)
+]);
+
+export const posts = pgTable('posts', {
+  id: id(),
+  threadId: integer().notNull().references(() => threads.id, { onDelete: 'cascade' }),
+  authorId: integer().references(() => users.id, { onDelete: 'set null' }),
+  body: text().notNull(),
+  createdAt: created(),
+  editedAt: at(),
+  deletedAt: at()
+}, t => [index('posts_thread').on(t.threadId, t.id)]);
+
+export const threadReads = pgTable('thread_reads', {
+  threadId: integer().notNull().references(() => threads.id, { onDelete: 'cascade' }),
+  userId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
+  readAt: created()
+}, t => [primaryKey({ columns: [t.threadId, t.userId] })]);
 
 /* System */
 

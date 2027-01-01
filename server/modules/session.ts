@@ -42,6 +42,16 @@ export const activeBlock = (userId: number, kind: 'account' | 'course', courseId
   courseId === undefined ? undefined : eq(blocks.courseId, courseId)
 );
 
+/** Stops somebody who is blocked from one kind of work, in this course or everywhere. */
+export async function refuseBlocked(conn: Conn, userId: number, kind: 'quizzes' | 'worksheets' | 'messages', courseId: number | null) {
+  const [block] = await conn.select({ reason: blocks.reason }).from(blocks).where(and(
+    eq(blocks.userId, userId), eq(blocks.kind, kind), isNull(blocks.liftedAt), or(isNull(blocks.endsAt), gt(blocks.endsAt, new Date())),
+    courseId === null ? isNull(blocks.courseId) : or(isNull(blocks.courseId), eq(blocks.courseId, courseId))
+  )).limit(1);
+  const what = { quizzes: 'start quizzes', worksheets: 'hand in worksheets', messages: 'write messages' }[kind];
+  if (block) throw new AppError(403, 'blocked', `You cannot ${what} right now: ${block.reason}`);
+}
+
 /** Explains why somebody may not come in right now, or returns null. */
 export async function shutOut(user: { id: number; role: string; active: boolean }) {
   if (!user.active) return new AppError(403, 'inactive', 'This account is closed. Ask your administrator.');

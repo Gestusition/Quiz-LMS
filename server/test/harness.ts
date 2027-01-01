@@ -10,6 +10,9 @@ import { db, migrateDb, pool } from '../db';
 import { courseMembers, courses, terms, users } from '../db/schema';
 import { hashSecret } from '../lib/password';
 
+// A test that reads the database before this file would write into the one of the developer.
+if (!config.databaseUrl.endsWith(databaseName)) throw new Error('Import the harness before anything from the server.');
+
 const onServer = async (statement: string) => {
   const client = new Client({ connectionString: adminUrl });
   await client.connect();

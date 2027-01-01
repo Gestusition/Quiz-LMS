@@ -9,7 +9,7 @@ import { attemptItems, attempts, courseMembers, extraTime, questions, quizQuesti
 import { AppError, conflict, forbidden, notFound } from '../lib/errors';
 import { grade, round, shuffled } from '../lib/grading';
 import { idParam, route } from '../lib/route';
-import type { CurrentUser } from './session';
+import { refuseBlocked, type CurrentUser } from './session';
 import { workFor } from './work';
 
 /** An answer that was typed in time may still be on its way for this long. */
@@ -96,6 +96,7 @@ async function start(user: CurrentUser, workId: number, req: Request) {
       .where(and(eq(attempts.workId, workId), eq(attempts.userId, user.id)));
     const open = old.find(attempt => !attempt.submittedAt);
     if (open) return { id: open.id };
+    await refuseBlocked(tx, user.id, 'quizzes', item.courseId);
 
     const now = new Date();
     const extra = await extraFor(tx, workId, user.id);

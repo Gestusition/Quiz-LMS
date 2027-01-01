@@ -25,7 +25,7 @@
     "test:ai": "bunx --bun vitest run --config frontend/ai-assistant/vitest.config.ts",
     "verify:ai": "bun run typecheck:ai && bun run test:ai && bun run build:ai",
     "test": "bun test tests --parallel",
-    "test:server": "bun test ./server --parallel",
+    "test:server": "bun test ./server ./shared --parallel",
     "test:api-docs": "bun test tests/swaggerCoverage.test.js",
     "coverage": "bun test tests --coverage --isolate"
   },

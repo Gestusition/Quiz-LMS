@@ -7,12 +7,15 @@ import { AppError, errorHandler, forbidden } from './lib/errors';
 import { activityRoutes } from './modules/activity';
 import { authRoutes } from './modules/auth';
 import { attendanceRoutes } from './modules/attendance';
+import { importRoutes } from './modules/import';
+import { inboxRoutes } from './modules/inbox';
 import { attemptRoutes } from './modules/attempts';
 import { courseRoutes } from './modules/courses';
 import { fileRoutes } from './modules/files';
 import { gradeRoutes } from './modules/grades';
 import { gradingRoutes } from './modules/grading';
 import { myRoutes } from './modules/my';
+import { overviewRoutes } from './modules/overview';
 import { peopleRoutes, pickerRoutes } from './modules/people';
 import { questionRoutes } from './modules/questions';
 import { schoolRoutes } from './modules/school';
@@ -65,7 +68,7 @@ export function createApp() {
     })
     .use(sameOrigin, express.json({ limit: '2mb' }), loadUser)
     .use(authRoutes, settingsRoutes, activityRoutes, peopleRoutes, pickerRoutes, schoolRoutes, courseRoutes, fileRoutes)
-    .use(questionRoutes, workRoutes, attemptRoutes, submissionRoutes, gradingRoutes, gradeRoutes, myRoutes, attendanceRoutes)
+    .use(questionRoutes, workRoutes, attemptRoutes, submissionRoutes, gradingRoutes, gradeRoutes, myRoutes, attendanceRoutes, inboxRoutes, importRoutes, overviewRoutes)
     .use(() => { throw new AppError(404, 'not_found', 'This address does not exist.'); });
 
   return express()

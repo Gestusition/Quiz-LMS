@@ -47,13 +47,28 @@ const Submit = ({ children, busy }: { children: React.ReactNode; busy: boolean }
 
 export function SignIn() {
   const [withCode, setWithCode] = useState(false);
-  const [form, setForm] = useState({ login: '', password: '', code: '' });
+  const ask = useMutation({ mutationFn: () => api.post('/auth/help', { login: form.login, note: form.note }) });
+  const [asking, setAsking] = useState(false);
+  const [form, setForm] = useState({ login: '', password: '', code: '', note: '' });
   const sign = useMutation({
     mutationFn: () => withCode ? api.post('/auth/code', { login: form.login, code: form.code }) : api.post('/auth/sign-in', { login: form.login, password: form.password }),
     onSuccess: restart
   });
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
   const change = () => { setWithCode(!withCode); sign.reset(); };
+  if (asking) return (
+    <Front title="Ask for a code" text={ask.isSuccess ? undefined : 'An administrator sees your message and gives you a code.'}>
+      {ask.isSuccess ? <><p role="status">If this account exists, an administrator has your message now. They hand the code over in person or through the school.</p><Button size="lg" className="mt-5 w-full md:h-10" onClick={() => { setAsking(false); setWithCode(true); }}>I have a code</Button></> : (
+        <form className="space-y-4" onSubmit={event => { event.preventDefault(); ask.mutate(); }}>
+          <Field label="Student number or email">{props => <Input {...props} value={form.login} onChange={set('login')} autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />}</Field>
+          <Field label="Message" hint="Say where they can reach you. You may leave it empty.">{props => <Input {...props} value={form.note} onChange={set('note')} maxLength={500} />}</Field>
+          <Problem error={ask.error} />
+          <Submit busy={ask.isPending}>Send</Submit>
+          <Button type="button" variant="ghost" className="w-full" onClick={() => setAsking(false)}>Back</Button>
+        </form>
+      )}
+    </Front>
+  );
   return (
     <Front title={withCode ? 'Enter your code' : 'Sign in'} text={withCode ? 'Your administrator gives you a code that works once. Then you choose a new password.' : undefined}>
       <form className="space-y-4" onSubmit={event => { event.preventDefault(); sign.mutate(); }}>
@@ -64,6 +79,7 @@ export function SignIn() {
         <Problem error={sign.error} />
         <Submit busy={sign.isPending}>Sign in</Submit>
         <Button type="button" variant="ghost" className="w-full" onClick={change}>{withCode ? 'Sign in with a password' : 'Forgot your password, or never had one?'}</Button>
+        {withCode && <Button type="button" variant="ghost" className="w-full" onClick={() => { ask.reset(); setAsking(true); }}>I have no code yet</Button>}
       </form>
     </Front>
   );

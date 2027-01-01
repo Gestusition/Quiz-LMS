@@ -6,11 +6,12 @@ import { sessions, signInCodes, users } from '../db/schema';
 import { AppError, conflict } from '../lib/errors';
 import { FailureLimiter } from '../lib/limiter';
 import { checkPassword, hashSecret, verifySecret } from '../lib/password';
-import { route, required } from '../lib/route';
+import { route, required, text } from '../lib/route';
 import { cleanCode, newCode } from '../lib/tokens';
 import { record } from './activity';
 import { number } from './people';
 import { endSession, shutOut, startSession } from './session';
+import { askForHelp } from './inbox';
 import { getSettings } from './settings';
 
 const WINDOW = 15 * 60_000;
@@ -19,6 +20,7 @@ const WINDOW = 15 * 60_000;
 const perPair = new FailureLimiter(10, WINDOW);
 const perAccount = new FailureLimiter(60, WINDOW);
 const perAddress = new FailureLimiter(200, WINDOW);
+const perHelp = new FailureLimiter(20, WINDOW);
 
 /** Typed in once by the person who installs Quiz LMS. Printed when the server starts without any account. */
 export const setupKey = newCode(12);
@@ -101,6 +103,15 @@ export const authRoutes = Router()
         await record(tx, user.id, 'chose a new password', 'person', user.id);
       });
     }))
+
+  /** Always gives the same answer, so that nobody can find out which accounts exist. */
+  .post('/auth/help', route({ access: 'public', body: login.extend({ note: text(500).default('') }) }, async ({ body, req }) => {
+    const address = `help ${req.ip ?? ''}`;
+    perHelp.check(address);
+    perHelp.fail(address);
+    const person = await findByLogin(body.login);
+    if (person?.active) await askForHelp(person, body.note);
+  }))
 
   .post('/auth/sign-out', route({ access: 'public' }, ({ req, res }) => endSession(req, res)))
 

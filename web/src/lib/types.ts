@@ -4,6 +4,11 @@ import type { Course as C, CourseList as CL, Week as W } from '../../../server/m
 import type { CalendarPage as CP, MyWork as MW } from '../../../server/modules/my';
 import type { CurrentUser } from '../../../server/modules/session';
 import type { Work as WK, WorkItem as WI, WorkState } from '../../../server/modules/work';
+import type { ActivityPage as AP } from '../../../server/modules/activity';
+import type { Inbox as IN, Thread as TH } from '../../../server/modules/inbox';
+import type { Overview as OV } from '../../../server/modules/overview';
+import type { PeoplePage as PP, Person as PE, SignInCodes as SI } from '../../../server/modules/people';
+import type { Settings as ST } from '../../../server/modules/settings';
 import type { Attendance as AT } from '../../../server/modules/attendance';
 import type { Live as LV } from '../../../server/modules/attempts';
 import type { Gradebook as GB } from '../../../server/modules/grades';
@@ -40,3 +45,15 @@ export type School = Json<SC>;
 export type TeacherWork = Json<TW>;
 export interface Picked { id: number; name: string; number: string; role: string }
 export type Attendance = Json<AT>;
+export type ActivityPage = Json<AP>;
+export type Inbox = Json<IN>;
+export type Thread = Json<TH>;
+export type Overview = Json<OV>;
+export type PeoplePage = Json<PP>;
+export type Person = Json<PE>;
+export type SignInCodes = Json<SI>;
+export type Settings = Json<ST>;
+export interface Me {
+  name: string; title: string; number: string; email: string | null; role: User['role']; department: string | null; year: number | null; section: string | null; extraMinutes: number;
+  devices: { id: number; device: string; createdAt: string; lastSeenAt: string; here: boolean }[];
+}
