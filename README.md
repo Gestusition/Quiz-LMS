@@ -90,12 +90,13 @@ never sent. [How to use it](AI-Assistant.md).
 
 | | |
 |---|---|
+| ![The courses of a student](docs/courses.webp) | ![The grades of a student in one course](docs/grades.webp) |
 | ![A course with its weeks](docs/course.webp) | ![An exam in the dark](docs/exam-dark.webp) |
 | ![A quiz while the class writes it](docs/live.webp) | ![The results of a quiz](docs/results.webp) |
 | ![Grading one question for everybody](docs/grading.webp) | ![The question bank with its filter](docs/filter.webp) |
 | ![The assistant shows three questions](docs/assistant.webp) | ![The overview of an admin](docs/overview.webp) |
 
-![On a phone: the work of a student, a course, and an exam](docs/phone.webp)
+![On a phone: the work of a student, the courses, and an exam](docs/phone.webp)
 
 ## Start it
 

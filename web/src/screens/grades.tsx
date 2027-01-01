@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@/lib/router';
-import { CourseIcon } from '@/components/app/glyphs';
+import { CourseTile } from '@/components/app/course-card';
 import { Page } from '@/components/app/page';
 import { AccountButton } from '@/components/app/shell';
 import { Empty, Failed, Loading } from '@/components/app/state';
@@ -60,7 +60,7 @@ export function Grades() {
                     to={`/courses/${row.id}?tab=grades`}
                     className="-mx-3 flex h-[68px] items-center gap-3.5 rounded-md px-3 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:h-14"
                   >
-                    <CourseIcon course={row} className="size-5" />
+                    <CourseTile course={row} className="size-10 rounded-[10px]" />
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{row.title}</span>
                       <span className="text-[13px] text-muted-foreground md:text-xs">

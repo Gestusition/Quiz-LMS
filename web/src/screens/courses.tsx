@@ -4,7 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { ChevronDown, Library, Plus, Star } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from '@/lib/router';
-import { DotArt } from '@/components/app/dot-art';
+import { CourseArt, CourseCard, CourseTile } from '@/components/app/course-card';
 import { Pills } from '@/components/app/field';
 import { Avatar, CourseIcon, Ring } from '@/components/app/glyphs';
 import { Page } from '@/components/app/page';
@@ -17,7 +17,6 @@ import { api, client, refresh } from '@/lib/api';
 import { whenOf, type When } from '@/lib/terms';
 import { due, fullDay, readDay, shortDay, span, writeDay } from '@/lib/time';
 import type { Course, CourseList, SharedWithMe, WorkItem } from '@/lib/types';
-import { pictureUrl } from '@/lib/pictures';
 import { cn } from '@/lib/utils';
 import { useUser } from '@/lib/session';
 import { toast } from 'sonner';
@@ -32,6 +31,9 @@ import {
   TeachPeople,
   TeachWork
 } from './course-teach';
+
+/** A school with hundreds of courses reads them faster as rows. */
+const MANY = 24;
 
 export function Courses() {
   const { data, error, refetch } = useQuery<CourseList>({ queryKey: ['/courses'] });
@@ -107,24 +109,34 @@ export function Courses() {
                 {fullDay(readDay(startsOn))} to {fullDay(readDay(endsOn))}
               </span>
             </h2>
-            {shown
-              .filter(course => course.termId === termId)
-              .map(course => (
-                <Link
-                  key={course.id}
-                  to={`/courses/${course.id}`}
-                  className="-mx-3 flex h-[62px] items-center gap-3.5 rounded-md px-3 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:h-12"
-                >
-                  <CourseIcon course={course} className="size-5" />
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{course.title}</span>
-                    <span className="text-[13px] text-muted-foreground md:text-xs">{course.code}</span>
-                  </span>
-                  <span className="ml-auto text-right text-muted-foreground">
-                    {course.published ? user.role !== 'student' && `${course.students} students` : 'Draft'}
-                  </span>
-                </Link>
-              ))}
+            {shown.filter(course => course.termId === termId).length <= MANY ? (
+              <div className="grid gap-3.5 pt-2 pb-3 sm:grid-cols-2 xl:grid-cols-3">
+                {shown
+                  .filter(course => course.termId === termId)
+                  .map(course => (
+                    <CourseCard key={course.id} course={course} over={view === 'earlier'} />
+                  ))}
+              </div>
+            ) : (
+              shown
+                .filter(course => course.termId === termId)
+                .map(course => (
+                  <Link
+                    key={course.id}
+                    to={`/courses/${course.id}`}
+                    className="-mx-3 flex h-[62px] items-center gap-3.5 rounded-md px-3 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:h-12"
+                  >
+                    <CourseIcon course={course} className="size-5" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{course.title}</span>
+                      <span className="text-[13px] text-muted-foreground md:text-xs">{course.code}</span>
+                    </span>
+                    <span className="ml-auto text-right text-muted-foreground">
+                      {course.published ? user.role !== 'student' && `${course.students} students` : 'Draft'}
+                    </span>
+                  </Link>
+                ))
+            )}
           </section>
         ))
       )}
@@ -238,7 +250,12 @@ const WorkList = ({ items, empty }: { items: WorkItem[] | undefined; empty: stri
           className="-mx-3 flex h-[58px] items-center gap-3.5 rounded-md px-3 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:h-[41px] md:gap-3"
         >
           <Ring state={RING[item.state]} label={STATE[item.state]} />
-          <span className="truncate font-medium">{item.title}</span>
+          <span className="min-w-0">
+            <span className="block truncate font-medium">{item.title}</span>
+            <span className="block text-[13px] text-muted-foreground md:hidden">
+              {[KIND[item.kind].label, due(item.closesAt)].filter(Boolean).join(', ')}
+            </span>
+          </span>
           <span className="hidden text-muted-foreground md:block">{KIND[item.kind].label}</span>
           <span className="ml-auto shrink-0 font-medium">
             {item.given !== null ? (
@@ -249,7 +266,7 @@ const WorkList = ({ items, empty }: { items: WorkItem[] | undefined; empty: stri
               ''
             )}
           </span>
-          <span className="w-[108px] shrink-0 text-right whitespace-nowrap text-muted-foreground">
+          <span className="w-[108px] shrink-0 text-right whitespace-nowrap text-muted-foreground max-md:hidden">
             {due(item.closesAt)}
           </span>
         </Link>
@@ -257,40 +274,120 @@ const WorkList = ({ items, empty }: { items: WorkItem[] | undefined; empty: stri
     </div>
   );
 
+const Box = ({ className, children }: { className?: string; children: React.ReactNode }) => (
+  <section className={cn('overflow-hidden rounded-xl bg-card shadow-[0_0_0_1px_var(--border)]', className)}>
+    {children}
+  </section>
+);
+const BoxHead = ({ title, aside }: { title: string; aside?: React.ReactNode }) => (
+  <h2 className="flex min-h-11 items-center gap-3 border-b px-4 font-medium">
+    {title}
+    <span className="ml-auto font-normal text-muted-foreground">{aside}</span>
+  </h2>
+);
+const Bar = ({ percent }: { percent: number }) => (
+  <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-accent">
+    <i className="block h-full rounded-full bg-foreground" style={{ width: `${Math.min(100, percent)}%` }} />
+  </span>
+);
+/** What the graded work of a group comes to so far, in percent. */
+const soFar = (items: WorkItem[]) => {
+  const graded = items.filter(item => item.given !== null && item.points > 0);
+  const most = graded.reduce((sum, item) => sum + item.points, 0);
+  return most ? (100 * graded.reduce((sum, item) => sum + item.given!, 0)) / most : null;
+};
+
 function GradesTab({ grades }: { grades?: Grades }) {
   if (!grades) return <Loading className="px-0" />;
-  const groups = grades.groups.length
-    ? [
-        ...grades.groups.map(group => ({
-          ...group,
-          items: grades.items.filter(item => item.gradeGroupId === group.id)
-        })),
-        { id: 0, name: 'Not counted', weight: 0, items: grades.items.filter(item => item.gradeGroupId === null) }
-      ]
-    : [{ id: 0, name: 'All work', weight: 100, items: grades.items }];
+  const groups = (
+    grades.groups.length
+      ? [
+          ...grades.groups.map(group => ({
+            ...group,
+            items: grades.items.filter(item => item.gradeGroupId === group.id)
+          })),
+          { id: 0, name: 'Not counted', weight: 0, items: grades.items.filter(item => item.gradeGroupId === null) }
+        ]
+      : [{ id: 0, name: 'All work', weight: 100, items: grades.items }]
+  ).filter(group => group.weight > 0 || group.items.length);
+  const graded = grades.items.filter(item => item.given !== null).length;
   return (
-    <>
-      {grades.changedNote !== null && (
-        <p className="mb-3 text-soft">
-          Your teacher set the grade of this course to{' '}
-          <b className="font-medium text-foreground">{points(grades.percent!)}%</b>
-          {grades.changedNote ? `: ${grades.changedNote}` : '.'}
-        </p>
-      )}
-      {groups
-        .filter(group => group.items.length)
-        .map(group => (
-          <section key={group.id} className="mb-5">
-            <h2 className="flex border-t border-input pt-3 pb-1 font-medium">
-              {group.name}
-              {group.weight > 0 && (
-                <span className="ml-auto font-normal text-muted-foreground">{group.weight}% of the grade</span>
-              )}
-            </h2>
-            <WorkList items={group.items} empty="Nothing here yet" />
-          </section>
-        ))}
-    </>
+    <div className="grid items-start gap-4 pt-1 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <Box>
+        <div className="px-4 pt-4 pb-4">
+          <p className="text-muted-foreground">{grades.changedNote === null ? 'Your grade so far' : 'Your grade'}</p>
+          {grades.percent === null ? (
+            <p className="mt-1 text-[22px] leading-8 font-medium tracking-[-0.02em]">Nothing graded yet</p>
+          ) : (
+            <p className="mt-1 mb-3 flex items-baseline gap-2.5">
+              <span className="text-[44px] leading-[48px] font-semibold tracking-[-0.04em]">
+                {points(grades.percent)}%
+              </span>
+              <span className="text-[20px] text-soft">{grades.letter}</span>
+            </p>
+          )}
+          {grades.percent !== null && <Bar percent={grades.percent} />}
+          <p className="mt-3 text-soft">
+            {grades.changedNote !== null
+              ? 'Your teacher set this grade by hand.'
+              : graded
+                ? `From ${graded} of ${grades.items.length} ${grades.items.length === 1 ? 'piece' : 'pieces'} of work.`
+                : 'It shows up here after your first result.'}
+          </p>
+          {grades.changedNote && <p className="mt-2 border-l-2 border-foreground pl-3">{grades.changedNote}</p>}
+        </div>
+        {grades.groups.length > 0 && (
+          <ul className="border-t px-4 py-3">
+            {groups
+              .filter(group => group.weight > 0)
+              .map(group => {
+                const percent = soFar(group.items);
+                return (
+                  <li key={group.id} className="py-1.5">
+                    <div className="mb-1.5 flex gap-2">
+                      <span className="truncate">
+                        {group.name} <span className="text-muted-foreground">{group.weight}%</span>
+                      </span>
+                      <span className="ml-auto font-medium">
+                        {percent === null ? (
+                          <span className="font-normal text-muted-foreground">None yet</span>
+                        ) : (
+                          points(Math.round(percent * 10) / 10)
+                        )}
+                      </span>
+                    </div>
+                    <Bar percent={percent ?? 0} />
+                  </li>
+                );
+              })}
+          </ul>
+        )}
+      </Box>
+      <div className="grid gap-4">
+        {groups.every(group => !group.items.length) ? (
+          <Box>
+            <BoxHead title="Work" />
+            <div className="px-4 py-9 text-center">
+              <p className="font-medium">No work in this course</p>
+              <p className="mx-auto mt-1 max-w-[42ch] text-muted-foreground">
+                Quizzes and worksheets stand here with their points, as soon as your teacher gives some out.
+              </p>
+            </div>
+          </Box>
+        ) : (
+          groups
+            .filter(group => group.items.length)
+            .map(group => (
+              <Box key={group.id}>
+                <BoxHead title={group.name} aside={group.weight > 0 && `${group.weight}% of the grade`} />
+                <div className="px-4 py-1.5">
+                  <WorkList items={group.items} empty="Nothing here yet" />
+                </div>
+              </Box>
+            ))
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -366,30 +463,44 @@ export function CoursePage() {
       back="/courses"
       place={{ courseId: id }}
     >
-      {tab === 'weeks' && (
-        <div className="relative h-[150px] overflow-hidden border-b bg-muted md:h-[212px]">
-          {course.cover ? (
-            <img
-              src={pictureUrl(course.cover)}
-              alt=""
-              className="absolute inset-y-0 right-0 h-full w-full object-cover [mask-image:linear-gradient(#000_20%,transparent_72%)] md:w-[64%] md:[mask-image:linear-gradient(90deg,transparent_4%,#000_56%)]"
-            />
-          ) : (
-            <DotArt
-              art={course.art}
-              className="absolute top-[-6%] right-[-30%] h-[165%] w-[100%] [mask-image:linear-gradient(90deg,transparent_6%,#000_46%)] md:top-[2%] md:right-[-9%] md:h-[185%] md:w-[62%]"
-            />
+      <div
+        className={cn(
+          'relative overflow-hidden border-b bg-muted transition-[height] duration-300 ease-panel motion-reduce:transition-none',
+          tab === 'weeks' ? 'h-[150px] md:h-[212px]' : 'h-[104px] md:h-[116px]'
+        )}
+      >
+        <div
+          className={cn(
+            'absolute inset-x-0 top-0 h-[212px] origin-top-right transition-transform duration-300 ease-panel motion-reduce:transition-none',
+            tab !== 'weeks' && !course.cover && 'scale-[0.62]'
           )}
-          <div className="absolute bottom-4 left-5 md:bottom-7 md:left-8">
-            <p className="text-[14px] text-soft md:mb-1 md:text-ui">
+        >
+          <CourseArt
+            course={course}
+            className={cn(
+              'top-0 right-0 w-full [mask-image:linear-gradient(#000_20%,transparent_72%)] md:w-[64%] md:[mask-image:linear-gradient(90deg,transparent_4%,#000_56%)]',
+              tab === 'weeks' ? 'h-[150px] md:h-[212px]' : 'h-[104px] md:h-[116px]'
+            )}
+            drawing="top-[-9px] right-[-30%] h-[248px] w-[100%] [mask-image:linear-gradient(90deg,transparent_22%,#000_66%)] md:top-[4px] md:right-[-9%] md:h-[392px] md:w-[62%] md:[mask-image:linear-gradient(90deg,transparent_6%,#000_46%)]"
+          />
+        </div>
+        <div className="absolute bottom-4 left-5 flex items-center gap-3.5 md:bottom-6 md:left-8 md:gap-4">
+          <CourseTile course={course} className="md:size-[52px]" />
+          <div>
+            <p className="text-[14px] text-soft md:text-ui">
               {course.code}, {course.term.name}
             </p>
-            <h2 className="text-[28px] leading-9 font-medium tracking-[-0.03em] md:text-[32px] md:leading-10">
+            <h2
+              className={cn(
+                'font-medium tracking-[-0.03em] transition-[font-size] duration-300 ease-panel',
+                tab === 'weeks' ? 'text-[26px] leading-8 md:text-[32px] md:leading-9' : 'text-[22px] leading-7'
+              )}
+            >
               {course.title}
             </h2>
           </div>
         </div>
-      )}
+      </div>
       <div className="px-5 md:px-8">
         <div className="flex h-[52px] items-center md:h-12">
           <Pills
@@ -560,28 +671,68 @@ function MyAttendance({ course }: { course: Course }) {
   if (!data) return <Loading className="px-0" />;
   if (!data.sessions.length) return <Empty title="No lists yet">Your teacher starts a list in class.</Empty>;
   return (
-    <>
-      {data.percent !== null && (
-        <p className="mb-2 flex items-baseline gap-2">
-          <span className="text-[30px] leading-9 font-semibold tracking-[-0.03em]">{data.percent}%</span>
-          <span className="text-muted-foreground">of the lectures</span>
-        </p>
-      )}
-      <ul>
-        {data.sessions.map(row => (
-          <li key={row.id} className="flex h-12 items-center gap-3 border-b md:h-10">
-            <Ring state={row.status ? MARKS[row.status][0] : 'soon'} label="" />
-            <span className="font-medium">{shortDay(readDay(row.heldOn))}</span>
-            <span className="truncate text-muted-foreground">{[row.topic, row.note].filter(Boolean).join(', ')}</span>
-            <span className="ml-auto text-soft">{row.status ? MARKS[row.status][1] : 'Not marked'}</span>
-          </li>
-        ))}
-      </ul>
-    </>
+    <div className="grid items-start gap-4 pt-1 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <Box className="px-4 pt-4 pb-4">
+        <p className="text-muted-foreground">You were there in</p>
+        {data.percent === null ? (
+          <p className="mt-1 text-[22px] leading-8 font-medium tracking-[-0.02em]">No lecture counted yet</p>
+        ) : (
+          <>
+            <p className="mt-1 mb-3 flex items-baseline gap-2">
+              <span className="text-[44px] leading-[48px] font-semibold tracking-[-0.04em]">{data.percent}%</span>
+              <span className="text-soft">of the lectures</span>
+            </p>
+            <Bar percent={data.percent} />
+          </>
+        )}
+        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1">
+          {Object.entries(MARKS).map(([status, [ring, label]]) => (
+            <div key={status} className="flex items-center gap-2">
+              <Ring state={ring} label="" />
+              <dt className="text-soft">{label}</dt>
+              <dd className="ml-auto font-medium">{data.sessions.filter(row => row.status === status).length}</dd>
+            </div>
+          ))}
+        </dl>
+      </Box>
+      <Box>
+        <BoxHead title="Lectures" aside={data.sessions.length} />
+        <ul className="px-4">
+          {data.sessions.map(row => (
+            <li key={row.id} className="flex h-12 items-center gap-3 border-b last:border-0 md:h-10">
+              <Ring state={row.status ? MARKS[row.status][0] : 'soon'} label="" />
+              <span className="font-medium">{shortDay(readDay(row.heldOn))}</span>
+              <span className="truncate text-muted-foreground">{[row.topic, row.note].filter(Boolean).join(', ')}</span>
+              <span className="ml-auto text-soft">{row.status ? MARKS[row.status][1] : 'Not marked'}</span>
+            </li>
+          ))}
+        </ul>
+      </Box>
+    </div>
   );
 }
 
 function WorkTab({ id }: { id: number }) {
   const { data } = useQuery<{ items: WorkItem[] }>({ queryKey: [`/courses/${id}/work`] });
-  return <WorkList items={data?.items} empty="No work yet" />;
+  if (!data) return <Loading className="px-0" />;
+  const open = data.items.filter(item => ['todo', 'started', 'returned', 'soon'].includes(item.state));
+  const done = data.items.filter(item => !open.includes(item));
+  if (!data.items.length) return <Empty title="No work yet">Quizzes, worksheets and readings show up here.</Empty>;
+  return (
+    <div className="grid gap-4 pt-1">
+      {(
+        [
+          ['To do', open, 'You are done with everything.'],
+          ['Done', done, 'Nothing is done yet.']
+        ] as const
+      ).map(([title, items, empty]) => (
+        <Box key={title}>
+          <BoxHead title={title} aside={items.length} />
+          <div className="px-4 py-1.5">
+            {items.length ? <WorkList items={items} empty="" /> : <p className="py-3 text-muted-foreground">{empty}</p>}
+          </div>
+        </Box>
+      ))}
+    </div>
+  );
 }

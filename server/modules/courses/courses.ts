@@ -111,6 +111,13 @@ async function listCourses(user: CurrentUser, query: { q: string; termId?: numbe
       icon: courses.icon,
       color: courses.color,
       art: courses.art,
+      cover: courses.cover,
+      teachers: sql<string>`coalesce((select string_agg(u.name, ', ' order by u.name) from ${courseMembers} m join ${users} u on u.id = m.user_id where m.course_id = ${courses}.id and m.role = 'teacher' and m.left_at is null), '')`,
+      weeks: sql<number>`(select count(*) from ${weeks} w where w.course_id = ${courses}.id)`.mapWith(Number),
+      /** The last week that has begun. */
+      week: sql<number>`(select count(*) from ${weeks} w where w.course_id = ${courses}.id and w.starts_on <= current_date)`.mapWith(
+        Number
+      ),
       published: courses.published,
       termId: courses.termId,
       term: terms.name,
