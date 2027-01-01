@@ -10,7 +10,7 @@ import { Prose } from '@/components/app/prose';
 import { Failed, Loading } from '@/components/app/state';
 import { points, RING, STATE, useStart } from '@/components/app/work-row';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
+import { PictureTextarea } from '@/components/app/picture';
 import { usePhone } from '@/hooks/use-media';
 import { api, client, messageOf, refresh } from '@/lib/api';
 import { due, left, moment } from '@/lib/time';
@@ -150,7 +150,7 @@ function Worksheet({ work, mine }: { work: Work; mine: Mine }) {
             </ul>
             {(!locked || submission?.text) && (
               <section className="mt-7"><h2 className="mb-2 font-medium">{locked ? 'Your text' : 'Or write here'}</h2>
-                {locked ? <Prose className="text-[15px]">{submission!.text}</Prose> : <Textarea aria-label="Your text" value={text} onChange={event => setText(event.target.value)} onBlur={() => { if (text !== (submission?.text ?? '')) write.mutate(text); }} className="min-h-32" />}
+                {locked ? <Prose className="text-[15px]">{submission!.text}</Prose> : <PictureTextarea aria-label="Your text" value={text} onChange={event => setText(event.target.value)} onBlur={() => { if (text !== (submission?.text ?? '')) write.mutate(text); }} className="min-h-32" />}
               </section>
             )}
           </>

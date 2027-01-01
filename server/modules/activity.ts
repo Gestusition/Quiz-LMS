@@ -35,7 +35,7 @@ const listActivity = async (query: z.infer<typeof listQuery>) => {
   const rows = await db
     .select({
       id: activity.id, action: activity.action, target: activity.target, targetId: activity.targetId,
-      before: activity.before, after: activity.after, at: activity.createdAt, actorId: activity.actorId, actor: users.name
+      before: activity.before, after: activity.after, at: activity.createdAt, actorId: activity.actorId, actor: users.name, picture: users.picture
     })
     .from(activity).leftJoin(users, eq(users.id, activity.actorId))
     .where(and(

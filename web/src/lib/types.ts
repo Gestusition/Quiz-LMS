@@ -43,7 +43,7 @@ export type Question = Json<Q>;
 export type QuestionList = Json<QL>;
 export type School = Json<SC>;
 export type TeacherWork = Json<TW>;
-export interface Picked { id: number; name: string; number: string; role: string }
+export interface Picked { id: number; name: string; picture: string | null; number: string; role: string }
 export type Attendance = Json<AT>;
 export type ActivityPage = Json<AP>;
 export type Inbox = Json<IN>;
@@ -54,6 +54,6 @@ export type Person = Json<PE>;
 export type SignInCodes = Json<SI>;
 export type Settings = Json<ST>;
 export interface Me {
-  name: string; title: string; number: string; email: string | null; role: User['role']; department: string | null; year: number | null; section: string | null; extraMinutes: number;
+  name: string; title: string; picture: string | null; number: string; email: string | null; role: User['role']; department: string | null; year: number | null; section: string | null; extraMinutes: number;
   devices: { id: number; device: string; createdAt: string; lastSeenAt: string; here: boolean }[];
 }

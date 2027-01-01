@@ -2,6 +2,7 @@ import {
   Atom, BookOpen, Brain, Calculator, ChartScatter, Code, Cpu, Database, Dna, FlaskConical, Globe, Landmark, Languages, Leaf, Microscope, Music, Network,
   Palette, PenTool, Ruler, Scale, Sigma, Spline, Terminal, type LucideIcon
 } from 'lucide-react';
+import { pictureUrl } from '@/lib/pictures';
 import { cn } from '@/lib/utils';
 
 export const COURSE_ICONS: Record<string, LucideIcon> = {
@@ -53,7 +54,8 @@ export function Ring({ state, className, label = RING_LABEL[state] }: { state: R
 }
 
 const TONES = ['bg-[#3c4a63]', 'bg-[#5d4a3c]', 'bg-[#3f5a4c]', 'bg-[#5a3f55]', 'bg-[#4a4a52]'];
-export function Avatar({ name, className }: { name: string; className?: string }) {
+export function Avatar({ name, picture, className }: { name: string; picture?: string | null; className?: string }) {
+  if (picture) return <img src={pictureUrl(picture)} alt="" className={cn('size-8 shrink-0 rounded-full bg-accent object-cover md:size-[18px]', className)} />;
   const words = name.trim().split(/\s+/);
   const initials = `${words[0]?.[0] ?? ''}${words.length > 1 ? words.at(-1)![0] : ''}`.toLocaleUpperCase('tr');
   const tone = [...name].reduce((sum, letter) => sum + letter.codePointAt(0)!, 0) % TONES.length;

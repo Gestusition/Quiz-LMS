@@ -9,6 +9,7 @@ import { courseFor } from './access';
 import { record } from './activity';
 import { keepFile, removeStored, upload } from './files';
 import { like } from './people';
+import { pictureKey } from './pictures';
 import type { CurrentUser } from './session';
 import { letterSteps } from './settings';
 
@@ -30,7 +31,7 @@ const courseBody = z.object({
 });
 const coursePatch = z.object({
   code: courseCode, title: required(120), departmentId: z.number().int().nullable(), ...look,
-  officeHours: text(120), credits: z.number().int().min(0).max(60), capacity: z.number().int().min(1).max(5000).nullable(), letters: letterSteps.nullable(), published: z.boolean(), meetings: z.array(meetingBody).max(14)
+  officeHours: text(120), cover: pictureKey.nullable(), credits: z.number().int().min(0).max(60), capacity: z.number().int().min(1).max(5000).nullable(), letters: letterSteps.nullable(), published: z.boolean(), meetings: z.array(meetingBody).max(14)
 }).partial();
 
 const weekBody = z.object({
@@ -69,7 +70,7 @@ async function getCourse(user: CurrentUser, id: number) {
   const course = await courseFor(user, id, 'view');
   const [term, teachers, times, weekRows, [students]] = await Promise.all([
     db.select().from(terms).where(eq(terms.id, course.termId)),
-    db.select({ id: users.id, name: sql<string>`trim(${users.title} || ' ' || ${users.name})`, email: users.email }).from(courseMembers).innerJoin(users, eq(users.id, courseMembers.userId))
+    db.select({ id: users.id, name: sql<string>`trim(${users.title} || ' ' || ${users.name})`, picture: users.picture, email: users.email }).from(courseMembers).innerJoin(users, eq(users.id, courseMembers.userId))
       .where(and(eq(courseMembers.courseId, id), eq(courseMembers.role, 'teacher'), isNull(courseMembers.leftAt))).orderBy(asc(users.name)),
     db.select().from(meetings).where(eq(meetings.courseId, id)).orderBy(asc(meetings.weekday), asc(meetings.startsAt)),
     db.select({
@@ -216,7 +217,7 @@ export const courseRoutes = Router()
   .get('/courses/:id/people', route({ params: idParam }, async ({ params, user }) => {
     const course = await courseFor(user, params.id, 'view');
     const rows = await db.select({
-      id: users.id, name: users.name, role: courseMembers.role, number: users.number, email: users.email, lastSeenAt: users.lastSeenAt
+      id: users.id, name: users.name, picture: users.picture, role: courseMembers.role, number: users.number, email: users.email, lastSeenAt: users.lastSeenAt
     }).from(courseMembers).innerJoin(users, eq(users.id, courseMembers.userId))
       .where(and(eq(courseMembers.courseId, params.id), isNull(courseMembers.leftAt))).orderBy(desc(courseMembers.role), asc(users.name));
     // Classmates see names. Numbers, emails and times are for teachers.

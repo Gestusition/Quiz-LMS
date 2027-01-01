@@ -9,6 +9,7 @@ import { idParam, moment, required, route, text } from '../lib/route';
 import { newCode } from '../lib/tokens';
 import { record } from './activity';
 import { helpGiven } from './inbox';
+import { ownPicture, pictureKey } from './pictures';
 import type { CurrentUser } from './session';
 
 const CODE_MINUTES = 60;
@@ -30,7 +31,9 @@ export const personBody = z.object({
 const personPatch = z.object({
   role: z.enum(['student', 'teacher', 'admin']), name: required(120), title: text(40), number, email,
   departmentId: z.number().int().nullable(), classId: z.number().int().nullable(),
-  extraMinutes: z.number().int().min(0).max(600), active: z.boolean()
+  extraMinutes: z.number().int().min(0).max(600), active: z.boolean(),
+  /** An admin can only take a picture away. */
+  picture: z.null()
 }).partial();
 export type PersonInput = z.input<typeof personBody>;
 
@@ -48,7 +51,7 @@ export const like = (value: string) => `%${value.replace(/[\\%_]/g, '\\$&')}%`;
 const blockedNow = sql<boolean>`exists (select 1 from ${blocks} b where b.user_id = ${users}.id and b.lifted_at is null and (b.ends_at is null or b.ends_at > now()))`;
 
 const columns = {
-  id: users.id, role: users.role, name: users.name, title: users.title, number: users.number, email: users.email, active: users.active,
+  id: users.id, role: users.role, name: users.name, title: users.title, picture: users.picture, number: users.number, email: users.email, active: users.active,
   lastSeenAt: users.lastSeenAt, extraMinutes: users.extraMinutes, classId: users.classId,
   departmentId: sql<number | null>`coalesce(${classes.departmentId}, ${users.departmentId})`.mapWith(Number),
   department: departments.name, year: classes.year, section: classes.section, blocked: blockedNow
@@ -116,8 +119,8 @@ async function getPerson(id: number, conn: Conn = db) {
 }
 export type Person = Awaited<ReturnType<typeof getPerson>>;
 
-const plain = ({ role, name, title, number: no, email: mail, departmentId, classId, extraMinutes, active }: typeof users.$inferSelect) =>
-  ({ role, name, title, number: no, email: mail, departmentId, classId, extraMinutes, active });
+const plain = ({ role, name, title, picture, number: no, email: mail, departmentId, classId, extraMinutes, active }: typeof users.$inferSelect) =>
+  ({ role, name, title, picture, number: no, email: mail, departmentId, classId, extraMinutes, active });
 
 /** A student belongs to a class, and the class says which department. Others belong to a department. */
 const placed = <T extends { role?: string; departmentId?: number | null; classId?: number | null }>(person: T) =>
@@ -257,14 +260,15 @@ export const peopleRoutes = Router()
       db.select({ id: sessions.id, device: sessions.device, createdAt: sessions.createdAt, lastSeenAt: sessions.lastSeenAt }).from(sessions)
         .where(and(eq(sessions.userId, user.id), gt(sessions.expiresAt, new Date()))).orderBy(desc(sessions.lastSeenAt))
     ]);
-    const { name, title, number, email, role, department, year, section, extraMinutes } = row!;
-    return { name, title, number, email, role, department, year, section, extraMinutes, devices: devices.map(device => ({ ...device, here: device.id === user.sessionId })) };
+    const { name, title, picture, number, email, role, department, year, section, extraMinutes } = row!;
+    return { name, title, picture, number, email, role, department, year, section, extraMinutes, devices: devices.map(device => ({ ...device, here: device.id === user.sessionId })) };
   }))
   .delete('/me/devices/:id', route({ params: idParam }, async ({ params, user }) => {
     const gone = await db.delete(sessions).where(and(eq(sessions.id, params.id), eq(sessions.userId, user.id))).returning({ id: sessions.id });
     if (!gone.length) throw notFound('This device');
   }))
-  .patch('/me', route({ body: z.object({ email }) }, async ({ body, user }) => {
+  .patch('/me', route({ body: z.object({ email, picture: pictureKey.nullable() }).partial() }, async ({ body, user }) => {
+    if (body.picture) await ownPicture(body.picture, user.id);
     await db.update(users).set(body).where(eq(users.id, user.id));
   }));
 
@@ -274,7 +278,7 @@ export const pickerRoutes = Router()
     access: ['teacher', 'admin'],
     query: z.object({ q: text(100).default(''), role: z.enum(['student', 'teacher']).default('student'), classId: z.coerce.number().int().optional() })
   }, ({ query }) => db
-    .select({ id: users.id, name: users.name, number: users.number, role: users.role }).from(users)
+    .select({ id: users.id, name: users.name, picture: users.picture, number: users.number, role: users.role }).from(users)
     .where(and(
       eq(users.active, true), inArray(users.role, [query.role]),
       query.classId ? eq(users.classId, query.classId) : undefined,

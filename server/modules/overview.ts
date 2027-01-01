@@ -74,7 +74,7 @@ async function getOverview() {
     }).from(attempts).innerJoin(work, eq(work.id, attempts.workId)).innerJoin(courses, eq(courses.id, work.courseId))
       .where(isNull(attempts.submittedAt)).groupBy(work.id, courses.id).orderBy(asc(work.closesAt)),
     perDay(attempts), perDay(submissions),
-    db.select({ id: threads.id, personId: threads.personId, name: users.name, number: users.number, role: users.role, year: classes.year, section: classes.section, lastAt: threads.lastAt })
+    db.select({ id: threads.id, personId: threads.personId, name: users.name, picture: users.picture, number: users.number, role: users.role, year: classes.year, section: classes.section, lastAt: threads.lastAt })
       .from(threads).innerJoin(users, eq(users.id, threads.personId)).leftJoin(classes, eq(classes.id, users.classId))
       .where(and(eq(threads.kind, 'help'), isNull(threads.archivedAt))).orderBy(desc(threads.lastAt)).limit(20),
     findings(), ignored()

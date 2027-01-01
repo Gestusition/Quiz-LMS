@@ -14,7 +14,7 @@ import { KIND } from '@/components/app/work-row';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+import { PictureTextarea } from '@/components/app/picture';
 import { useDraft } from '@/hooks/use-draft';
 import { api, client, messageOf, refresh } from '@/lib/api';
 import { due, moment } from '@/lib/time';
@@ -108,8 +108,8 @@ export function WeekEdit({ week }: { week: Week }) {
           ) : <div className="mt-1 -ml-2.5 flex"><Button variant="ghost" disabled={upload.isPending} onClick={() => picker.current?.click()}><Paperclip />{upload.isPending ? 'Uploading' : 'File'}</Button><Button variant="ghost" onClick={() => setLink({ title: '', url: '' })}><Link2 />Link</Button></div>}
         </section>
         <section className="mt-6">
-          {writing || !draft.body ? <Textarea aria-label="Text" autoFocus={writing} value={draft.body} onFocus={() => setWriting(true)} onChange={event => change({ body: event.target.value })} onBlur={() => setWriting(false)} placeholder={'Write what students should read. ## makes a heading, and formulas go between dollar signs.'} className="min-h-40 md:text-[14.5px] md:leading-6" />
-            : <div role="button" tabIndex={0} aria-label="Edit the text" onClick={event => { if (!(event.target as HTMLElement).closest('a')) setWriting(true); }} onKeyDown={event => { if (event.key === 'Enter') setWriting(true); }} className="-mx-3 rounded-lg px-3 py-2 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><Prose className="text-[16px] md:text-[14.5px]">{draft.body}</Prose></div>}
+          {writing || !draft.body ? <PictureTextarea aria-label="Text" autoFocus={writing} value={draft.body} onFocus={() => setWriting(true)} onChange={event => change({ body: event.target.value })} onBlur={() => setWriting(false)} placeholder={'Write what students should read. ## makes a heading, and formulas go between dollar signs.'} className="min-h-40 md:text-[14.5px] md:leading-6" />
+            : <div role="button" tabIndex={0} aria-label="Edit the text" onClick={event => { const target = event.target as HTMLElement; if (event.currentTarget.contains(target) && !target.closest('a, button')) setWriting(true); }} onKeyDown={event => { if (event.key === 'Enter' && event.target === event.currentTarget) setWriting(true); }} className="-mx-3 rounded-lg px-3 py-2 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><Prose className="text-[16px] md:text-[14.5px]">{draft.body}</Prose></div>}
         </section>
         <section className="mt-8">
           <h2 className="text-[17px] font-semibold tracking-tight">To do</h2>

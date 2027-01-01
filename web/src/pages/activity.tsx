@@ -47,7 +47,7 @@ export function ActivityLog() {
         <div className="pb-8">
           {days.map(day => <section key={day}><GroupHead title={dayName(day)} />{rows.filter(row => new Date(row.at).toDateString() === day).map(row => {
             const to = row.targetId ? WHERE[row.target]?.(row.targetId) : undefined;
-            return <div key={row.id} className="mx-5 flex gap-3 border-b py-2.5 last:border-0 md:py-2"><Avatar name={row.actor ?? '?'} className="md:size-5 md:text-[8.5px]" /><div className="min-w-0 flex-1"><p><b className="font-medium">{row.actor ?? 'Somebody who left'}</b> {to && !row.action.startsWith('deleted') ? <Link to={to} className="text-soft hover:text-foreground hover:underline">{sentence(row)}</Link> : <span className="text-soft">{sentence(row)}</span>}</p><Change row={row} /></div><time dateTime={row.at} className="text-muted-foreground">{clock(row.at)}</time></div>;
+            return <div key={row.id} className="mx-5 flex gap-3 border-b py-2.5 last:border-0 md:py-2"><Avatar name={row.actor ?? '?'} picture={row.picture} className="md:size-5 md:text-[8.5px]" /><div className="min-w-0 flex-1"><p><b className="font-medium">{row.actor ?? 'Somebody who left'}</b> {to && !row.action.startsWith('deleted') ? <Link to={to} className="text-soft hover:text-foreground hover:underline">{sentence(row)}</Link> : <span className="text-soft">{sentence(row)}</span>}</p><Change row={row} /></div><time dateTime={row.at} className="text-muted-foreground">{clock(row.at)}</time></div>;
           })}</section>)}
           {hasNextPage && <div className="px-5 pt-3"><Button variant="ghost" className="-ml-2.5" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>Show older ones</Button></div>}
         </div>

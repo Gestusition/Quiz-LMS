@@ -9,6 +9,7 @@ import { Field } from '@/components/app/field';
 import { Avatar, COURSE_COLORS, COURSE_ICONS, Ring } from '@/components/app/glyphs';
 import { Letters } from '@/components/app/letters';
 import { NewWork } from '@/components/app/new-work';
+import { PicturePick } from '@/components/app/picture';
 import { PeoplePicker } from '@/components/app/people-picker';
 import { Empty, Loading } from '@/components/app/state';
 import { KIND, points } from '@/components/app/work-row';
@@ -21,6 +22,7 @@ import { api, ApiError, client, messageOf, refresh } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import { due, left, shortDay, readDay, writeDay, addDays, mondayOf } from '@/lib/time';
 import type { Attendance, Course, Gradebook, Picked, School, TeacherWork } from '@/lib/types';
+import { pictureUrl } from '@/lib/pictures';
 import { cn } from '@/lib/utils';
 import type { Art } from '@/lib/art';
 import { workState } from './work-edit';
@@ -66,7 +68,7 @@ export function TeachWork({ course }: { course: Course }) {
   );
 }
 
-interface Member { id: number; name: string; role: 'student' | 'teacher'; number: string | null; email: string | null; lastSeenAt: string | null }
+interface Member { id: number; name: string; picture: string | null; role: 'student' | 'teacher'; number: string | null; email: string | null; lastSeenAt: string | null }
 export function TeachPeople({ course }: { course: Course }) {
   const { data } = useQuery<Member[]>({ queryKey: [`/courses/${course.id}/people`] });
   const [adding, setAdding] = useState<'student' | 'teacher' | null>(null);
@@ -80,7 +82,7 @@ export function TeachPeople({ course }: { course: Course }) {
     <>
       {(['teacher', 'student'] as const).map(role => { const people = data.filter(person => person.role === role); return (
         <section key={role} className="mb-5"><div className="flex h-11 items-center border-t border-input md:h-10"><h2 className="font-medium">{role === 'teacher' ? 'Teachers' : 'Students'}</h2><span className="ml-2 text-muted-foreground">{people.length}{role === 'student' && course.capacity ? ` of ${course.capacity}` : ''}</span><Button variant="ghost" className="ml-auto" onClick={() => setAdding(role)}><Plus />Add</Button>{role === 'student' && <Button variant="ghost" asChild><Link to={`/import?kind=members&course=${course.id}`}><FileInput />Read in</Link></Button>}</div>
-          {people.map(person => <div key={person.id} className="group -mx-3 flex h-14 items-center gap-3 rounded-md px-3 hover:bg-muted md:h-10"><Avatar name={person.name} className="md:size-6 md:text-[9.5px]" /><span className="min-w-0 md:w-56"><span className="block truncate font-medium">{person.name}</span><span className="block truncate text-[13px] text-muted-foreground md:hidden">{person.number}</span></span><span className="hidden w-32 font-mono text-xs text-muted-foreground md:block">{person.number}</span><span className="hidden truncate text-muted-foreground lg:block">{person.email}</span><span className="ml-auto hidden text-muted-foreground md:block">{person.lastSeenAt ? `Seen ${due(person.lastSeenAt)}` : 'Never signed in'}</span><Button variant="ghost" size="icon" className="max-md:ml-auto md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100" aria-label={`Take ${person.name} out`} onClick={() => remove.mutate(person)}><X /></Button></div>)}
+          {people.map(person => <div key={person.id} className="group -mx-3 flex h-14 items-center gap-3 rounded-md px-3 hover:bg-muted md:h-10"><Avatar name={person.name} picture={person.picture} className="md:size-6 md:text-[9.5px]" /><span className="min-w-0 md:w-56"><span className="block truncate font-medium">{person.name}</span><span className="block truncate text-[13px] text-muted-foreground md:hidden">{person.number}</span></span><span className="hidden w-32 font-mono text-xs text-muted-foreground md:block">{person.number}</span><span className="hidden truncate text-muted-foreground lg:block">{person.email}</span><span className="ml-auto hidden text-muted-foreground md:block">{person.lastSeenAt ? `Seen ${due(person.lastSeenAt)}` : 'Never signed in'}</span><Button variant="ghost" size="icon" className="max-md:ml-auto md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100" aria-label={`Take ${person.name} out`} onClick={() => remove.mutate(person)}><X /></Button></div>)}
           {!people.length && <p className="py-4 text-muted-foreground">Nobody yet.</p>}
         </section>
       ); })}
@@ -206,8 +208,8 @@ function Timetable({ value, onChange }: { value: Meeting[]; onChange: (value: Me
 export function CourseSettings({ course }: { course: Course }) {
   const navigate = useNavigate();
   const { data: school } = useQuery<School>({ queryKey: ['/school'] });
-  const { code, title, officeHours, credits, capacity, published, icon, color, art, departmentId, letters } = course;
-  const form = useDraft({ code, title, officeHours, credits, capacity, published, icon, color, art, departmentId, letters, meetings: course.meetings.map(({ kind, weekday, startsAt, endsAt, room }) => ({ kind, weekday, startsAt, endsAt, room })) as Meeting[] },
+  const { code, title, officeHours, cover, credits, capacity, published, icon, color, art, departmentId, letters } = course;
+  const form = useDraft({ code, title, officeHours, cover, credits, capacity, published, icon, color, art, departmentId, letters, meetings: course.meetings.map(({ kind, weekday, startsAt, endsAt, room }) => ({ kind, weekday, startsAt, endsAt, room })) as Meeting[] },
     async next => { client.setQueryData([`/courses/${course.id}`], await api.patch<Course>(`/courses/${course.id}`, next)); void refresh('/courses', '/my/'); });
   const { draft, change } = form;
   const [termId, setTermId] = useState<number | null>(null);
@@ -223,6 +225,7 @@ export function CourseSettings({ course }: { course: Course }) {
       <div className="grid grid-cols-2 gap-4 md:grid-cols-[1fr_1fr_100px_100px]"><Field label="Department" className="max-md:col-span-2">{props => <Choice id={props.id} value={draft.departmentId} onChange={next => change({ departmentId: next })} items={[{ value: null, label: 'None' }, ...departments.map(row => ({ value: row.id as number | null, label: row.name }))]} />}</Field><Field label="Office hours" className="max-md:col-span-2">{props => <Input {...props} value={draft.officeHours} onChange={event => change({ officeHours: event.target.value })} placeholder="Tue 14:00, A-317" />}</Field><Field label="Credits">{props => <NumberInput {...props} min={0} max={60} value={draft.credits} onChange={next => change({ credits: next ?? 0 })} />}</Field><Field label="Places">{props => <NumberInput {...props} min={1} value={draft.capacity} onChange={next => change({ capacity: next })} placeholder="No limit" />}</Field></div>
       <Timetable value={draft.meetings} onChange={meetings => change({ meetings })} />
       <Look value={draft} onChange={change} />
+      <div><p className="mb-1.5 text-soft">Picture in place of the drawing</p>{draft.cover && <img src={pictureUrl(draft.cover)} alt="" className="mb-2 h-28 w-full max-w-md rounded-lg object-cover" />}<div className="flex gap-1.5"><PicturePick onPick={key => change({ cover: key })}>{draft.cover ? 'Another picture' : 'Choose a picture'}</PicturePick>{draft.cover && <Button variant="ghost" onClick={() => change({ cover: null })}>Take it away</Button>}</div></div>
       <section className="border-t border-input pt-4"><h2 className="font-medium">Letter grades</h2>
         <Toggle label="This course has letters of its own" hint="Otherwise those of the school count" checked={steps !== null} onChange={on => change({ letters: on ? [['AA', 90], ['BA', 85], ['BB', 80], ['CB', 75], ['CC', 70], ['DC', 65], ['DD', 60], ['FD', 50], ['FF', 0]].map(([letter, from]) => ({ letter: String(letter), from: Number(from) })) : null })} />
         {steps && <div className="mt-2"><Letters steps={steps} onChange={next => change({ letters: next })} /></div>}

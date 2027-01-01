@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Textarea } from '@/components/ui/textarea';
+import { PictureTextarea } from '@/components/app/picture';
 import { usePhone } from '@/hooks/use-media';
 import { api, client, messageOf, refresh } from '@/lib/api';
 import { useUser } from '@/lib/session';
@@ -31,13 +31,13 @@ const audience = (row: Pick<Row, 'kind' | 'courseId' | 'course' | 'personId' | '
   row.kind === 'help' ? 'Administrators' : row.courseId === null ? 'The whole school' : row.personId === null ? row.course ?? '' : row.personId === me ? 'You and the teachers' : `${row.person} and the teachers`;
 const from = (row: Row) => row.kind === 'help' ? row.person ?? 'Somebody' : row.lastAuthor ?? row.author ?? 'Somebody who left';
 /** Markdown in one line reads badly, so its signs go away. */
-const flat = (text: string) => text.replace(/```[\s\S]*?```|[*_`#>~$\\]|^\s*[-+]\s/gm, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
+const flat = (text: string) => text.replace(/!\[[^\]]*\]\([^)]*\)/g, ' Picture ').replace(/```[\s\S]*?```|[*_`#>~$\\]|^\s*[-+]\s/gm, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
 
 function ThreadRow({ row, active, onRow }: { row: Row; active: boolean; onRow?: string }) {
   const user = useUser();
   return (
     <Link to={`/inbox/${row.id}${onRow ?? ''}`} aria-current={active ? 'true' : undefined} className={cn('relative mx-2 block rounded-lg px-3 py-3 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring md:py-2', active ? 'bg-card shadow-panel' : 'hover:bg-accent/60')}>
-      <span className="flex items-center gap-2"><Avatar name={from(row)} className="md:size-5 md:text-[8.5px]" /><span className={cn('truncate', row.unread && 'font-semibold')}>{from(row)}</span>{row.kind === 'news' && <Megaphone aria-label="News" className="size-3.5 shrink-0 text-brand" />}{row.personId !== null && row.kind === 'question' && <Lock aria-label="Private" className="size-3 shrink-0 text-muted-foreground" />}<span className="ml-auto shrink-0 text-[13px] text-muted-foreground md:text-xs">{ago(row.lastAt)}</span>{row.unread && <i aria-label="Unread" className="size-2 shrink-0 rounded-full bg-brand" />}</span>
+      <span className="flex items-center gap-2"><Avatar name={from(row)} picture={row.picture} className="md:size-5 md:text-[8.5px]" /><span className={cn('truncate', row.unread && 'font-semibold')}>{from(row)}</span>{row.kind === 'news' && <Megaphone aria-label="News" className="size-3.5 shrink-0 text-brand" />}{row.personId !== null && row.kind === 'question' && <Lock aria-label="Private" className="size-3 shrink-0 text-muted-foreground" />}<span className="ml-auto shrink-0 text-[13px] text-muted-foreground md:text-xs">{ago(row.lastAt)}</span>{row.unread && <i aria-label="Unread" className="size-2 shrink-0 rounded-full bg-brand" />}</span>
       <span className={cn('mt-1 block truncate max-md:pl-10', row.unread ? 'font-medium' : 'text-soft')}>{row.title}</span>
       <span className="block truncate text-[13px] text-muted-foreground max-md:pl-10 md:text-xs">{row.course && `${row.course}. `}{flat(row.excerpt) || audience(row, user.id)}</span>
     </Link>
@@ -50,8 +50,7 @@ function Composer({ label, busy, onSend, start = '', cancel }: { label: string; 
   const send = () => { if (text.trim() && !busy) onSend(text, () => setText('')); };
   return (
     <div className="rounded-xl bg-card p-3 shadow-pop">
-      <Textarea aria-label={label} placeholder={label} value={text} autoFocus={Boolean(cancel)} onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); send(); } if (event.key === 'Escape') cancel?.(); }} className="max-h-56 min-h-11 bg-transparent px-1 py-0.5 shadow-none focus-visible:shadow-none md:px-1 md:text-[14px]" />
-      <div className="mt-1.5 flex items-center gap-2"><span className="text-xs text-muted-foreground max-md:hidden">Markdown and $formulas$ work here</span><span className="ml-auto flex gap-1 max-md:hidden"><Key>Ctrl</Key><Key>Enter</Key></span>{cancel && <Button variant="ghost" onClick={cancel}>Cancel</Button>}<Button className="max-md:flex-1" disabled={!text.trim() || busy} onClick={send}>{cancel ? 'Save' : 'Send'}</Button></div>
+      <PictureTextarea aria-label={label} placeholder={label} value={text} autoFocus={Boolean(cancel)} onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); send(); } if (event.key === 'Escape') cancel?.(); }} className="max-h-56 min-h-11 bg-transparent px-1 py-0.5 shadow-none focus-visible:shadow-none md:px-1 md:text-[14px]" tools={button => <div className="mt-1.5 flex items-center gap-2">{button}<span className="text-xs text-muted-foreground max-md:hidden">Markdown and $formulas$ work here</span><span className="ml-auto flex gap-1 max-md:hidden"><Key>Ctrl</Key><Key>Enter</Key></span>{cancel && <Button variant="ghost" onClick={cancel}>Cancel</Button>}<Button className="max-md:flex-1" disabled={!text.trim() || busy} onClick={send}>{cancel ? 'Save' : 'Send'}</Button></div>} />
     </div>
   );
 }
@@ -101,7 +100,7 @@ function ThreadView({ id, back }: { id: number; back: string }) {
           <h2 className="mb-5 text-[21px] leading-7 font-medium tracking-[-0.02em]">{thread.title}</h2>
           <ol className="space-y-7">{thread.posts.map(post => (
             <li key={post.id} className="group flex gap-3">
-              <Avatar name={post.author ?? '?'} className="md:size-7 md:text-[10.5px]" />
+              <Avatar name={post.author ?? '?'} picture={post.picture} className="md:size-7 md:text-[10.5px]" />
               <div className="min-w-0 flex-1">
                 <p className="flex min-h-7 flex-wrap items-center gap-x-2"><span className="font-medium">{[post.title, post.author ?? 'Somebody who left'].filter(Boolean).join(' ')}</span>{post.leads && thread.courseId !== null && <span className="rounded-sm bg-brand-soft px-1.5 text-[12px] leading-5 text-brand md:text-[11px]">Teacher</span>}<time dateTime={post.createdAt} title={moment(post.createdAt)} className="text-muted-foreground">{ago(post.createdAt)}</time>{post.editedAt && !post.deletedAt && <span className="text-muted-foreground">changed</span>}
                   {!post.deletedAt && editing !== post.id && thread.kind !== 'help' && <span className="ml-auto flex md:opacity-0 md:transition-opacity md:group-focus-within:opacity-100 md:group-hover:opacity-100">{post.authorId === user.id && <Button variant="ghost" size="icon" aria-label="Change" onClick={() => setEditing(post.id)}><PenLine /></Button>}{(post.authorId === user.id || thread.leads) && <Button variant="ghost" size="icon" aria-label="Delete this message" onClick={() => remove.mutate(post.id)}><Trash2 /></Button>}</span>}</p>
@@ -144,9 +143,9 @@ export function NewMessage({ open, onClose, courseId: fixed }: { open: boolean; 
           <>
             {admin ? <p className="text-soft">Everybody in the school can read this.</p> : !fixed && <Choice label="Course" value={at} onChange={next => { setCourseId(next); setPeople([]); }} items={mine.map(course => ({ value: course.id as number | null, label: course.title }))} />}
             {at !== null && <Pills label="Who reads it" value={to} onChange={setTo} className="-mx-1" items={teaches ? [{ value: 'all', label: 'The whole course' }, { value: 'one', label: 'One student' }] : [{ value: 'all', label: 'Everybody in the course' }, { value: 'teachers', label: 'Only the teachers' }]} />}
-            {teaches && to === 'one' && (people[0] ? <p className="flex h-11 items-center gap-2.5 rounded-md bg-brand-soft px-3 md:h-9"><Avatar name={people[0].name} />{people[0].name}<Button variant="ghost" className="ml-auto" onClick={() => setPeople([])}>Change</Button></p> : <PeoplePicker role="student" picked={people} onChange={next => setPeople(next.slice(-1))} />)}
+            {teaches && to === 'one' && (people[0] ? <p className="flex h-11 items-center gap-2.5 rounded-md bg-brand-soft px-3 md:h-9"><Avatar name={people[0].name} picture={people[0].picture} />{people[0].name}<Button variant="ghost" className="ml-auto" onClick={() => setPeople([])}>Change</Button></p> : <PeoplePicker role="student" picked={people} onChange={next => setPeople(next.slice(-1))} />)}
             <Field label="Title">{props => <Input {...props} value={form.title} maxLength={160} onChange={event => setForm({ ...form, title: event.target.value })} />}</Field>
-            <Field label="Message" hint="Markdown and formulas between dollar signs work here.">{props => <Textarea {...props} className="max-h-[36dvh] min-h-32" value={form.body} onChange={event => setForm({ ...form, body: event.target.value })} />}</Field>
+            <Field label="Message" hint="Markdown and formulas between dollar signs work here.">{props => <PictureTextarea {...props} className="max-h-[36dvh] min-h-32" value={form.body} onChange={event => setForm({ ...form, body: event.target.value })} />}</Field>
             {teaches && to === 'all' && <Toggle label={admin ? 'Everybody can answer' : 'Students can answer'} checked={form.open} onChange={next => setForm({ ...form, open: next })} />}
             <Button size="lg" disabled={!form.title.trim() || !form.body.trim() || send.isPending || (to === 'one' && teaches && !people.length)} onClick={() => send.mutate()}>Send</Button>
           </>
