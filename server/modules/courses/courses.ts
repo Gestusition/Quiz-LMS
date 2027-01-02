@@ -1,3 +1,4 @@
+import { ART_NAMES, TONE_NAMES } from '../../../shared/art';
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, lte, notExists, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -36,10 +37,12 @@ const meetingBody = z
   })
   .refine(meeting => meeting.endsAt > meeting.startsAt, { path: ['endsAt'], error: 'The end comes after the start.' });
 
+const any = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
 const look = {
   icon: z.string().regex(/^[a-z0-9-]{1,40}$/),
   color: z.enum(['teal', 'orange', 'violet', 'green', 'blue', 'pink', 'amber', 'slate']),
-  art: z.enum(['roots', 'surface', 'tree', 'tables'])
+  art: z.enum(ART_NAMES),
+  tone: z.enum(TONE_NAMES)
 };
 export const courseCode = required(20)
   .toUpperCase()
@@ -51,7 +54,9 @@ const courseBody = z.object({
   departmentId: z.number().int().nullable().default(null),
   icon: look.icon.default('book-open'),
   color: look.color.default('teal'),
-  art: look.art.default('surface'),
+  // Without a wish, every new course looks different.
+  art: look.art.default(() => any(ART_NAMES)),
+  tone: look.tone.default(() => any(TONE_NAMES)),
   description: text(5000).default(''),
   officeHours: text(120).default(''),
   credits: z.number().int().min(0).max(60).default(3),
@@ -111,6 +116,7 @@ async function listCourses(user: CurrentUser, query: { q: string; termId?: numbe
       icon: courses.icon,
       color: courses.color,
       art: courses.art,
+      tone: courses.tone,
       cover: courses.cover,
       teachers: sql<string>`coalesce((select string_agg(u.name, ', ' order by u.name) from ${courseMembers} m join ${users} u on u.id = m.user_id where m.course_id = ${courses}.id and m.role = 'teacher' and m.left_at is null), '')`,
       weeks: sql<number>`(select count(*) from ${weeks} w where w.course_id = ${courses}.id)`.mapWith(Number),
@@ -317,6 +323,7 @@ async function copyCourse(user: CurrentUser, id: number, termId: number) {
         icon: source.icon,
         color: source.color,
         art: source.art,
+        tone: source.tone,
         description: source.description,
         officeHours: source.officeHours,
         credits: source.credits,

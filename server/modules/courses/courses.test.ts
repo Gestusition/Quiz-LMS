@@ -210,3 +210,22 @@ test('a course can have letter grades of its own', async () => {
   ).toBe(200);
   expect((await teacher.get(`${path}/gradebook`)).body.letters[0].letter).toBe('Pass');
 });
+
+test('a course without a wish for its drawing gets any of them, and a teacher can choose another one', async () => {
+  const teacher = await signedIn('teacher');
+  const { id: termId } = await term();
+  const make = async (index: number, wish = {}) => {
+    const made = await teacher.post('/courses', { code: `LOOK${index}`, title: 'Look', termId, ...wish });
+    expect(made.status).toBe(201);
+    return (await teacher.get(`/courses/${made.body.id}`)).body;
+  };
+  const courses = await Promise.all(Array.from({ length: 24 }, (_, index) => make(index)));
+  expect(new Set(courses.map(course => course.art)).size).toBeGreaterThan(3);
+  expect(new Set(courses.map(course => course.tone)).size).toBeGreaterThan(1);
+
+  const chosen = await make(99, { art: 'helix', tone: 'ink' });
+  expect(chosen).toMatchObject({ art: 'helix', tone: 'ink' });
+  await teacher.patch(`/courses/${chosen.id}`, { art: 'galaxy', tone: 'own' });
+  expect((await teacher.get(`/courses/${chosen.id}`)).body).toMatchObject({ art: 'galaxy', tone: 'own' });
+  expect((await teacher.patch(`/courses/${chosen.id}`, { art: 'unicorn' })).status).toBe(400);
+});

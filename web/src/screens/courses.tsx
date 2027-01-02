@@ -321,6 +321,17 @@ const Headline = ({
   </div>
 );
 
+/** The top of one of the boxes below it, with a number of its own. */
+const GroupHead = ({ title, text, children }: { title: string; text: string; children: React.ReactNode }) => (
+  <header className="flex items-end gap-3 border-b px-5 pt-4 pb-3.5 md:px-6">
+    <div className="min-w-0">
+      <h2 className="truncate font-medium">{title}</h2>
+      <p className="text-[13px] text-muted-foreground md:text-xs">{text}</p>
+    </div>
+    <p className="ml-auto shrink-0 text-[22px] leading-7 font-medium tracking-[-0.03em]">{children}</p>
+  </header>
+);
+
 /** Says in words what a time stands for. */
 const small = (text: string) => text.replace(/^(Today|Tomorrow|Yesterday)/, word => word.toLowerCase());
 const when = (item: WorkItem) => {
@@ -408,26 +419,21 @@ function GradesTab({ grades }: { grades?: Grades }) {
             const percent = soFar(group.items);
             return (
               <Box key={group.id}>
-                <header className="flex items-end gap-3 border-b px-5 pt-4 pb-3.5 md:px-6">
-                  <div className="min-w-0">
-                    <h2 className="truncate font-medium">{group.name}</h2>
-                    <p className="text-[13px] text-muted-foreground md:text-xs">
-                      {group.weight > 0 ? `${group.weight}% of the grade` : 'Does not change the grade'}
-                    </p>
-                  </div>
-                  <p className="ml-auto text-[22px] leading-7 font-medium tracking-[-0.03em]">
-                    {percent === null ? (
-                      <span className="text-[15px] font-normal tracking-normal text-muted-foreground md:text-ui">
-                        No points yet
-                      </span>
-                    ) : (
-                      <>
-                        {points(Math.round(percent * 10) / 10)}
-                        <span className="ml-0.5 text-[14px] text-muted-foreground">%</span>
-                      </>
-                    )}
-                  </p>
-                </header>
+                <GroupHead
+                  title={group.name}
+                  text={group.weight > 0 ? `${group.weight}% of the grade` : 'Does not change the grade'}
+                >
+                  {percent === null ? (
+                    <span className="text-[15px] font-normal tracking-normal text-muted-foreground md:text-ui">
+                      No points yet
+                    </span>
+                  ) : (
+                    <>
+                      {points(Math.round(percent * 10) / 10)}
+                      <span className="ml-0.5 text-[14px] text-muted-foreground">%</span>
+                    </>
+                  )}
+                </GroupHead>
                 {group.items.length ? (
                   <Timeline
                     className="py-2"
@@ -527,21 +533,11 @@ export function CoursePage() {
           tab === 'weeks' ? 'h-[150px] md:h-[212px]' : 'h-[104px] md:h-[116px]'
         )}
       >
-        <div
-          className={cn(
-            'absolute inset-x-0 top-0 h-[212px] origin-top-right transition-transform duration-300 ease-panel motion-reduce:transition-none',
-            tab !== 'weeks' && !course.cover && 'scale-[0.62]'
-          )}
-        >
-          <CourseArt
-            course={course}
-            className={cn(
-              'top-0 right-0 w-full [mask-image:linear-gradient(#000_20%,transparent_72%)] md:w-[64%] md:[mask-image:linear-gradient(90deg,transparent_4%,#000_56%)]',
-              tab === 'weeks' ? 'h-[150px] md:h-[212px]' : 'h-[104px] md:h-[116px]'
-            )}
-            drawing="top-[-9px] right-[-30%] h-[248px] w-[100%] [mask-image:linear-gradient(90deg,transparent_22%,#000_66%)] md:top-[4px] md:right-[-9%] md:h-[392px] md:w-[62%] md:[mask-image:linear-gradient(90deg,transparent_6%,#000_46%)]"
-          />
-        </div>
+        <CourseArt
+          course={course}
+          rest={30}
+          className="inset-y-0 right-[-28%] h-full w-full [mask-image:linear-gradient(90deg,transparent_34%,#000_62%)] md:right-0 md:w-[74%] md:[mask-image:linear-gradient(90deg,transparent_6%,#000_52%)]"
+        />
         <div className="absolute bottom-4 left-5 flex items-center gap-3.5 md:bottom-6 md:left-8 md:gap-4">
           <CourseTile course={course} className="md:size-[52px]" />
           <div>
@@ -730,45 +726,76 @@ function CheckIn({ id }: { id: number }) {
   );
 }
 
+/** The lectures of each month, the newest first. */
+function byMonth(sessions: Mine['sessions']) {
+  const months = new Map<string, Mine['sessions']>();
+  for (const row of sessions) {
+    const key = row.heldOn.slice(0, 7);
+    months.set(key, [...(months.get(key) ?? []), row]);
+  }
+  return [...months];
+}
+const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long' });
+
 function MyAttendance({ course }: { course: Course }) {
   const { data } = useQuery<Mine>({ queryKey: [`/courses/${course.id}/my-attendance`] });
-  if (!data) return <Loading shape="attendance" className="p-0" />;
+  if (!data) return <Loading shape="grades" className="p-0" />;
   if (!data.sessions.length) return <Empty title="No lists yet">Your teacher starts a list in class.</Empty>;
+  const months = byMonth(data.sessions);
+  const counts = Object.entries(MARKS)
+    .map(([status, mark]) => ({ status, mark, count: data.sessions.filter(row => row.status === status).length }))
+    .filter(({ count }) => count > 0);
   return (
     <>
       <Headline label="You were there in" value={data.percent} aside="of the lectures">
         <dl className="flex flex-wrap gap-x-6 gap-y-1.5">
-          {Object.entries(MARKS).map(([status, [step, label]]) => (
+          {counts.map(({ status, mark: [step, label], count }) => (
             <div key={status} className="flex items-center gap-2">
               <dt className="flex items-center gap-2 text-soft">
                 <i aria-hidden className={cn('size-[7px] rounded-full', MARK_DOT[step])} />
                 {label}
               </dt>
-              <dd className="font-medium">{data.sessions.filter(row => row.status === status).length}</dd>
+              <dd className="font-medium">{count}</dd>
             </div>
           ))}
         </dl>
       </Headline>
-      <Box>
-        <Timeline
-          className="py-2"
-          items={data.sessions}
-          keyOf={row => row.id}
-          stepOf={row => (row.status ? MARKS[row.status][0] : 'next')}
-        >
-          {row => (
-            <div className="flex min-h-[62px] items-start gap-3 py-3 pr-5 pl-12 md:pr-6 md:pl-[52px]">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{row.topic || 'Lecture'}</span>
-                <span className="block truncate text-[13px] text-muted-foreground md:text-xs">
-                  {[shortDay(readDay(row.heldOn)), row.note].filter(Boolean).join(', ')}
-                </span>
-              </span>
-              <span className="text-soft">{row.status ? MARKS[row.status][1] : 'Not marked'}</span>
-            </div>
-          )}
-        </Timeline>
-      </Box>
+      <div className={cn('grid gap-4', months.length > 1 && 'lg:grid-cols-2')}>
+        {months.map(([month, rows]) => {
+          const there = rows.filter(row => row.status === 'present' || row.status === 'late').length;
+          return (
+            <Box key={month}>
+              <GroupHead
+                title={MONTH.format(readDay(rows[0]!.heldOn))}
+                text={`${rows.length} ${rows.length === 1 ? 'lecture' : 'lectures'}`}
+              >
+                {there}
+                <span className="text-muted-foreground"> / {rows.length}</span>
+              </GroupHead>
+              <Timeline
+                className="py-2"
+                items={rows}
+                keyOf={row => row.id}
+                stepOf={row => (row.status ? MARKS[row.status][0] : 'next')}
+              >
+                {row => (
+                  <div className="min-h-[62px] py-3 pr-5 pl-12 md:pr-6 md:pl-[52px]">
+                    <p className="truncate font-medium">{row.topic || 'Lecture'}</p>
+                    {/* The word stands next to the day, so that nobody has to look across the whole page. */}
+                    <p className="truncate text-[13px] text-muted-foreground md:text-xs">
+                      <span className={cn(row.status !== 'present' && 'font-medium text-foreground')}>
+                        {row.status ? MARKS[row.status][1] : 'Not marked'}
+                      </span>
+                      {`, ${shortDay(readDay(row.heldOn))}`}
+                      {row.note && `. ${row.note}`}
+                    </p>
+                  </div>
+                )}
+              </Timeline>
+            </Box>
+          );
+        })}
+      </div>
     </>
   );
 }

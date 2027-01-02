@@ -23,6 +23,8 @@ const coursesBetween = (user: CurrentUser, from: string, to: string) =>
       title: courses.title,
       icon: courses.icon,
       color: courses.color,
+      art: courses.art,
+      tone: courses.tone,
       role: courseMembers.role,
       startsOn: terms.startsOn,
       endsOn: terms.endsOn
@@ -95,7 +97,7 @@ async function myWork(user: CurrentUser) {
   ]);
   return {
     today,
-    courses: attending.map(({ id, title, icon, color }) => ({ id, title, icon, color })),
+    courses: attending.map(({ id, title, icon, color, art, tone }) => ({ id, title, icon, color, art, tone })),
     items,
     lectures: meets
   };

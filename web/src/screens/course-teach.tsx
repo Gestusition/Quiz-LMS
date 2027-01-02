@@ -1,13 +1,26 @@
 'use client';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Check, Clock, Copy, Download, FileInput, Minus, PenLine, Plus, StickyNote, Trash2, X } from 'lucide-react';
+import {
+  Check,
+  Clock,
+  Copy,
+  Download,
+  FileInput,
+  Minus,
+  PenLine,
+  Plus,
+  Shuffle,
+  StickyNote,
+  Trash2,
+  X
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from '@/lib/router';
 import { toast } from 'sonner';
 import { Choice, DraftState, NumberInput, Toggle } from '@/components/app/controls';
 import { DotArt } from '@/components/app/dot-art';
-import { Field } from '@/components/app/field';
+import { Field, Pills } from '@/components/app/field';
 import { Avatar, COURSE_COLORS, COURSE_ICONS, Ring } from '@/components/app/glyphs';
 import { GradeDialog } from '@/components/app/grade-dialog';
 import { Letters } from '@/components/app/letters';
@@ -27,7 +40,8 @@ import { due, left, shortDay, readDay, writeDay, addDays, mondayOf } from '@/lib
 import type { Attendance, Course, Gradebook, Picked, School, TeacherWork } from '@/lib/types';
 import { pictureUrl } from '@/lib/pictures';
 import { cn } from '@/lib/utils';
-import type { Art } from '@/lib/art';
+import { ARTS, type Art, type Tone } from '@/lib/art';
+import { TONES } from '../../../shared/art';
 import { workState } from './work-edit';
 
 const fail = (error: unknown) => {
@@ -846,18 +860,12 @@ export function AttendanceTab({ course }: { course: Course }) {
   );
 }
 
-const ARTS: { value: Art; label: string }[] = [
-  { value: 'roots', label: 'Roots' },
-  { value: 'surface', label: 'Normal distribution' },
-  { value: 'tree', label: 'Recursion tree' },
-  { value: 'tables', label: 'Linked tables' }
-];
 function Look({
   value,
   onChange
 }: {
-  value: { icon: string; color: string; art: Art };
-  onChange: (patch: Partial<{ icon: string; color: string; art: Art }>) => void;
+  value: { icon: string; color: string; art: Art; tone: Tone };
+  onChange: (patch: Partial<{ icon: string; color: string; art: Art; tone: Tone }>) => void;
 }) {
   return (
     <div className="space-y-4">
@@ -907,24 +915,57 @@ function Look({
         </div>
       </div>
       <div>
-        <p className="mb-1.5 text-soft">Drawing</p>
-        <div role="radiogroup" aria-label="Drawing" className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          {ARTS.map(art => (
+        <div className="mb-1.5 flex flex-wrap items-center gap-x-4">
+          <p className="text-soft">Drawing</p>
+          <Button
+            variant="ghost"
+            className="h-9 md:h-[30px]"
+            onClick={() => {
+              const any = <T,>(all: T[], now: T) => {
+                const others = all.filter(one => one !== now);
+                return others[Math.floor(Math.random() * others.length)]!;
+              };
+              onChange({
+                art: any(Object.keys(ARTS) as Art[], value.art),
+                tone: any(Object.keys(TONES) as Tone[], value.tone)
+              });
+            }}
+          >
+            <Shuffle />
+            Surprise me
+          </Button>
+          <Pills
+            label="Colours of the drawing"
+            value={value.tone}
+            onChange={tone => onChange({ tone })}
+            items={(Object.entries(TONES) as [Tone, string][]).map(([tone, label]) => ({ value: tone, label }))}
+            className="md:ml-auto"
+          />
+        </div>
+        <div role="radiogroup" aria-label="Drawing" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          {(Object.entries(ARTS) as [Art, string][]).map(([art, label]) => (
             <button
-              key={art.value}
+              key={art}
               type="button"
               role="radio"
-              aria-checked={value.art === art.value}
-              onClick={() => onChange({ art: art.value })}
+              aria-checked={value.art === art}
+              onClick={() => onChange({ art })}
               className={cn(
                 'overflow-hidden rounded-lg bg-muted pb-1.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-xs',
-                value.art === art.value
+                value.art === art
                   ? 'font-medium shadow-[inset_0_0_0_1.5px_var(--brand)]'
                   : 'text-soft shadow-[inset_0_0_0_1px_var(--border)]'
               )}
             >
-              <DotArt art={art.value} className="h-20 w-full" />
-              {art.label}
+              <DotArt
+                art={art}
+                tone={value.tone}
+                color={value.color}
+                fit="all"
+                rest={value.art === art ? undefined : 2}
+                className="mx-1 mt-1 mb-0.5 h-[78px]"
+              />
+              {label}
             </button>
           ))}
         </div>
@@ -1027,6 +1068,7 @@ export function CourseSettings({ course }: { course: Course }) {
     icon,
     color,
     art,
+    tone,
     departmentId,
     letters
   } = course;
@@ -1043,6 +1085,7 @@ export function CourseSettings({ course }: { course: Course }) {
       icon,
       color,
       art,
+      tone,
       departmentId,
       letters,
       meetings: course.meetings.map(({ kind, weekday, startsAt, endsAt, room }) => ({

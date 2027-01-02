@@ -145,3 +145,40 @@ test('a course shows its drawing everywhere, and a grade that was set by hand sa
   await expect(page.getByText('Your teacher set this grade by hand.')).toBeVisible();
   await expect(page.getByText('A very good project')).toBeVisible();
 });
+
+test('a teacher chooses a drawing, and it moves unless somebody does not want that', async ({
+  as,
+  newCourse,
+  newStudent
+}) => {
+  const teacher = await as(TEACHER);
+  const course = await newCourse(teacher);
+  await teacher.page.goto(`/courses/${course.id}?tab=settings`);
+  const drawings = teacher.page.getByRole('radiogroup', { name: 'Drawing' });
+  await expect(drawings.getByRole('radio')).toHaveCount(14);
+  await drawings.getByRole('radio', { name: 'Helix' }).click();
+  await teacher.page.getByRole('tab', { name: 'Pencil' }).click();
+  await expect
+    .poll(async () => {
+      const { art, tone } = await teacher.api.get(`/courses/${course.id}`);
+      return `${art} ${tone}`;
+    })
+    .toBe('helix ink');
+
+  const { login } = await newStudent(course.id);
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    const { page } = await as(login, { reducedMotion });
+    await page.goto(`/courses/${course.id}`);
+    const picture = () =>
+      page
+        .getByRole('main')
+        .locator('canvas')
+        .first()
+        .evaluate(canvas => (canvas as unknown as { toDataURL(): string }).toDataURL());
+    await expect.poll(async () => (await picture()).length).toBeGreaterThan(4000);
+    await page.waitForTimeout(400);
+    const first = await picture();
+    await page.waitForTimeout(400);
+    expect((await picture()) === first).toBe(reducedMotion === 'reduce');
+  }
+});

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { ADMIN, expect, STUDENT, TEACHER, test } from './school';
+import { ADMIN, expect, giveQuiz, startQuiz, STUDENT, TEACHER, test, TRUTH } from './school';
 
 /** Every page for everybody who may see it. Nothing may go wrong behind it, and everybody has to be able to use it. */
 const PAGES: Record<string, string[]> = {
@@ -122,4 +122,34 @@ test('the grades do not jump when they arrive', async ({ as }) => {
   // Both boxes stand side by side and are as tall as each other.
   expect(right!.y).toBe(left!.y);
   expect(right!.height).toBe(left!.height);
+});
+
+test('on a phone a name can always be read in front of a drawing', async ({ as, newCourse, newStudent }) => {
+  const teacher = await as(TEACHER);
+  const course = await newCourse(teacher);
+  const quiz = await giveQuiz(teacher, course.id, [TRUTH]);
+  const { page } = await as((await newStudent(course.id)).login, { viewport: { width: 390, height: 844 } });
+  const main = page.getByRole('main');
+  const box = async (what: ReturnType<typeof main.locator>) => (await what.boundingBox())!;
+
+  // On the card the words and the button stand on one line, on frosted glass.
+  // A quiz that has begun is always on the card, at any time of the day.
+  await startQuiz(page, quiz.id);
+  await page.goto('/');
+  const card = main.locator('section').filter({ has: page.getByRole('button', { name: 'Go on' }) });
+  await expect(card.getByRole('heading', { name: quiz.title })).toBeVisible();
+  const [words, button] = [
+    await box(card.getByRole('heading').locator('..')),
+    await box(card.getByRole('button', { name: 'Go on' }))
+  ];
+  expect(Math.abs(words.y + words.height / 2 - button.y - button.height / 2)).toBeLessThanOrEqual(2);
+  const glass = await box(card.locator('.backdrop-blur-\\[10px\\]'));
+  expect(glass.y).toBeLessThan(words.y);
+
+  // On the page before the quiz the drawing ends above the words.
+  await page.goto(`/work/${quiz.id}`);
+  const title = main.getByRole('heading', { name: quiz.title, exact: true }).last();
+  await expect(title).toBeVisible();
+  const art = await box(main.locator('canvas').first());
+  expect(art.y + art.height).toBeLessThanOrEqual((await box(title)).y + 2);
 });

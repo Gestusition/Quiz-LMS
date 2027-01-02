@@ -11,14 +11,42 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api, ApiError, messageOf } from '@/lib/api';
 import { restart, useSession } from '@/lib/session';
+import type { Art, Tone } from '@/lib/art';
+import { ART_NAMES } from '../../../shared/art';
+
+/** What each drawing shows, for those who wonder while they wait. */
+const ABOUT: Record<Art, string> = {
+  roots: "The height is $-\\log|z^3-1|$. Each peak is a root, and each line is Newton's method finding it.",
+  surface: 'How often two things happen together, and the line that fits them best.',
+  tree: 'Every branch calls two smaller ones. The thick line is one way down to a leaf.',
+  tables: 'Three tables, and the keys that lead from one to the next.',
+  sphere: 'A planet of 2600 points, each as far from the next as it can be.',
+  waves: 'Two stones in the water, and how their waves meet.',
+  helix: 'The double helix, turning on its side.',
+  attractor: 'The weather of Edward Lorenz, which never comes back to where it was.',
+  galaxy: 'The arms of a galaxy are logarithmic spirals.',
+  knot: 'A trefoil knot. Nobody can undo it without cutting it.',
+  field: 'The field around a small magnet.',
+  ridges: 'Hills behind hills, each one a sum of three waves.',
+  strings: 'Strings that swing, each in one part more than the one above.',
+  flow: 'Wind over a map. Every stream goes its own way.'
+};
+/** Every day another drawing waits at the door. */
+const ofToday = (): { art: Art; tone: Tone } => {
+  const day = Math.floor(Date.now() / 86_400_000);
+  return { art: ART_NAMES[day % ART_NAMES.length]!, tone: day % 2 ? 'ink' : 'blue' };
+};
 
 /** The half with the form and the half with the drawing, which every page before signing in shares. */
 function Front({ title, text, children }: { title: string; text?: string; children: React.ReactNode }) {
   const { data } = useSession();
+  const [today] = useState(ofToday);
   return (
     <main className="relative flex min-h-dvh flex-col overflow-hidden md:block">
       <DotArt
-        art="roots"
+        art={today.art}
+        tone={today.tone}
+        fit="all"
         className="h-[34dvh] w-full shrink-0 [mask-image:linear-gradient(#000_70%,transparent)] md:absolute md:inset-y-[12%] md:right-[-4%] md:h-auto md:w-[62%] md:[mask-image:linear-gradient(90deg,transparent_2%,#000_30%)]"
       />
       <div className="relative px-6 md:flex md:min-h-dvh md:w-[426px] md:flex-col md:justify-center md:px-12">
@@ -32,9 +60,7 @@ function Front({ title, text, children }: { title: string; text?: string; childr
         {text && <p className="mt-1.5 text-soft">{text}</p>}
         <div className="mt-5 pb-10 md:border-t md:border-input md:pt-6 md:pb-0">{children}</div>
         <p className="hidden leading-5 text-muted-foreground md:absolute md:bottom-9 md:block">
-          <Inline>
-            {"The height is $-\\log|z^3-1|$. Each peak is a root, and each red line is Newton's method finding it."}
-          </Inline>
+          <Inline>{ABOUT[today.art]}</Inline>
         </p>
       </div>
     </main>

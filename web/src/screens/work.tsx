@@ -25,7 +25,7 @@ type Mine = NonNullable<Work['mine']>;
 const reload = (work: Work) => refresh(`/work/${work.id}`, '/my/', `/courses/${work.course.id}`);
 
 /** The page before a quiz: what it is, what is allowed and how long it takes. */
-function QuizFront({ work, mine, art }: { work: Work; mine: Mine; art: Course['art'] }) {
+function QuizFront({ work, mine, look }: { work: Work; mine: Mine; look: Pick<Course, 'art' | 'tone'> }) {
   const start = useStart();
   const quiz = work.quiz!;
   const facts: [string, string, string][] = [
@@ -64,8 +64,11 @@ function QuizFront({ work, mine, art }: { work: Work; mine: Mine; art: Course['a
   return (
     <div className="relative flex min-h-full flex-col overflow-hidden">
       <DotArt
-        art={art}
-        className="absolute -top-[4%] right-[-24%] h-[46%] w-[148%] [mask-image:linear-gradient(#000_70%,transparent)] md:-top-[2%] md:right-[-6%] md:h-[78%] md:w-[74%] md:[mask-image:linear-gradient(90deg,transparent_2%,#000_32%)]"
+        art={look.art}
+        tone={look.tone}
+        color={work.course.color}
+        fit="all"
+        className="absolute top-2 right-0 h-[32dvh] w-full [mask-image:linear-gradient(#000_76%,transparent_98%)] md:-top-[2%] md:right-[-6%] md:h-[78%] md:w-[74%] md:[mask-image:linear-gradient(90deg,transparent_2%,#000_32%)]"
       />
       <div className="relative mt-auto px-5 pt-[34dvh] md:px-10">
         <p className="flex items-center gap-2 text-soft">
@@ -541,7 +544,7 @@ export function WorkPage() {
       ]}
     >
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <QuizFront work={work} mine={work.mine} art={course?.art ?? 'roots'} />
+        <QuizFront work={work} mine={work.mine} look={{ art: course?.art ?? 'roots', tone: course?.tone ?? 'blue' }} />
       </div>
     </Page>
   );

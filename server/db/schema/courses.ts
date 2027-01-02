@@ -13,11 +13,13 @@ import {
   time,
   uniqueIndex
 } from 'drizzle-orm/pg-core';
+import { ART_NAMES, TONE_NAMES } from '../../../shared/art';
 import { id, json, at, created, updated, lower } from './columns';
 import { users } from './people';
 import { departments, terms } from './school';
 
-export const artEnum = pgEnum('course_art', ['roots', 'surface', 'tree', 'tables']);
+export const artEnum = pgEnum('course_art', ART_NAMES);
+export const toneEnum = pgEnum('course_tone', TONE_NAMES);
 export const materialKindEnum = pgEnum('material_kind', ['file', 'link']);
 export const meetingKindEnum = pgEnum('meeting_kind', ['lecture', 'lab']);
 export const memberRoleEnum = pgEnum('member_role', ['student', 'teacher']);
@@ -35,6 +37,7 @@ export const courses = pgTable(
     icon: text().notNull().default('book-open'),
     color: text().notNull().default('teal'),
     art: artEnum().notNull().default('surface'),
+    tone: toneEnum().notNull().default('blue'),
     officeHours: text().notNull().default(''),
     /** What the course is about. Students read it on top of the weeks. */
     description: text().notNull().default(''),
