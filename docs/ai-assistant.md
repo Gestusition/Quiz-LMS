@@ -11,6 +11,24 @@ For people who work on the code. How to use it stands in [AI-Assistant.md](../AI
    order that gets through could only show a card.
 4. **Nobody is named.** The results of a quiz go to the model as numbers.
 
+## The parts
+
+```mermaid
+flowchart TD
+  Panel([Panel at the side of the page]) -->|cookie| Routes["routes.ts<br/>checks role, course and limits"]
+  Routes --> Chat["chat.ts<br/>rules and rounds"]
+  Routes --> Sources["sources.ts<br/>the library of the course"]
+  Chat --> Tools["tools.ts<br/>what the model may call"]
+  Tools --> Check["question.ts<br/>is this a real question?"]
+  Tools --> Sources
+  Chat --> Model["model.ts<br/>speaks with the model"]
+  Sources -.->|search by meaning| Model
+  Keys["keys.ts<br/>encrypted keys"] --> Model
+  Model -->|https| Service([Language model of the school or the teacher])
+```
+
+Talks, documents and passages are kept in PostgreSQL. The browser never speaks with the language model, and never gets a key.
+
 ## The way of a question
 
 ```mermaid
@@ -34,6 +52,24 @@ sequenceDiagram
 
 The answer is a line of JSON for each event: `start`, `step`, `text`, `part`, `end` or `error`. `part` is a card. The types stand in
 [`shared/chat.ts`](../shared/chat.ts). When the browser goes away, the request to the model ends as well.
+
+## From a wish to a quiz
+
+```mermaid
+flowchart TD
+  Wish([The teacher asks, or fills in a plan]) --> Read[The assistant reads the course and what is in the bank]
+  Read --> Write[It writes questions]
+  Write --> Valid{{"Does each one work, and does all of it fit the plan?"}}
+  Valid -->|No| Write
+  Valid -->|Yes, or after two more tries for the plan| Card[A card with questions and their sources]
+  Card -->|Another one| Write
+  Card -->|The teacher leaves it| Nothing([Nothing was saved])
+  Card -->|Keep| Where{{Where to?}}
+  Where --> Bank[The question bank]
+  Where --> This[The quiz that is open]
+  Where --> New[A new quiz, as a draft]
+  New --> Publish[The teacher reads it and publishes it]
+```
 
 ## Files
 
