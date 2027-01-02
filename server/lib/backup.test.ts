@@ -43,7 +43,8 @@ test('a backup brings back people and files that are gone', async () => {
     await admin.query(`drop database ${other} with (force)`);
     await admin.end();
   }
-});
+  // It makes a backup and puts it back twice, each with programs of their own.
+}, 30_000);
 
 test('old backups go, and a file that was deleted stays as long as they do', async () => {
   const to = await folder();
