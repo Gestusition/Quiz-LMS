@@ -27,7 +27,7 @@ Each question costs what the service asks for it. An admin sees under **Settings
 
 ## Ask it something
 
-`Ctrl /` opens it at the side of the page. It knows what is open, so "this quiz" and "this week" are enough.
+`Ctrl /`, or `⌘ /` on a Mac, opens it at the side of the page. It knows what is open, so "this quiz" and "this week" are enough.
 
 - *Write 5 questions for this quiz*
 - *What did the class find hard?*

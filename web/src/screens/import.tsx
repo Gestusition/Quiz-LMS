@@ -15,6 +15,7 @@ import {
   type ImportRow
 } from '../../../shared/import';
 import { Choice } from '@/components/app/controls';
+import { useMod } from '@/lib/keys';
 import { Imports } from '@/components/app/imports';
 import { Pills } from '@/components/app/field';
 import { Facts, Page, PanelSection } from '@/components/app/page';
@@ -58,6 +59,7 @@ const decode = (bytes: ArrayBuffer) => {
 };
 
 export function ImportPage() {
+  const mod = useMod();
   const user = useUser();
   const [params, setParams] = useSearchParams();
   const kinds = user.role === 'admin' ? IMPORT_KINDS : (['members', 'questions'] as const);
@@ -391,7 +393,7 @@ export function ImportPage() {
                 Copy the cells from your spreadsheet and paste them here
               </b>
               <span className="mt-1 block text-muted-foreground">
-                With <kbd className="font-sans font-medium text-foreground">Ctrl V</kbd>, or choose a CSV file. You see
+                With <kbd className="font-sans font-medium text-foreground">{mod} V</kbd>, or choose a CSV file. You see
                 everything before it is saved.
               </span>
             </span>

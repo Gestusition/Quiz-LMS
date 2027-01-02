@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { withoutKey } from '../../../shared/content';
 import type { QuestionContent } from '../../../shared/questions';
 import { Figure } from '@/components/app/figure';
-import { Avatar, Key, Ring } from '@/components/app/glyphs';
+import { Avatar, Key, ModKey, Ring } from '@/components/app/glyphs';
 import { Page, PanelSection, useCrowded } from '@/components/app/page';
 import { Prose } from '@/components/app/prose';
 import { Empty, Failed, Loading } from '@/components/app/state';
@@ -344,7 +344,7 @@ function Grader({ frame, reload }: { frame: Frame; reload: () => Promise<unknown
         </div>
         {!phone && (
           <span className="flex gap-1">
-            <Key>Ctrl</Key>
+            <ModKey />
             <Key>Enter</Key>
           </span>
         )}

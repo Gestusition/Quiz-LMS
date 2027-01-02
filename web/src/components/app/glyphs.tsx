@@ -35,6 +35,7 @@ import {
   type LucideIcon
 } from 'lucide-react';
 import { pictureUrl } from '@/lib/pictures';
+import { useMod } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 
 export const COURSE_ICONS: Record<string, LucideIcon> = {
@@ -215,6 +216,12 @@ export const Key = ({ children }: { children: React.ReactNode }) => (
     {children}
   </kbd>
 );
+
+/** The key that goes with a shortcut, by the name it has on this computer. */
+export const ModKey = () => {
+  const name = useMod();
+  return <Key>{name}</Key>;
+};
 
 /** Three dots that take turns, while something is on its way. */
 export const Thinking = ({ label }: { label: string }) => (

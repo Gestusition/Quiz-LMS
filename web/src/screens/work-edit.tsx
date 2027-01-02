@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Ellipsis, GripVertical, Info, Library, Plus, Radio, Scale, TriangleAlert, X } from 'lucide-react';
+import { Ellipsis, GripVertical, Info, Library, Plus, Radio, TriangleAlert, X } from 'lucide-react';
 import { AnimatePresence, motion, Reorder, useDragControls } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from '@/lib/router';
@@ -886,7 +886,7 @@ function QuizEdit({ work, course }: { work: Work; course?: Course }) {
         <div className="px-1 pt-1">
           <Button
             variant="ghost"
-            className="w-full justify-start"
+            className="w-full justify-start px-2 md:px-2"
             title="Every question keeps its share"
             disabled={order.isPending}
             onClick={() => {
@@ -897,7 +897,6 @@ function QuizEdit({ work, course }: { work: Work; course?: Course }) {
               apply(rows.map((row, index) => ({ ...row, points: next[index]! })));
             }}
           >
-            <Scale />
             Make it 100 points
           </Button>
         </div>

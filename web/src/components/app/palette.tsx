@@ -29,7 +29,7 @@ import { useUser } from '@/lib/session';
 import { due } from '@/lib/time';
 import type { CourseList, Found } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { Avatar, CourseIcon, Key } from './glyphs';
+import { Avatar, CourseIcon, Key, ModKey } from './glyphs';
 import { Inline } from './prose';
 import { Talk } from './talk';
 import { KIND } from './work-row';
@@ -215,7 +215,7 @@ function useRows(
         icon: <MessageSquareText aria-hidden className={ROW} strokeWidth={1.8} />,
         aside: (
           <span className="flex gap-1 max-md:hidden">
-            <Key>Ctrl</Key>
+            <ModKey />
             <Key>/</Key>
           </span>
         )

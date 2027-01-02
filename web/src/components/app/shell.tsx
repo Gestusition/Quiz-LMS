@@ -48,10 +48,11 @@ import { api, messageOf } from '@/lib/api';
 import { restart, useUser } from '@/lib/session';
 import { daysFromNow, readDay } from '@/lib/time';
 import type { Course, CourseList, User } from '@/lib/types';
+import { useMod } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 import { AssistantProvider, useAssistant } from '@/lib/assistant';
 import { AssistantPanel } from './assistant-panel';
-import { Avatar, CourseIcon, Key, Logo, Ring } from './glyphs';
+import { Avatar, CourseIcon, Key, ModKey, Logo, Ring } from './glyphs';
 import { PaletteProvider, usePalette } from './palette';
 import { CrowdedContext, PlaceContext, TabsContext, type Place } from './page';
 
@@ -294,6 +295,7 @@ const useUnread = () =>
 function Tools({ small }: { small: boolean }) {
   const show = usePalette();
   const { staff, open, setOpen } = useAssistant();
+  const mod = useMod();
   const look = cn(
     'flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-soft outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
     small && 'mx-auto h-[34px] w-[34px] justify-center px-0'
@@ -301,13 +303,18 @@ function Tools({ small }: { small: boolean }) {
   const icon = cn('shrink-0', small ? 'size-[17px]' : 'size-4');
   return (
     <>
-      <button className={look} title="Ctrl K" aria-label={small ? 'Search' : undefined} onClick={() => show('search')}>
+      <button
+        className={look}
+        title={`${mod} K`}
+        aria-label={small ? 'Search' : undefined}
+        onClick={() => show('search')}
+      >
         <Search className={icon} strokeWidth={1.8} />
         {!small && (
           <>
             Search
             <span aria-hidden className="ml-auto flex gap-1">
-              <Key>Ctrl</Key>
+              <ModKey />
               <Key>K</Key>
             </span>
           </>
@@ -316,7 +323,7 @@ function Tools({ small }: { small: boolean }) {
       {staff && (
         <button
           className={cn(look, open && 'text-foreground')}
-          title="Ctrl /"
+          title={`${mod} /`}
           aria-label={small ? 'Assistant' : undefined}
           aria-pressed={open}
           onClick={() => setOpen(!open)}
@@ -326,7 +333,7 @@ function Tools({ small }: { small: boolean }) {
             <>
               Assistant
               <span aria-hidden className="ml-auto flex gap-1">
-                <Key>Ctrl</Key>
+                <ModKey />
                 <Key>/</Key>
               </span>
             </>
