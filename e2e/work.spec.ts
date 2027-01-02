@@ -128,3 +128,36 @@ test('a topic is shared to edit, and only that topic', async ({ as, newCourse })
   await expect(guest.page.getByText('This course was not found.')).toBeVisible();
   await expect(guest.page.getByText('Weeks', { exact: true })).toHaveCount(0);
 });
+
+test('a teacher is warned when the same students have another quiz at that time', async ({
+  as,
+  newCourse,
+  newStudent
+}) => {
+  const [teacher, colleague] = [await as(TEACHER), await as(COLLEAGUE)];
+  const [mine, other] = [await newCourse(teacher), await newCourse(colleague)];
+  const student = await newStudent(mine.id);
+  await colleague.api.post(`/courses/${other.id}/people`, { userIds: [student.id] });
+  const at = (hours: number) => new Date(Date.now() + (72 + hours) * 3_600_000).toISOString();
+  const theirs = await giveQuiz(colleague, other.id, [TRUTH], { minutes: 60 });
+  await colleague.api.patch(`/work/${theirs.id}`, { opensAt: at(0), closesAt: at(1) });
+
+  const title = only('Mine');
+  const { id } = await teacher.api.post(`/courses/${mine.id}/work`, { kind: 'quiz', title });
+  const question = await teacher.api.post(`/courses/${mine.id}/questions`, { points: 4, ...TRUTH });
+  await teacher.api.put(`/work/${id}/questions`, { questions: [{ id: question.id, points: 4 }] });
+  await teacher.api.patch(`/work/${id}`, { opensAt: at(0), closesAt: at(1), quiz: { minutes: 60 } });
+
+  const { page } = teacher;
+  await page.goto(`/work/${id}`);
+  await expect(page.getByText(`1 student cannot write this and ${theirs.title}`)).toBeVisible();
+  await page.getByRole('button', { name: 'Publish' }).click();
+  const warning = page.getByRole('alertdialog');
+  await expect(warning.getByText(theirs.title)).toBeVisible();
+  await warning.getByRole('button', { name: 'Change the time' }).click();
+  await expect(warning).toHaveCount(0);
+  expect((await teacher.api.get(`/work/${id}`)).publishedAt).toBeNull();
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await warning.getByRole('button', { name: 'Publish anyway' }).click();
+  await expect(page.getByText(/^Published\. Students/)).toBeVisible();
+});

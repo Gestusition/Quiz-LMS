@@ -25,7 +25,7 @@ import {
   Users,
   type LucideIcon
 } from 'lucide-react';
-import { motion, MotionConfig } from 'motion/react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from '@/lib/router';
 import { Broken } from './broken';
@@ -208,7 +208,7 @@ function NavRow({
       </span>
       {!small && (
         <>
-          <span className="truncate">{label}</span>
+          <span className="animate-in truncate duration-300 fade-in-0 motion-reduce:animate-none">{label}</span>
           {aside && <span className="ml-auto text-xs font-normal text-muted-foreground">{aside}</span>}
         </>
       )}
@@ -240,6 +240,7 @@ function WeekTree({ courseId, weekId }: { courseId: number; weekId?: number }) {
     <motion.ul
       initial={{ height: 0, opacity: 0 }}
       animate={{ height: 'auto', opacity: 1 }}
+      exit={{ height: 0, opacity: 0 }}
       transition={SLIDE}
       className="ml-[15px] overflow-hidden"
     >
@@ -417,7 +418,11 @@ function Sidebar({ place, courses, crowded }: { place: Place; courses: CourseLis
                   icon={<CourseIcon course={course} className={small ? 'size-[17px]' : undefined} />}
                   active={pathname.startsWith(`/courses/${course.id}`) || (small && place.courseId === course.id)}
                 />
-                {!small && place.courseId === course.id && <WeekTree courseId={course.id} weekId={place.weekId} />}
+                <AnimatePresence initial={false}>
+                  {!small && place.courseId === course.id && (
+                    <WeekTree key="weeks" courseId={course.id} weekId={place.weekId} />
+                  )}
+                </AnimatePresence>
               </div>
             ))}
           </nav>

@@ -24,7 +24,8 @@ import type {
   Waiting as WT,
   Question as Q,
   QuestionList as QL,
-  TeacherWork as TW
+  TeacherWork as TW,
+  Clashes as QC
 } from '../../../server/modules/assessment';
 import type {
   Course as C,
@@ -59,6 +60,7 @@ export interface Session {
 }
 
 export type Live = Json<LV>;
+export type Clashes = Json<QC>;
 export type Gradebook = Json<GB>;
 export type Answers = Json<AN>;
 export type Results = Json<RS>;

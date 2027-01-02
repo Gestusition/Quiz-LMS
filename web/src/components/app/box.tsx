@@ -19,7 +19,7 @@ export const BoxHead = ({ title, aside }: { title: string; aside?: React.ReactNo
  * not fit into a part scrolls inside it. On a phone everything goes down the page.
  */
 export const Fit = ({ children }: { children: React.ReactNode }) => (
-  <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-color:var(--thumb)_transparent] [scrollbar-width:thin]">
+  <div className="min-h-0 flex-1 animate-swap overflow-y-auto motion-reduce:animate-none [scrollbar-color:var(--thumb)_transparent] [scrollbar-width:thin]">
     <div className="flex flex-col gap-5 pb-10 lg:h-full lg:min-h-[588px] lg:gap-3 lg:pb-3">{children}</div>
   </div>
 );
@@ -129,7 +129,7 @@ export function PartList({
       tabIndex={keys ? 0 : undefined}
       onScroll={look}
       className={cn(
-        'overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-0 [scrollbar-color:var(--thumb)_transparent] [scrollbar-width:thin]',
+        'animate-swap overflow-y-auto outline-none motion-reduce:animate-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-0 [scrollbar-color:var(--thumb)_transparent] [scrollbar-width:thin]',
         open ? '-mr-3 pr-3' : '-mx-4 px-4 md:-mx-5 md:px-5',
         tall ? 'max-h-[430px] md:max-h-[358px]' : 'max-h-[330px] md:max-h-[250px]',
         more && '[mask-image:linear-gradient(#000_calc(100%-44px),transparent)]'

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '@/lib/router';
+import { SWAP } from '@/components/app/motion';
 import { Pills } from '@/components/app/field';
 import { Ring } from '@/components/app/glyphs';
 import { Page } from '@/components/app/page';
@@ -324,66 +325,68 @@ export function CalendarPageView() {
         </>
       }
     >
-      {view === 'month' ? (
-        <MonthView start={monthStart} data={data} selected={date} />
-      ) : (
-        <>
-          <div className="grid shrink-0 grid-cols-[54px_repeat(7,minmax(0,1fr))] border-b">
-            <span />
-            {days.map(day => (
-              <div
-                key={writeDay(day)}
-                className={cn(
-                  'flex h-10 items-center gap-1.5 border-l px-2.5',
-                  writeDay(day) === today ? 'font-semibold' : 'text-muted-foreground'
-                )}
-              >
-                {day.toLocaleDateString('en-GB', { weekday: 'short' })}
-                <span
+      <div key={view} className={cn('flex min-h-0 flex-1 flex-col', SWAP)}>
+        {view === 'month' ? (
+          <MonthView start={monthStart} data={data} selected={date} />
+        ) : (
+          <>
+            <div className="grid shrink-0 grid-cols-[54px_repeat(7,minmax(0,1fr))] border-b">
+              <span />
+              {days.map(day => (
+                <div
+                  key={writeDay(day)}
                   className={cn(
-                    writeDay(day) === today &&
-                      'grid size-6 place-items-center rounded-full bg-primary text-primary-foreground'
+                    'flex h-10 items-center gap-1.5 border-l px-2.5',
+                    writeDay(day) === today ? 'font-semibold' : 'text-muted-foreground'
                   )}
                 >
-                  {day.getDate()}
-                </span>
-              </div>
-            ))}
-            <span className="border-t pt-2.5 pl-3 text-[11.5px] text-muted-foreground">Due</span>
-            {days.map(day => (
-              <div key={writeDay(day)} className="min-h-10 min-w-0 space-y-1 border-t border-l p-1.5">
-                {dayOf(data, day).due.map(item => (
-                  <Link
-                    key={item.id}
-                    to={`/work/${item.id}`}
-                    title={`${item.title}, ${due(item.closesAt)}`}
-                    className="flex h-6 items-center gap-1.5 rounded-md px-1.5 text-xs shadow-[inset_0_0_0_1px_var(--input)] hover:bg-muted"
+                  {day.toLocaleDateString('en-GB', { weekday: 'short' })}
+                  <span
+                    className={cn(
+                      writeDay(day) === today &&
+                        'grid size-6 place-items-center rounded-full bg-primary text-primary-foreground'
+                    )}
                   >
-                    <Ring state={item.state ? RING[item.state] : 'todo'} className="md:size-3" />
-                    <span className="truncate">{item.title}</span>
-                  </Link>
-                ))}
-              </div>
-            ))}
-          </div>
-          <ScrollArea viewportRef={scroller} className="min-h-0 flex-1">
-            <div className="flex">
-              <Hours />
-              <div className="grid flex-1 grid-cols-7">
-                {days.map((day, index) => (
-                  <div
-                    key={writeDay(day)}
-                    className={cn('relative border-l', index > 4 && 'bg-muted/50')}
-                    style={{ height: (LAST - FIRST) * HOUR }}
-                  >
-                    <DayColumn blocks={dayOf(data, day).blocks} today={writeDay(day) === today} />
-                  </div>
-                ))}
-              </div>
+                    {day.getDate()}
+                  </span>
+                </div>
+              ))}
+              <span className="border-t pt-2.5 pl-3 text-[11.5px] text-muted-foreground">Due</span>
+              {days.map(day => (
+                <div key={writeDay(day)} className="min-h-10 min-w-0 space-y-1 border-t border-l p-1.5">
+                  {dayOf(data, day).due.map(item => (
+                    <Link
+                      key={item.id}
+                      to={`/work/${item.id}`}
+                      title={`${item.title}, ${due(item.closesAt)}`}
+                      className="flex h-6 items-center gap-1.5 rounded-md px-1.5 text-xs shadow-[inset_0_0_0_1px_var(--input)] hover:bg-muted"
+                    >
+                      <Ring state={item.state ? RING[item.state] : 'todo'} className="md:size-3" />
+                      <span className="truncate">{item.title}</span>
+                    </Link>
+                  ))}
+                </div>
+              ))}
             </div>
-          </ScrollArea>
-        </>
-      )}
+            <ScrollArea viewportRef={scroller} className="min-h-0 flex-1">
+              <div className="flex">
+                <Hours />
+                <div className="grid flex-1 grid-cols-7">
+                  {days.map((day, index) => (
+                    <div
+                      key={writeDay(day)}
+                      className={cn('relative border-l', index > 4 && 'bg-muted/50')}
+                      style={{ height: (LAST - FIRST) * HOUR }}
+                    >
+                      <DayColumn blocks={dayOf(data, day).blocks} today={writeDay(day) === today} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </ScrollArea>
+          </>
+        )}
+      </div>
     </Page>
   );
 }

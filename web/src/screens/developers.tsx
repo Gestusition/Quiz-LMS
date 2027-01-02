@@ -5,6 +5,7 @@ import { ChevronRight, Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { fold } from '../../../shared/text';
 import { SearchBox } from '@/components/app/filters';
+import { Reveal } from '@/components/app/motion';
 import { GroupHead, Page } from '@/components/app/page';
 import { Empty, Failed, Loading } from '@/components/app/state';
 import { TryIt, type Operation, type Schema } from '@/components/app/try-it';
@@ -150,8 +151,8 @@ export function Developers() {
                           )}
                         />
                       </button>
-                      {open && (
-                        <div className="grid animate-in gap-x-10 gap-y-5 pb-5 duration-200 fade-in-0 md:pl-[68px] lg:grid-cols-2">
+                      <Reveal show={open}>
+                        <div className="grid gap-x-10 gap-y-5 pb-5 md:pl-[68px] lg:grid-cols-2">
                           <div className="min-w-0 space-y-3">
                             <p>
                               <span className="text-muted-foreground">For </span>
@@ -197,7 +198,7 @@ export function Developers() {
                             <TryIt path={path} method={method} operation={operation} />
                           </div>
                         </div>
-                      )}
+                      </Reveal>
                     </div>
                   );
                 })}

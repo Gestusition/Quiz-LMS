@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { DotArt } from '@/components/app/dot-art';
 import { Field } from '@/components/app/field';
 import { Logo } from '@/components/app/glyphs';
+import { SWAP } from '@/components/app/motion';
 import { Inline } from '@/components/app/prose';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -54,11 +55,13 @@ function Front({ title, text, children }: { title: string; text?: string; childr
           <Logo />
           {data?.schoolName ?? 'Quiz LMS'}
         </div>
-        <h1 className="mt-5 text-[30px] leading-9 font-medium tracking-[-0.03em] md:mt-0 md:text-[32px] md:leading-10">
-          {title}
-        </h1>
-        {text && <p className="mt-1.5 text-soft">{text}</p>}
-        <div className="mt-5 pb-10 md:border-t md:border-input md:pt-6 md:pb-0">{children}</div>
+        <div key={title} className={SWAP}>
+          <h1 className="mt-5 text-[30px] leading-9 font-medium tracking-[-0.03em] md:mt-0 md:text-[32px] md:leading-10">
+            {title}
+          </h1>
+          {text && <p className="mt-1.5 text-soft">{text}</p>}
+          <div className="mt-5 pb-10 md:border-t md:border-input md:pt-6 md:pb-0">{children}</div>
+        </div>
         <p className="hidden leading-5 text-muted-foreground md:absolute md:bottom-9 md:block">
           <Inline>{ABOUT[today.art]}</Inline>
         </p>

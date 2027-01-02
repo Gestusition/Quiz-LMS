@@ -50,6 +50,8 @@ take exams that survive a lost connection, and read their results. Admins look a
   many questions each click would show
 - **Quizzes** with a time limit, several tries, mixed order, points off for wrong answers, and results at once, after the end
   or by hand. Settings can be kept as a template
+- **A warning before two quizzes meet.** If the same students have another quiz at that time, in whichever course, the teacher
+  hears how many they are, and the admin sees it too
 - **Sharing** a question, a topic, the whole bank or a quiz with teachers of other courses, to read or to edit. Nobody gets to
   students or grades this way
 - **A first page** with the quiz that runs, answer by answer for each student, what has to be graded or answered, and where

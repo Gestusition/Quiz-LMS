@@ -105,6 +105,7 @@ export const API_TEXTS: Record<string, Text> = {
   'POST /work/{id}/copy': ['Copies it as a draft, also into another course', TEACH],
   'PUT /work/{id}/questions': ['Sets the questions of a quiz, their order and points', TEACH],
   'POST /work/{id}/extra-time': ['Gives some students or the whole class more minutes', TEACH],
+  'GET /work/{id}/clashes': ['Other quizzes that the same students have at that time or on that day', TEACH],
   'GET /work/{id}/live': ['How far everybody is while a quiz runs. It shows no answers', TEACH],
   'GET /work/{id}/results': ['Every score, and how well each question went', TEACH],
   'POST /work/{id}/release': ['Gives the results out, or takes them back', TEACH],

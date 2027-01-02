@@ -143,6 +143,12 @@
       transform: scaleY(0);
     }
   }
+  --animate-swap: swap 200ms ease-out backwards;
+  @keyframes swap {
+    from {
+      opacity: 0;
+    }
+  }
   --animate-rise: rise 360ms var(--ease-panel) backwards;
   @keyframes rise {
     from {
@@ -189,5 +195,28 @@
   button:not(:disabled),
   [role='button']:not(:disabled) {
     @apply cursor-pointer;
+  }
+}
+
+/* What opens below a line of its own, such as the settings for Safe Exam Browser. Older browsers open it at once. */
+:root {
+  interpolate-size: allow-keywords;
+}
+details::details-content {
+  height: 0;
+  overflow: clip;
+  opacity: 0;
+  transition:
+    height 280ms var(--ease-panel),
+    opacity 200ms ease-out,
+    content-visibility 280ms allow-discrete;
+}
+details[open]::details-content {
+  height: auto;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  details::details-content {
+    transition: none;
   }
 }
