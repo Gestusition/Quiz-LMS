@@ -5,6 +5,7 @@ import { ChevronDown, Library, Plus, Star } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from '@/lib/router';
 import { CourseArt, CourseCard, CourseTile } from '@/components/app/course-card';
+import { Box, BoxHead } from '@/components/app/box';
 import { Pills } from '@/components/app/field';
 import { Avatar, CourseIcon, Ring } from '@/components/app/glyphs';
 import { Page } from '@/components/app/page';
@@ -275,17 +276,6 @@ const WorkList = ({ items, empty }: { items: WorkItem[] | undefined; empty: stri
     </div>
   );
 
-const Box = ({ className, children }: { className?: string; children: React.ReactNode }) => (
-  <section className={cn('overflow-hidden rounded-xl bg-card shadow-[0_0_0_1px_var(--border)]', className)}>
-    {children}
-  </section>
-);
-const BoxHead = ({ title, aside }: { title: string; aside?: React.ReactNode }) => (
-  <h2 className="flex min-h-11 items-center gap-3 border-b px-4 font-medium">
-    {title}
-    <span className="ml-auto font-normal text-muted-foreground">{aside}</span>
-  </h2>
-);
 /** What the graded work of a group comes to so far, in percent. */
 const soFar = (items: WorkItem[]) => {
   const graded = items.filter(item => item.given !== null && item.points > 0);

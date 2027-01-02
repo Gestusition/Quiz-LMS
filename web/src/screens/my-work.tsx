@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, CornerDownLeft, Presentation } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from '@/lib/router';
-import { DotArt } from '@/components/app/dot-art';
 import { Pills } from '@/components/app/field';
 import { CourseIcon, Ring } from '@/components/app/glyphs';
 import { Facts, GroupHead, Page, usePanelOpen } from '@/components/app/page';
@@ -224,7 +223,6 @@ export function MyWork() {
       panel={beside}
     />
   );
-  const hero = phone && view === 'todo' ? lists.now[0] : undefined;
   return (
     <Page
       title="My work"
@@ -270,39 +268,12 @@ export function MyWork() {
         <Loading rows={10} />
       ) : (
         <div className="pb-6">
-          {hero && (
-            <section className="relative mx-5 mt-1 mb-3 h-[212px] overflow-hidden rounded-xl bg-card shadow-panel">
-              <DotArt
-                art={courseOf(hero)?.art ?? 'roots'}
-                tone={courseOf(hero)?.tone}
-                color={courseOf(hero)?.color}
-                fit="all"
-                className="absolute inset-x-0 top-1 h-[186px]"
-              />
-              {/* Frosted glass, which begins softly, so that the drawing goes on behind the words. */}
-              <div
-                aria-hidden
-                className="absolute inset-x-0 bottom-0 h-[104px] bg-card/75 [mask-image:linear-gradient(transparent,#000_34%)] backdrop-blur-[10px]"
-              />
-              <div className="absolute inset-x-0 bottom-0 flex h-[76px] items-center gap-3 pr-3.5 pl-4">
-                <div className="min-w-0 flex-1">
-                  <h2 className="truncate text-[19px] leading-6 font-medium tracking-tight">{hero.title}</h2>
-                  <p className="truncate text-[14px] text-soft">
-                    {hero.closesAt ? `Open until ${due(hero.closesAt)}` : courseOf(hero)?.title}
-                  </p>
-                </div>
-                <Button size="lg" disabled={start.isPending} onClick={() => start.mutate(hero.id)}>
-                  {hero.state === 'started' ? 'Go on' : 'Start'}
-                </Button>
-              </div>
-            </section>
-          )}
           {view === 'todo' ? (
             <>
-              {lists.now.length > (hero ? 1 : 0) && (
+              {lists.now.length > 0 && (
                 <>
                   <GroupHead title="Open now" count={lists.now.length} now />
-                  {lists.now.slice(hero ? 1 : 0).map(row)}
+                  {lists.now.map(row)}
                 </>
               )}
               {GROUPS.map(({ key, title }) => {

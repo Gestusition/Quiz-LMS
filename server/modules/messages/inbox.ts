@@ -97,6 +97,23 @@ async function listThreads(user: CurrentUser, { courseId, show, before }: z.infe
 }
 export type Inbox = Awaited<ReturnType<typeof listThreads>>;
 
+/** The newest threads for the first page of somebody, and how many of all are new. */
+export async function latestThreads(user: CurrentUser, limit: number) {
+  const { items } = await listThreads(user, { show: 'open' });
+  return {
+    unread: items.filter(item => item.unread).length,
+    items: items.slice(0, limit).map(({ id, title, course, lastAuthor, excerpt, lastAt, unread }) => ({
+      id,
+      title,
+      course,
+      lastAuthor,
+      excerpt,
+      lastAt,
+      unread
+    }))
+  };
+}
+
 /** For the search. Words in any message of a thread count. */
 export const findThreads = (user: CurrentUser, q: string, limit: number) =>
   db

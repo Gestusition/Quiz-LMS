@@ -4,6 +4,7 @@ import {
   Calendar,
   CircleDashed,
   FileInput,
+  House,
   Inbox,
   Library,
   MessageSquareText,
@@ -48,9 +49,10 @@ export const usePalette = () => useContext(OpenContext);
 const EASE = { duration: 0.28, ease: [0.32, 0.72, 0, 1] } as const;
 
 const PAGES: { to: string; label: string; icon: LucideIcon; words?: string; for: string }[] = [
-  { to: '/', label: 'My work', icon: CircleDashed, for: 'student' },
-  { to: '/', label: 'Today', icon: CircleDashed, for: 'teacher' },
-  { to: '/', label: 'Overview', icon: CircleDashed, for: 'admin' },
+  { to: '/', label: 'Home', icon: House, words: 'dashboard start', for: 'student' },
+  { to: '/work', label: 'My work', icon: CircleDashed, for: 'student' },
+  { to: '/', label: 'Today', icon: House, words: 'dashboard home', for: 'teacher' },
+  { to: '/', label: 'Overview', icon: House, words: 'dashboard home', for: 'admin' },
   { to: '/inbox', label: 'Inbox', icon: Inbox, words: 'messages news', for: 'student teacher admin' },
   { to: '/calendar', label: 'Calendar', icon: Calendar, for: 'student teacher' },
   { to: '/grades', label: 'Grades', icon: Library, for: 'student' },

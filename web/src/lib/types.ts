@@ -3,6 +3,7 @@ import type {
   Found as FO,
   CalendarPage as CP,
   MyWork as MW,
+  StudentHome as SH0,
   Overview as OV,
   TeacherToday as TT,
   ImportDetail as ID,
@@ -43,6 +44,7 @@ export type Course = Json<C>;
 export type CourseList = Json<CL>;
 export type Week = Json<W>;
 export type MyWork = Json<MW>;
+export type StudentHome = Json<SH0>;
 export type CalendarPage = Json<CP>;
 export type Work = Json<WK>;
 export type WorkItem = Json<WI>;

@@ -5,8 +5,10 @@ import { db } from '../../db';
 import { attempts, courseMembers, courses, meetings, terms, weeks, work } from '../../db/schema';
 import { badRequest } from '../../lib/errors';
 import { day, route } from '../../lib/route';
-import { closeExpired, live, inCourses, workOf } from '../assessment';
+import { closeExpired, gradesOf, live, inCourses, workOf } from '../assessment';
+import { lecturesSeen } from '../courses';
 import type { CurrentUser } from '../identity';
+import { latestThreads } from '../messages';
 import { getSettings } from '../platform';
 
 const DAY = 86_400_000;
@@ -103,6 +105,38 @@ async function myWork(user: CurrentUser) {
   };
 }
 export type MyWork = Awaited<ReturnType<typeof myWork>>;
+
+const AHEAD = 6;
+/** The first page of a student: what comes next, the newest results, the courses and the newest messages. */
+async function home(user: CurrentUser) {
+  const { timeZone } = await getSettings();
+  const today = todayIn(timeZone);
+  const attending = (await coursesBetween(user, today, today)).filter(course => course.role === 'student');
+  const ids = attending.map(course => course.id);
+  const [grades, seen, meets, messages] = await Promise.all([
+    gradesOf(user, ids),
+    lecturesSeen(user.id, ids),
+    lectures(user, today, addDays(today, AHEAD)),
+    latestThreads(user, 4)
+  ]);
+  const items = grades.items;
+  return {
+    today,
+    courses: attending.map(({ id, title, icon, color, art, tone }) => {
+      const { percent = null, letter = null } = grades.courses.find(course => course.id === id) ?? {};
+      const { there = 0, held = 0 } = seen.find(row => row.courseId === id) ?? {};
+      return { id, title, icon, color, art, tone, percent, letter, there, held };
+    }),
+    open: items.filter(item => ['soon', 'todo', 'started', 'returned'].includes(item.state)),
+    results: items
+      .filter(item => item.state === 'graded' && item.given !== null && item.resultAt)
+      .sort((a, b) => b.resultAt!.getTime() - a.resultAt!.getTime())
+      .slice(0, 5),
+    lectures: meets,
+    messages
+  };
+}
+export type StudentHome = Awaited<ReturnType<typeof home>>;
 
 async function calendar(user: CurrentUser, from: string, to: string) {
   const list = await coursesBetween(user, from, to);
@@ -203,6 +237,10 @@ async function teacherToday(user: CurrentUser) {
 export type TeacherToday = Awaited<ReturnType<typeof teacherToday>>;
 
 export const myRoutes = Router()
+  .get(
+    '/my/home',
+    route({ access: 'student' }, ({ user }) => home(user))
+  )
   .get(
     '/my/work',
     route({ access: 'student' }, ({ user }) => myWork(user))

@@ -63,10 +63,12 @@ interface NavItem {
 }
 const NAV: Record<User['role'], NavItem[]> = {
   student: [
-    { to: '/', label: 'My work', icon: CircleDashed, tab: 'Work' },
+    { to: '/', label: 'Home', icon: House, tab: 'Home' },
+    { to: '/work', label: 'My work', icon: CircleDashed, tab: 'Work' },
     { to: '/inbox', label: 'Inbox', icon: InboxIcon, tab: 'Inbox' },
     { to: '/calendar', label: 'Calendar', icon: Calendar, tab: 'Calendar' },
-    { to: '/grades', label: 'Grades', icon: ChartNoAxesColumn, tab: 'Grades' }
+    // On a phone there is room for five. Home leads to the grades.
+    { to: '/grades', label: 'Grades', icon: ChartNoAxesColumn }
   ],
   teacher: [
     { to: '/', label: 'Today', icon: House, tab: 'Today' },

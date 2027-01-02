@@ -178,6 +178,8 @@ export async function workOf(user: CurrentUser, courseIds: number[]) {
     const notYet = row.opensAt !== null && row.opensAt > now;
     let state: WorkState = notYet ? 'soon' : 'todo';
     let given: number | null = null;
+    /** Since when the student can see the points. */
+    let resultAt: Date | null = null;
     if (row.kind === 'quiz') {
       const visible = resultsVisible({ results: results!, releasedAt }, row.closesAt);
       const best = own
@@ -186,11 +188,15 @@ export async function workOf(user: CurrentUser, courseIds: number[]) {
       if (running) state = 'started';
       else if (own.length) state = visible && best ? 'graded' : 'handed_in';
       else if (closed) state = 'missed';
-      if (visible && best) given = round(best.score! * (row.points / best.maxScore));
+      if (visible && best) {
+        given = round(best.score! * (row.points / best.maxScore));
+        resultAt = results === 'by_hand' ? releasedAt : results === 'at_once' ? best.submittedAt : row.closesAt;
+      }
     } else if (row.kind === 'worksheet') {
       if (submission?.gradedAt) {
         state = 'graded';
         given = afterLate(submission, latePenalty);
+        resultAt = submission.gradedAt;
       } else if (submission?.submittedAt) state = 'handed_in';
       else if (submission?.comment) state = 'returned';
       else if (closed && latePenalty === null) state = 'missed';
@@ -207,11 +213,13 @@ export async function workOf(user: CurrentUser, courseIds: number[]) {
     if (change && out) {
       state = 'graded';
       given = change.points;
+      resultAt = change.changedAt;
     }
     return {
       ...row,
       state,
       given,
+      resultAt,
       /** Not null when a teacher set the points by hand. */ changedNote: note,
       attemptId: running?.id ?? own[0]?.id ?? null,
       triesUsed: own.length,
