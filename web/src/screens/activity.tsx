@@ -12,6 +12,7 @@ import { Empty, Failed, Loading } from '@/components/app/state';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
+import { changesIn, sentence } from '@/lib/changes';
 import { clock, daysFromNow, longDay } from '@/lib/time';
 import type { ActivityPage } from '@/lib/types';
 
@@ -27,60 +28,36 @@ const WHERE: Record<string, (id: number) => string> = {
   attempt: id => `/attempts/${id}`,
   message: id => `/inbox/${id}`
 };
-const FIELD: Record<string, string> = {
-  departmentId: 'department',
-  classId: 'class',
-  extraMinutes: 'extra minutes',
-  endsAt: 'end',
-  startsOn: 'first day',
-  endsOn: 'last day',
-  courseId: 'course',
-  officeHours: 'office hours',
-  schoolName: 'school name',
-  timeZone: 'time zone'
-};
-const nameIn = (values: unknown) => {
-  const source = (values ?? {}) as Record<string, unknown>;
-  const found = source.name ?? source.title ?? source.code;
-  return typeof found === 'string' ? found : '';
-};
-export const sentence = (row: Row) => [row.action, nameIn(row.after) || nameIn(row.before)].filter(Boolean).join(': ');
-
-const show = (value: unknown): string =>
-  value === null || value === undefined || value === ''
-    ? 'nothing'
-    : value === true
-      ? 'yes'
-      : value === false
-        ? 'no'
-        : typeof value === 'object'
-          ? JSON.stringify(value)
-              .replace(/[{}"[\]]/g, '')
-              .replace(/,/g, ', ')
-              .slice(0, 120)
-          : String(value).slice(0, 120);
 /** What was before and what is now, field by field. */
 export function Change({ row }: { row: Pick<Row, 'before' | 'after'> }) {
-  const [before, after] = [row.before, row.after].map(side => (side ?? {}) as Record<string, unknown>);
-  if (typeof after!.tries === 'number')
+  const after = (row.after ?? {}) as Record<string, unknown>;
+  const look = 'mt-1 text-[13px] text-muted-foreground md:text-xs';
+  if (typeof after.address === 'string')
     return (
-      <p className="mt-1 text-[13px] text-muted-foreground md:text-xs">
-        {after!.tries === 1 ? 'Once' : `${after!.tries} times`} from {String(after!.address)}
+      <p className={look}>
+        {after.tries === 1 ? 'Once' : `${after.tries} times`} from {after.address}
       </p>
     );
-  const keys = Object.keys(after!).length && Object.keys(before!).length ? Object.keys(after!) : [];
-  if (!keys.length) return null;
+  const lines = changesIn(row.before, row.after);
+  if (!lines.length) return null;
   return (
-    <ul className="mt-1 text-[13px] text-muted-foreground md:text-xs">
-      {keys.slice(0, 6).map(key => (
-        <li key={key}>
-          {FIELD[key] ?? key}: {show(before![key])} became <span className="text-foreground">{show(after![key])}</span>
+    <ul className={look}>
+      {lines.slice(0, MOST).map(({ name, values }, index) => (
+        <li key={index} className="break-words">
+          {values ? (
+            <>
+              {name}: {values[0]} became <span className="text-foreground">{values[1]}</span>
+            </>
+          ) : (
+            `${name}: changed`
+          )}
         </li>
       ))}
-      {keys.length > 6 && <li>and {keys.length - 6} more</li>}
+      {lines.length > MOST && <li>and {lines.length - MOST} more</li>}
     </ul>
   );
 }
+const MOST = 6;
 
 const KINDS = [
   { value: 'all', label: 'Changes' },

@@ -23,7 +23,8 @@ import { ago, moment } from '@/lib/time';
 import type { ActivityPage, CourseList, PeoplePage, Person, School, SignInCodes, TeacherWork } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { deviceName } from './account';
-import { Change, sentence } from './activity';
+import { Change } from './activity';
+import { sentence } from '@/lib/changes';
 
 const fail = (error: unknown) => {
   toast.error(messageOf(error));

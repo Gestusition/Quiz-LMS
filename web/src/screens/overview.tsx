@@ -33,7 +33,7 @@ import { api, messageOf, refresh } from '@/lib/api';
 import { ago, due, readDay, shortDay, weekday } from '@/lib/time';
 import type { ActivityPage, Overview, SignInCodes } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { sentence } from './activity';
+import { sentence } from '@/lib/changes';
 
 const fail = (error: unknown) => {
   toast.error(messageOf(error));

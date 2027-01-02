@@ -5,6 +5,7 @@ import { config } from '../../config';
 import { db } from '../../db';
 import { activity, imports, users } from '../../db/schema';
 import { day, route } from '../../lib/route';
+import { readable } from './readable';
 import { DAILY } from './record';
 import { getSettings } from './settings';
 
@@ -55,7 +56,7 @@ const listActivity = async (query: z.infer<typeof listQuery>) => {
     )
     .orderBy(desc(activity.id))
     .limit(size + 1);
-  return { items: rows.slice(0, size), more: rows.length > size };
+  return { items: await readable(rows.slice(0, size)), more: rows.length > size };
 };
 export type ActivityPage = Awaited<ReturnType<typeof listActivity>>;
 
