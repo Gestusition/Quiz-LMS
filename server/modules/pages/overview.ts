@@ -20,6 +20,7 @@ import {
   work
 } from '../../db/schema';
 import { route } from '../../lib/route';
+import { clashesAhead } from '../assessment';
 import { guessedAccounts } from '../identity';
 import { recentTroubles } from '../../lib/alerts';
 import { backupTrouble, getSettings } from '../platform';
@@ -43,7 +44,7 @@ async function findings(): Promise<Finding[]> {
       Number
     );
   const [term] = await db.select().from(terms).where(eq(terms.current, true));
-  const [now, drafts, empty, weights, people, old, [{ admins } = { admins: 0 }], backup, guessed, left, shut] =
+  const [now, drafts, empty, weights, people, old, [{ admins } = { admins: 0 }], backup, guessed, left, shut, clashes] =
     await Promise.all([
       db
         .select({
@@ -134,7 +135,8 @@ async function findings(): Promise<Finding[]> {
             sql`(${blocks.endsAt} is null or ${blocks.endsAt} > now())`
           )
         )
-        .orderBy(desc(blocks.id))
+        .orderBy(desc(blocks.id)),
+      clashesAhead()
     ]);
   const list: (Finding | false | null | undefined)[] = [
     !term && {
@@ -215,6 +217,13 @@ async function findings(): Promise<Finding[]> {
       title: `${row.title} waits for grades`,
       detail: `${plural(row.waiting, 'answer')} in ${row.course}, for more than two weeks.`,
       to: `/work/${row.id}/results`
+    })),
+    ...clashes.map(({ one, other, students }) => ({
+      key: `clash:${one.id}:${other.id}`,
+      level: 'look' as const,
+      title: `${one.title} and ${other.title} are at the same time`,
+      detail: `${plural(students, 'student')} of ${one.course === other.course ? one.course : `${one.course} and ${other.course}`} cannot write both.`,
+      to: `/work/${one.id}`
     })),
     backup && { key: `backup:${backup.title}`, level: 'wrong', ...backup, to: '/settings' },
     ...recentTroubles()

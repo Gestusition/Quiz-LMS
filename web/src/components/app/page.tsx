@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Info, PanelRight, X } from 'lucide-react';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { Link } from '@/lib/router';
+import { SWAP } from '@/components/app/motion';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -105,7 +106,7 @@ export function Page({ title, crumbs, back, note, actions, toolbar, panel, dock,
       {phone ? <Info /> : <PanelRight />}
     </Button>
   );
-  const body = plain ? children : <ScrollArea className="min-h-0 flex-1">{children}</ScrollArea>;
+  const body = plain ? children : <ScrollArea className={cn('min-h-0 flex-1', SWAP)}>{children}</ScrollArea>;
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1">

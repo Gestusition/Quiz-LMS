@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { EyeOff, Undo2 } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import { Link } from '@/lib/router';
 import { toast } from 'sonner';
@@ -22,6 +23,7 @@ import { CodesDialog } from '@/components/app/codes';
 import { CrowdDots, DayDots, Line, type DayOfDots } from '@/components/app/home-dots';
 import { Pills } from '@/components/app/field';
 import { CourseIcon } from '@/components/app/glyphs';
+import { Chosen, Goes } from '@/components/app/motion';
 import { Page } from '@/components/app/page';
 import { AccountButton } from '@/components/app/shell';
 import { Failed, Loading } from '@/components/app/state';
@@ -188,17 +190,18 @@ function Figures({ school, period }: { school: School; period: Period }) {
             aria-selected={figure === key}
             onClick={() => setFigure(key)}
             className={cn(
-              'group relative min-w-0 rounded-sm pt-3 pb-2 text-left short:pb-0 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'group relative isolate min-w-0 rounded-sm pt-3 pb-2 text-left short:pb-0 outline-none focus-visible:ring-2 focus-visible:ring-ring',
               figure !== key && 'text-soft'
             )}
           >
-            <i
-              aria-hidden
-              className={cn(
-                'absolute inset-x-0 top-0 h-[2px] rounded-full transition-colors max-md:hidden',
-                figure === key ? 'bg-foreground' : 'group-hover:bg-thumb'
-              )}
-            />
+            {figure === key ? (
+              <Chosen name="figure" className="bottom-auto h-[2px] rounded-full bg-foreground max-md:hidden" />
+            ) : (
+              <i
+                aria-hidden
+                className="absolute inset-x-0 top-0 h-[2px] rounded-full transition-colors group-hover:bg-thumb max-md:hidden"
+              />
+            )}
             <span
               className={cn(
                 'block truncate font-medium transition-colors',
@@ -250,30 +253,32 @@ function NeedsYou({ data }: { data: Overview }) {
   });
   const count = data.help.length + data.findings.length;
   const finding = (row: Overview['findings'][number], out: boolean) => (
-    <div key={row.key} className={cn(PART_ROW, 'group', out && 'opacity-60')}>
-      <Mark tone={row.level === 'wrong' ? 'now' : 'look'} />
-      <div className="min-w-0 flex-1">
-        <Link to={row.to} className={cn(PART_TITLE, 'max-md:whitespace-normal')}>
-          {row.title}
-        </Link>
-        <span className={PART_TEXT}>{row.detail}</span>
+    <Goes key={row.key}>
+      <div className={cn(PART_ROW, 'group', out && 'opacity-60')}>
+        <Mark tone={row.level === 'wrong' ? 'now' : 'look'} />
+        <div className="min-w-0 flex-1">
+          <Link to={row.to} className={cn(PART_TITLE, 'max-md:whitespace-normal')}>
+            {row.title}
+          </Link>
+          <span className={PART_TEXT}>{row.detail}</span>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="-mr-2 shrink-0 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+          title={out ? 'Show it again' : 'This is fine, hide it'}
+          aria-label={out ? `Show again: ${row.title}` : `Hide: ${row.title}`}
+          onClick={() => ignore.mutate({ key: row.key, ignore: !out })}
+        >
+          {out ? <Undo2 /> : <EyeOff />}
+        </Button>
+        <Button variant="secondary" className="max-md:hidden" asChild>
+          <Link to={row.to} aria-label={`Look at it: ${row.title}`}>
+            Look at it
+          </Link>
+        </Button>
       </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="-mr-2 shrink-0 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
-        title={out ? 'Show it again' : 'This is fine, hide it'}
-        aria-label={out ? `Show again: ${row.title}` : `Hide: ${row.title}`}
-        onClick={() => ignore.mutate({ key: row.key, ignore: !out })}
-      >
-        {out ? <Undo2 /> : <EyeOff />}
-      </Button>
-      <Button variant="secondary" className="max-md:hidden" asChild>
-        <Link to={row.to} aria-label={`Look at it: ${row.title}`}>
-          Look at it
-        </Link>
-      </Button>
-    </div>
+    </Goes>
   );
   return (
     <Part
@@ -290,25 +295,29 @@ function NeedsYou({ data }: { data: Overview }) {
     >
       <PartList label="What needs you">
         {/* People who wait for help come first, whatever else is wrong. */}
-        {data.help.map(row => (
-          <div key={row.id} className={PART_ROW}>
-            <Mark tone="now" />
-            <div className="min-w-0 flex-1">
-              <Link to={`/inbox/${row.id}`} className={PART_TITLE}>
-                {row.name} cannot sign in
-              </Link>
-              <span className={PART_TEXT}>
-                {[row.number, row.year && `${row.year}${row.section}`, ago(row.lastAt)].filter(Boolean).join(', ')}
-              </span>
-            </div>
-            <Button variant="secondary" disabled={code.isPending} onClick={() => code.mutate(row.personId!)}>
-              Make a code
-            </Button>
-          </div>
-        ))}
-        {data.findings.map(row => finding(row, false))}
-        {!count && <Done>Everything is in order.</Done>}
-        {hidden && data.ignored.map(row => finding(row, true))}
+        <AnimatePresence initial={false}>
+          {data.help.map(row => (
+            <Goes key={`help-${row.id}`}>
+              <div className={PART_ROW}>
+                <Mark tone="now" />
+                <div className="min-w-0 flex-1">
+                  <Link to={`/inbox/${row.id}`} className={PART_TITLE}>
+                    {row.name} cannot sign in
+                  </Link>
+                  <span className={PART_TEXT}>
+                    {[row.number, row.year && `${row.year}${row.section}`, ago(row.lastAt)].filter(Boolean).join(', ')}
+                  </span>
+                </div>
+                <Button variant="secondary" disabled={code.isPending} onClick={() => code.mutate(row.personId!)}>
+                  Make a code
+                </Button>
+              </div>
+            </Goes>
+          ))}
+          {data.findings.map(row => finding(row, false))}
+          {!count && <Done>Everything is in order.</Done>}
+          {hidden && data.ignored.map(row => finding(row, true))}
+        </AnimatePresence>
       </PartList>
       {codes && <CodesDialog made={codes} onClose={() => setCodes(null)} />}
     </Part>
@@ -479,7 +488,7 @@ function Lately({ imports }: { imports: Overview['imports'] }) {
         </Link>
       }
     >
-      <PartList open label={view === 'read' ? 'Tables that were read in' : 'What happened lately'}>
+      <PartList key={view} open label={view === 'read' ? 'Tables that were read in' : 'What happened lately'}>
         {view === 'lately' &&
           data?.items.slice(0, 20).map(row => (
             <p key={row.id} className={line}>

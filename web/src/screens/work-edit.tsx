@@ -1,8 +1,8 @@
 'use client';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Ellipsis, GripVertical, Library, Plus, Radio, Scale, X } from 'lucide-react';
-import { Reorder, useDragControls } from 'motion/react';
+import { Ellipsis, GripVertical, Info, Library, Plus, Radio, Scale, TriangleAlert, X } from 'lucide-react';
+import { AnimatePresence, motion, Reorder, useDragControls } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from '@/lib/router';
 import { toast } from 'sonner';
@@ -45,8 +45,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { usePhone } from '@/hooks/use-media';
 import { useDraft } from '@/hooks/use-draft';
 import { api, client, messageOf, refresh } from '@/lib/api';
-import { due } from '@/lib/time';
-import type { Course, Picked, Question, QuestionList, Work } from '@/lib/types';
+import { clock, due, shortDay } from '@/lib/time';
+import type { Clashes, Course, Picked, Question, QuestionList, Work } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { spread } from '../../../shared/quiz';
 import { fold } from '../../../shared/text';
@@ -70,11 +70,63 @@ export const workState = (work: { publishedAt: string | null; opensAt: string | 
         ? { label: 'Published, not open yet', ring: 'todo' as const }
         : { label: 'Open', ring: 'half' as const };
 
+/** What else the students of a quiz have to write around that time. */
+const useClashes = (work: Work) =>
+  useQuery<Clashes>({
+    queryKey: [`/work/${work.id}/clashes`, work.opensAt, work.closesAt, work.quiz?.minutes ?? null],
+    queryFn: () => api.get<Clashes>(`/work/${work.id}/clashes`),
+    enabled: work.kind === 'quiz' && work.reach === 'own' && Boolean(work.closesAt),
+    // The line stays while a new time is saved, and does not blink.
+    placeholderData: old => old
+  });
+const people = (count: number) => `${count} ${count === 1 ? 'student' : 'students'}`;
+const spanOf = ({ opensAt, closesAt }: { opensAt: string; closesAt: string }) =>
+  `${due(opensAt).replace(/^T(omorrow)/, 't$1')} to ${shortDay(opensAt) === shortDay(closesAt) ? clock(closesAt) : due(closesAt)}`;
+
+/** Under the times of a quiz. Only what nobody can write together is a warning. */
+function ClashNote({ work }: { work: Work }) {
+  const { data = [] } = useClashes(work);
+  return (
+    <AnimatePresence initial={false}>
+      {work.closesAt &&
+        data.map(other => (
+          <motion.p
+            key={other.id}
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
+            className="overflow-hidden text-[13px] leading-[18px] text-muted-foreground md:text-xs"
+          >
+            <span className="flex gap-2 pt-0.5">
+              {other.how !== 'day' ? (
+                <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warn" />
+              ) : (
+                <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              )}
+              <span>
+                <span className={cn(other.how !== 'day' && 'font-medium text-foreground')}>
+                  {people(other.students)}{' '}
+                  {other.how === 'clash'
+                    ? `cannot write this and ${other.title}`
+                    : `${other.students === 1 ? 'has' : 'have'} ${other.title} ${other.how === 'tight' ? 'without a break in between' : 'on the same day'}`}
+                </span>
+                , {other.course}, {spanOf(other)}
+              </span>
+            </span>
+          </motion.p>
+        ))}
+    </AnimatePresence>
+  );
+}
+
 /** Publish, hide and delete, which every kind of work has. */
 function WorkActions({ work }: { work: Work }) {
   const navigate = useNavigate();
   const [sharing, setSharing] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [warning, setWarning] = useState<Clashes | null>(null);
+  const { refetch: lookForClashes } = useClashes(work);
   const publish = useMutation({
     mutationFn: () => api.post<Work>(`/work/${work.id}/publish`),
     onSuccess: next => {
@@ -136,13 +188,61 @@ function WorkActions({ work }: { work: Work }) {
         </DropdownMenuContent>
       </DropdownMenu>
       {!work.publishedAt && (
-        <Button disabled={publish.isPending} onClick={() => publish.mutate()}>
+        <Button
+          disabled={publish.isPending}
+          onClick={async () => {
+            // Somebody else may have published a quiz since this page was opened. If nobody can tell, it goes on.
+            const { data } = work.kind === 'quiz' && work.closesAt ? await lookForClashes() : { data: undefined };
+            const together = data?.filter(other => other.how !== 'day') ?? [];
+            if (together.length) setWarning(together);
+            else publish.mutate();
+          }}
+        >
           Publish
         </Button>
       )}
       {sharing && (
         <ShareDialog courseId={work.courseId} target={{ workId: work.id }} onClose={() => setSharing(false)} />
       )}
+      <AlertDialog
+        open={warning !== null}
+        onOpenChange={open => {
+          if (!open) setWarning(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Some students have another quiz then</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div>
+                <p>
+                  {warning?.some(other => other.how === 'clash')
+                    ? 'They cannot write both in full.'
+                    : 'They go from one to the other without a break.'}{' '}
+                  Another time helps them, and so does a longer one.
+                </p>
+                <ul className="mt-3 w-full">
+                  {warning?.map(other => (
+                    <li key={other.id} className="flex items-baseline gap-4 border-t py-2.5">
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium text-foreground">{other.title}</span>
+                        {other.course}, {spanOf(other)}
+                      </span>
+                      <span className="shrink-0 text-foreground">{people(other.students)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel variant="secondary" onClick={() => publish.mutate()}>
+              Publish anyway
+            </AlertDialogCancel>
+            <AlertDialogAction>Change the time</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -303,6 +403,7 @@ function SettingsForm({
       <Field label={quiz ? 'Closes' : 'Due'}>
         {props => <WhenInput {...props} value={draft.closesAt} onChange={closesAt => change({ closesAt })} />}
       </Field>
+      {quiz && !guest && <ClashNote work={work} />}
       {quiz && (
         <>
           {guest ? null : <Templates courseId={work.courseId} settings={draft} onApply={change} />}

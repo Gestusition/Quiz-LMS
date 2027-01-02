@@ -1,9 +1,9 @@
-import { Browser, course, person, signedIn } from '../../test/harness';
+import { Browser, course, person, signedIn, term } from '../../test/harness';
 import { describe, expect, test } from 'bun:test';
 import { and, eq } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { db } from '../../db';
-import { attemptItems, attempts, courseMembers } from '../../db/schema';
+import { attemptItems, attempts, courseMembers, quizzes, work } from '../../db/schema';
 import { closeExpired } from './attempts';
 import { gradeSoFar } from './grades';
 
@@ -642,4 +642,52 @@ test('a quiz can be copied as a draft, also into another course', async () => {
   const foreign = await course();
   expect((await teacher.post(`/work/${id}/copy`, { courseId: foreign.id })).status).toBe(404);
   expect((await student.post(`/work/${id}/copy`, {})).status).toBe(403);
+});
+
+test('a teacher hears that the same students have another quiz then, in whichever course it is', async () => {
+  const [teacher, colleague, admin] = [await signedIn('teacher'), await signedIn('teacher'), await signedIn('admin')];
+  const students = [await signedIn('student'), await signedIn('student'), await signedIn('student')];
+  const { id: termId } = await term();
+  const mine = await course({ teacher: teacher.user, students: students.map(row => row.user) }, { termId });
+  const other = await course({ teacher: colleague.user, students: [students[0]!.user, students[1]!.user] }, { termId });
+  const start = Date.now() + 3 * 86_400_000;
+  const quiz = async (courseId: number, title: string, from: number, to: number, published: boolean) => {
+    const [item] = await db
+      .insert(work)
+      .values({
+        courseId,
+        kind: 'quiz',
+        title,
+        opensAt: new Date(start + from * 60_000),
+        closesAt: new Date(start + to * 60_000),
+        publishedAt: published ? new Date() : null
+      })
+      .returning();
+    await db.insert(quizzes).values({ workId: item!.id, minutes: 60 });
+    return item!.id;
+  };
+  const own = await quiz(mine.id, 'Mine', 0, 60, false);
+  const same = await quiz(other.id, 'Theirs', 30, 90, true);
+  await quiz(other.id, 'A draft of theirs', 0, 60, false);
+  await quiz(other.id, 'Open for a week', -3 * 1440, 4 * 1440, true);
+
+  const clashes = async () => (await teacher.get(`/work/${own}/clashes`)).body;
+  expect(await clashes()).toEqual([expect.objectContaining({ id: same, title: 'Theirs', students: 2, how: 'clash' })]);
+  expect((await colleague.get(`/work/${own}/clashes`)).status).toBe(404);
+  expect((await students[0]!.get(`/work/${own}/clashes`)).status).toBeGreaterThanOrEqual(403);
+
+  // An admin hears of it as soon as both are published.
+  const titles = async () =>
+    (await admin.get('/overview')).body.findings.map((row: { title: string }) => row.title) as string[];
+  expect(await titles()).not.toContain('Mine and Theirs are at the same time');
+  await db.update(work).set({ publishedAt: new Date() }).where(eq(work.id, own));
+  expect(await titles()).toContain('Mine and Theirs are at the same time');
+
+  // With more time for both of them, nobody has to choose.
+  await db
+    .update(work)
+    .set({ closesAt: new Date(start + 180 * 60_000) })
+    .where(eq(work.id, own));
+  expect((await clashes()).filter((row: { how: string }) => row.how !== 'day')).toEqual([]);
+  expect(await titles()).not.toContain('Mine and Theirs are at the same time');
 });

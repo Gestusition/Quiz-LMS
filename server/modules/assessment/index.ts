@@ -1,6 +1,8 @@
 /** Questions, quizzes, worksheets, attempts, points and grades. */
 export { attemptRoutes, closeExpired, live, resultsVisible } from './attempts';
 export type { Attempt, Live } from './attempts';
+export { clashesAhead } from './clashes';
+export type { Clashes } from './clashes';
 export { gradeRoutes, gradesOf, standings } from './grades';
 export type { Gradebook } from './grades';
 export { gradingRoutes, results } from './grading';

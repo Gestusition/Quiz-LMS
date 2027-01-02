@@ -27,6 +27,7 @@ import { idParam, moment, required, route, text } from '../../lib/route';
 import { courseFor, workReach, type Reach } from '../courses';
 import { record } from '../platform';
 import { changesIn } from './changes';
+import { clashesOf } from './clashes';
 import { attemptsOf, closeExpired, hasAttempts, live, moveEnds, resultsVisible } from './attempts';
 import type { CurrentUser } from '../identity';
 import { workFor } from './work-access';
@@ -461,6 +462,14 @@ export const workRoutes = Router()
     })
   )
 
+  /** What else the students have to write then. It names other courses, but never a student. */
+  .get(
+    '/work/:id/clashes',
+    route({ params: idParam }, async ({ params, user }) => {
+      await workFor(user, params.id, 'teach');
+      return clashesOf(params.id);
+    })
+  )
   .post(
     '/work/:id/publish',
     route({ params: idParam }, async ({ params, user }) => {

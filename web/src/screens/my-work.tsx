@@ -7,6 +7,7 @@ import { Link, useNavigate } from '@/lib/router';
 import { Pills } from '@/components/app/field';
 import { CourseIcon, Ring } from '@/components/app/glyphs';
 import { Facts, GroupHead, Page, usePanelOpen } from '@/components/app/page';
+import { SWAP } from '@/components/app/motion';
 import { AccountButton } from '@/components/app/shell';
 import { Empty, Failed, Loading } from '@/components/app/state';
 import { KIND, points, RING, STATE, useStart } from '@/components/app/work-row';
@@ -267,7 +268,7 @@ export function MyWork() {
       ) : !data ? (
         <Loading rows={10} />
       ) : (
-        <div className="pb-6">
+        <div key={view} className={cn('pb-6', SWAP)}>
           {view === 'todo' ? (
             <>
               {lists.now.length > 0 && (

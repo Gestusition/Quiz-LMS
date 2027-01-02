@@ -19,6 +19,7 @@ import { Pills } from '@/components/app/field';
 import { First } from '@/components/app/first';
 import { CourseIcon, Ring } from '@/components/app/glyphs';
 import { ClassDots, CrowdDots, PASS, StandingDots } from '@/components/app/home-dots';
+import { SWAP } from '@/components/app/motion';
 import { GroupHead, Page } from '@/components/app/page';
 import { Inline } from '@/components/app/prose';
 import { AccountButton } from '@/components/app/shell';
@@ -88,7 +89,7 @@ function Live({ data }: { data: TeacherToday }) {
           className="-mx-3 mb-3"
         />
       )}
-      <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div key={quiz.id} className={cn('grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]', SWAP)}>
         <div className="min-w-0">
           <p className="flex items-center gap-2">
             <i className="size-[7px] shrink-0 animate-pulse rounded-full bg-now motion-reduce:animate-none" />

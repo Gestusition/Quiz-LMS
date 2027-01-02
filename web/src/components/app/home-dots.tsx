@@ -384,7 +384,8 @@ export function Line({ values, className }: { values: number[]; className?: stri
   );
   const last = spots.at(-1)!;
   return (
-    <svg aria-hidden width={width} height={height} className={cn('block', className)}>
+    // In a narrow column it gets smaller, and is never cut off.
+    <svg aria-hidden viewBox={`0 0 ${width} ${height}`} className={cn('block h-auto w-full max-w-[180px]', className)}>
       <path
         d={`M${spots.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}`}
         className="fill-none stroke-brand"

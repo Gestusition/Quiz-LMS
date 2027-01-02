@@ -317,7 +317,7 @@ function ThreadView({ id, back }: { id: number; back: string }) {
         )
       }}
     >
-      <ScrollArea className="min-h-0 flex-1 bg-card">
+      <ScrollArea className="min-h-0 flex-1 bg-card animate-swap motion-reduce:animate-none">
         <div className="mx-auto max-w-[720px] px-5 pt-5 pb-8 md:px-8 md:pt-7">
           <h2 className="mb-5 text-[21px] leading-7 font-medium tracking-[-0.02em]">{thread.title}</h2>
           <ol className="space-y-7">

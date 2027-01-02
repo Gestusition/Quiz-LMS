@@ -2,6 +2,7 @@ import { usePhone } from '@/hooks/use-media';
 import type { Art, Tone } from '@/lib/art';
 import { DotArt } from './dot-art';
 import { CourseIcon } from './glyphs';
+import { SWAP } from './motion';
 
 /**
  * The top of a first page: the one thing that comes next, in front of the drawing of its course. The drawing stands on
@@ -39,19 +40,21 @@ export function First({
       />
       <div className="relative px-5 pt-3 pb-3 md:max-w-[52%] md:px-7 md:pb-8 short:pb-5">
         {tabs}
-        {!tabs && (above || course) && (
-          <p className="flex items-center gap-2">
-            {course && <CourseIcon course={course} className="size-[17px] md:size-4" />}
-            <span className="truncate">{above ?? course!.title}</span>
-          </p>
-        )}
-        <h2 className="mt-1.5 text-[40px] leading-[44px] font-medium tracking-[-0.045em] wrap-break-word md:text-[50px] md:leading-[54px] short:mt-1 short:text-[42px] short:leading-[46px]">
-          {title}
-        </h2>
-        <p className="mt-2 text-[15px] leading-[22px] text-soft short:mt-1">{text}</p>
-        <div className="mt-5 flex flex-wrap short:mt-3 items-center gap-x-4 gap-y-2.5">
-          {action}
-          {aside && <span className="text-muted-foreground">{aside}</span>}
+        <div key={title} className={SWAP}>
+          {!tabs && (above || course) && (
+            <p className="flex items-center gap-2">
+              {course && <CourseIcon course={course} className="size-[17px] md:size-4" />}
+              <span className="truncate">{above ?? course!.title}</span>
+            </p>
+          )}
+          <h2 className="mt-1.5 text-[40px] leading-[44px] font-medium tracking-[-0.045em] wrap-break-word md:text-[50px] md:leading-[54px] short:mt-1 short:text-[42px] short:leading-[46px]">
+            {title}
+          </h2>
+          <p className="mt-2 text-[15px] leading-[22px] text-soft short:mt-1">{text}</p>
+          <div className="mt-5 flex flex-wrap short:mt-3 items-center gap-x-4 gap-y-2.5">
+            {action}
+            {aside && <span className="text-muted-foreground">{aside}</span>}
+          </div>
         </div>
       </div>
     </section>

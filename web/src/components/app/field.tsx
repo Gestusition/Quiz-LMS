@@ -1,5 +1,7 @@
 import { useId } from 'react';
+import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
+import { Chosen } from './motion';
 
 /** A label, its control and what is wrong with it. The control gets the ids that belong together. */
 export function Field({
@@ -61,8 +63,11 @@ export function Pills<T extends string>({
   label: string;
   className?: string;
 }) {
+  const name = useId();
   return (
-    <div
+    // It can be scrolled on a phone, and the mark has to know how far.
+    <motion.div
+      layoutScroll
       role="tablist"
       aria-label={label}
       className={cn('flex gap-1 overflow-x-auto [scrollbar-width:none]', className)}
@@ -75,14 +80,15 @@ export function Pills<T extends string>({
           aria-selected={item.value === value}
           onClick={() => onChange(item.value)}
           className={cn(
-            'flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[14px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:h-[30px] md:px-3 md:text-[12.5px]',
-            item.value === value ? 'bg-accent' : 'text-muted-foreground hover:text-foreground'
+            'relative isolate flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[14px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:h-[30px] md:px-3 md:text-[12.5px]',
+            item.value !== value && 'text-muted-foreground hover:text-foreground'
           )}
         >
+          {item.value === value && <Chosen name={name} className="rounded-full bg-accent" />}
           {item.label}
           {item.count !== undefined && <span className="font-normal text-muted-foreground">{item.count}</span>}
         </button>
       ))}
-    </div>
+    </motion.div>
   );
 }

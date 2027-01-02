@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from '@/lib/router';
 import { CourseArt, CourseCard, CourseTile } from '@/components/app/course-card';
 import { Box, BoxHead } from '@/components/app/box';
+import { Reveal, SWAP } from '@/components/app/motion';
 import { Pills } from '@/components/app/field';
 import { Avatar, CourseIcon, Ring } from '@/components/app/glyphs';
 import { Page } from '@/components/app/page';
@@ -169,65 +170,64 @@ function Weeks({ course }: { course: Course }) {
   const weeks = [...course.weeks].reverse();
   // Weeks long past fold away, and the current one stays near the top.
   const old = weeks.filter((week, index) => index > 7 && weekState(week) === 'ok');
-  const shown = all ? weeks : weeks.filter(week => !old.includes(week));
   if (!weeks.length) return <Empty title="No weeks yet">The plan of the course shows up here.</Empty>;
-  return (
-    <>
-      {shown.map(week => {
-        const state = weekState(week);
-        const items = work?.items.filter(item => item.weekId === week.id) ?? [];
-        const open = items.find(item => item.canStart);
-        const grades = items.filter(item => item.given != null).map(item => points(item.given!));
-        const content = (
-          <>
-            <Ring state={state} />
-            <span className="hidden w-5 font-mono text-xs text-muted-foreground md:block">{week.number}</span>
-            <span className="min-w-0 md:w-[230px] md:shrink-0">
-              <span
-                className={cn(
-                  'block truncate font-medium',
-                  state === 'soon' && 'text-soft',
-                  state === 'half' && 'font-semibold'
-                )}
-              >
-                {week.title}
-              </span>
-              <span className="text-[13px] text-muted-foreground md:hidden">
-                Week {week.number}, {span(week.startsOn, week.endsOn)}
-              </span>
-            </span>
-            <span className="hidden flex-1 truncate text-muted-foreground md:block">
-              {items.length ? items.map(item => item.title).join(', ') : week.summary}
-            </span>
-            <span
-              className={cn('ml-auto shrink-0 text-right text-[14px] md:text-ui', open ? 'text-soft' : 'font-medium')}
-            >
-              {open ? `${open.title} open` : grades.join(' and ')}
-            </span>
-            <span className="hidden w-[110px] shrink-0 text-right text-muted-foreground md:block">
-              {span(week.startsOn, week.endsOn)}
-            </span>
-          </>
-        );
-        const look = cn('-mx-3 flex h-[62px] items-center gap-3.5 rounded-md px-3 md:h-[43px] md:gap-3');
-        return week.open || course.teaches ? (
-          <Link
-            key={week.id}
-            to={`/weeks/${week.id}`}
+  const row = (week: Course['weeks'][number]) => {
+    const state = weekState(week);
+    const items = work?.items.filter(item => item.weekId === week.id) ?? [];
+    const open = items.find(item => item.canStart);
+    const grades = items.filter(item => item.given != null).map(item => points(item.given!));
+    const content = (
+      <>
+        <Ring state={state} />
+        <span className="hidden w-5 font-mono text-xs text-muted-foreground md:block">{week.number}</span>
+        <span className="min-w-0 md:w-[230px] md:shrink-0">
+          <span
             className={cn(
-              look,
-              'transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              'hover:bg-muted'
+              'block truncate font-medium',
+              state === 'soon' && 'text-soft',
+              state === 'half' && 'font-semibold'
             )}
           >
-            {content}
-          </Link>
-        ) : (
-          <div key={week.id} className={look}>
-            {content}
-          </div>
-        );
-      })}
+            {week.title}
+          </span>
+          <span className="text-[13px] text-muted-foreground md:hidden">
+            Week {week.number}, {span(week.startsOn, week.endsOn)}
+          </span>
+        </span>
+        <span className="hidden flex-1 truncate text-muted-foreground md:block">
+          {items.length ? items.map(item => item.title).join(', ') : week.summary}
+        </span>
+        <span className={cn('ml-auto shrink-0 text-right text-[14px] md:text-ui', open ? 'text-soft' : 'font-medium')}>
+          {open ? `${open.title} open` : grades.join(' and ')}
+        </span>
+        <span className="hidden w-[110px] shrink-0 text-right text-muted-foreground md:block">
+          {span(week.startsOn, week.endsOn)}
+        </span>
+      </>
+    );
+    const look = cn('-mx-3 flex h-[62px] items-center gap-3.5 rounded-md px-3 md:h-[43px] md:gap-3');
+    return week.open || course.teaches ? (
+      <Link
+        key={week.id}
+        to={`/weeks/${week.id}`}
+        className={cn(
+          look,
+          'transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'hover:bg-muted'
+        )}
+      >
+        {content}
+      </Link>
+    ) : (
+      <div key={week.id} className={look}>
+        {content}
+      </div>
+    );
+  };
+  return (
+    <>
+      {weeks.filter(week => !old.includes(week)).map(row)}
+      <Reveal show={all}>{old.map(row)}</Reveal>
       {old.length > 0 && (
         <Button variant="ghost" className="-ml-4 md:-ml-3.5" onClick={() => setAll(!all)}>
           <ChevronDown className={cn('transition-transform', all && 'rotate-180')} />
@@ -577,75 +577,77 @@ export function CoursePage() {
           )}
         </div>
         {!course.teaches && <CheckIn id={id} />}
-        {tab === 'weeks' && (
-          <dl className="mb-3 grid grid-cols-2 border-y border-input md:grid-cols-4">
-            {(
-              [
+        <div key={tab} className={SWAP}>
+          {tab === 'weeks' && (
+            <dl className="mb-3 grid grid-cols-2 border-y border-input md:grid-cols-4">
+              {(
                 [
-                  'Teacher',
-                  course.teachers.length ? (
-                    <>
-                      <Avatar
-                        name={course.teachers[0]!.name}
-                        picture={course.teachers[0]!.picture}
-                        className="size-5 text-[8px]"
-                      />
-                      <span className="truncate">{course.teachers.map(teacher => teacher.name).join(', ')}</span>
-                    </>
-                  ) : (
-                    'Not set'
-                  )
-                ],
-                ['Lectures', lectureTimes(course)],
-                ['Office hours', course.officeHours || 'Ask your teacher'],
-                course.teaches
-                  ? ['Students', course.students]
-                  : [
-                      'Your grade',
-                      grades?.percent === null || !grades
-                        ? 'Nothing graded yet'
-                        : `${points(grades.percent)}, ${grades.letter} so far`
-                    ]
-              ] as [string, React.ReactNode][]
-            ).map(([name, value], index) => (
-              <div
-                key={name}
-                className={cn(
-                  'min-w-0 py-3 pr-3',
-                  index % 2 && 'border-l pl-4',
-                  index > 1 && 'max-md:border-t',
-                  index > 0 && 'md:border-l md:pl-5'
-                )}
-              >
-                <dt className="text-muted-foreground">{name}</dt>
-                <dd className="mt-0.5 flex min-w-0 items-center gap-2 font-medium">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        {tab === 'weeks' && course.description && (
-          <Prose className="mb-4 max-w-[740px] text-soft">{course.description}</Prose>
-        )}
-        <div className="pb-8">
-          {course.teaches && tab === 'weeks' && (
-            <div className="flex">
-              <NewWeek course={course} />
-              <Button variant="ghost" asChild className="ml-auto md:hidden">
-                <Link to={`/courses/${id}/questions`}>
-                  <Library />
-                  Questions
-                </Link>
-              </Button>
-            </div>
+                  [
+                    'Teacher',
+                    course.teachers.length ? (
+                      <>
+                        <Avatar
+                          name={course.teachers[0]!.name}
+                          picture={course.teachers[0]!.picture}
+                          className="size-5 text-[8px]"
+                        />
+                        <span className="truncate">{course.teachers.map(teacher => teacher.name).join(', ')}</span>
+                      </>
+                    ) : (
+                      'Not set'
+                    )
+                  ],
+                  ['Lectures', lectureTimes(course)],
+                  ['Office hours', course.officeHours || 'Ask your teacher'],
+                  course.teaches
+                    ? ['Students', course.students]
+                    : [
+                        'Your grade',
+                        grades?.percent === null || !grades
+                          ? 'Nothing graded yet'
+                          : `${points(grades.percent)}, ${grades.letter} so far`
+                      ]
+                ] as [string, React.ReactNode][]
+              ).map(([name, value], index) => (
+                <div
+                  key={name}
+                  className={cn(
+                    'min-w-0 py-3 pr-3',
+                    index % 2 && 'border-l pl-4',
+                    index > 1 && 'max-md:border-t',
+                    index > 0 && 'md:border-l md:pl-5'
+                  )}
+                >
+                  <dt className="text-muted-foreground">{name}</dt>
+                  <dd className="mt-0.5 flex min-w-0 items-center gap-2 font-medium">{value}</dd>
+                </div>
+              ))}
+            </dl>
           )}
-          {tab === 'weeks' && <Weeks course={course} />}
-          {tab === 'work' && (course.teaches ? <TeachWork course={course} /> : <WorkTab id={id} />)}
-          {tab === 'grades' && (course.teaches ? <GradebookTab course={course} /> : <GradesTab grades={grades} />)}
-          {tab === 'people' && (course.teaches ? <TeachPeople course={course} /> : <People course={course} />)}
-          {tab === 'attendance' &&
-            (course.teaches ? <AttendanceTab course={course} /> : <MyAttendance course={course} />)}
-          {tab === 'messages' && <CourseMessages courseId={id} teaches={course.teaches} />}
-          {tab === 'settings' && course.teaches && <CourseSettings key={course.id} course={course} />}
+          {tab === 'weeks' && course.description && (
+            <Prose className="mb-4 max-w-[740px] text-soft">{course.description}</Prose>
+          )}
+          <div className="pb-8">
+            {course.teaches && tab === 'weeks' && (
+              <div className="flex">
+                <NewWeek course={course} />
+                <Button variant="ghost" asChild className="ml-auto md:hidden">
+                  <Link to={`/courses/${id}/questions`}>
+                    <Library />
+                    Questions
+                  </Link>
+                </Button>
+              </div>
+            )}
+            {tab === 'weeks' && <Weeks course={course} />}
+            {tab === 'work' && (course.teaches ? <TeachWork course={course} /> : <WorkTab id={id} />)}
+            {tab === 'grades' && (course.teaches ? <GradebookTab course={course} /> : <GradesTab grades={grades} />)}
+            {tab === 'people' && (course.teaches ? <TeachPeople course={course} /> : <People course={course} />)}
+            {tab === 'attendance' &&
+              (course.teaches ? <AttendanceTab course={course} /> : <MyAttendance course={course} />)}
+            {tab === 'messages' && <CourseMessages courseId={id} teaches={course.teaches} />}
+            {tab === 'settings' && course.teaches && <CourseSettings key={course.id} course={course} />}
+          </div>
         </div>
       </div>
     </Page>
