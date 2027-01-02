@@ -24,10 +24,10 @@ test('an admin hides what is fine, and brings it back', async ({ as }) => {
   await page.goto('/');
   const needs = page.getByRole('group', { name: 'What needs you' });
   await expect(needs.getByRole('link', { name: 'There is only one admin', exact: true })).toBeVisible();
-  await needs.getByRole('button', { name: 'Hide: There is only one admin' }).click({ force: true });
+  await needs.getByRole('button', { name: 'Hide: There is only one admin' }).click();
   await expect(needs.getByRole('link', { name: 'There is only one admin', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Show 1 hidden' }).click();
-  await needs.getByRole('button', { name: 'Show again: There is only one admin' }).click({ force: true });
+  await needs.getByRole('button', { name: 'Show again: There is only one admin' }).click();
   await expect(page.getByRole('button', { name: /hidden/ })).toHaveCount(0);
 });
 
