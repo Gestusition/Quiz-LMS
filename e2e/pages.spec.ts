@@ -239,3 +239,16 @@ test('the bar of a phone is pulled to a place, and covers nothing', async ({ as 
   await expect(page.getByRole('button', { name: 'Send' })).toBeVisible();
   await expect(bar).toHaveCount(0);
 });
+
+test('it can be installed as an app, under the name of the school', async ({ as }) => {
+  const { page, api } = await as(STUDENT);
+  await page.goto('/');
+  const address = await page.locator('link[rel="manifest"]').getAttribute('href');
+  const manifest = await (await page.request.get(address!)).json();
+  const { schoolName } = await api.get('/session');
+  expect(manifest).toMatchObject({ name: schoolName, display: 'standalone', start_url: '/' });
+  for (const { src, sizes } of manifest.icons) {
+    const picture = await (await page.request.get(src)).body();
+    expect(`${picture.readUInt32BE(16)}x${picture.readUInt32BE(20)}`).toBe(sizes);
+  }
+});

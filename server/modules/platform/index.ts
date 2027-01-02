@@ -1,3 +1,4 @@
+export { appManifest } from './app';
 /** What every other part stands on: settings of the school, its structure, the log, and stored files and pictures. */
 export { activityRoutes, record, recordFailedSignIn, tidyLog } from './activity';
 export type { ActivityPage } from './activity';

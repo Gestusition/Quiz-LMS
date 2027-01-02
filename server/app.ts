@@ -7,7 +7,14 @@ import { assistantRoutes } from './modules/assistant';
 import { db } from './db';
 import { AppError, errorHandler, forbidden } from './lib/errors';
 import { RateLimit } from './lib/throttle';
-import { activityRoutes, backupRoutes, pictureRoutes, schoolRoutes, settingsRoutes } from './modules/platform';
+import {
+  activityRoutes,
+  appManifest,
+  backupRoutes,
+  pictureRoutes,
+  schoolRoutes,
+  settingsRoutes
+} from './modules/platform';
 import { authRoutes, peopleRoutes, pickerRoutes, loadUser } from './modules/identity';
 import { attendanceRoutes, courseRoutes, fileRoutes, shareRoutes } from './modules/courses';
 import { importRoutes, personalRoutes, myRoutes, overviewRoutes, searchRoutes } from './modules/pages';
@@ -121,6 +128,7 @@ export function createApp(pages: RequestHandler = noPages) {
     .set('trust proxy', config.trustProxy)
     .use(securityHeaders)
     .use('/api', api)
+    .get('/manifest.webmanifest', appManifest)
     .use(pages)
     .use(errorHandler);
 }

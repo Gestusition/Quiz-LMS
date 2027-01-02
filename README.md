@@ -97,6 +97,10 @@ never sent. [How to use it](AI-Assistant.md).
 
 `Ctrl K` finds anything, `Ctrl /` opens the assistant. On a Mac it is `⌘`. Light and dark, on a phone as well as on a desk.
 
+It can be installed as an app: with the sign in the address bar on a computer, and with **Add to Home screen** in the menu of
+the browser on a phone. It then has the name of the school, an icon of its own, and a window without the browser around it.
+This needs https, which `setup.sh` takes care of.
+
 ## The way of a quiz
 
 ```mermaid

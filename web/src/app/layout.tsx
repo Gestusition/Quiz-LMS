@@ -4,7 +4,14 @@ import { cookies } from 'next/headers';
 import { connection } from 'next/server';
 import { Providers } from './providers';
 
-export const metadata: Metadata = { icons: { icon: { url: '/icon.svg', type: 'image/svg+xml' } } };
+export const metadata: Metadata = {
+  // The server writes it, because it carries the name of the school.
+  manifest: '/manifest.webmanifest',
+  icons: {
+    icon: { url: '/icon.svg', type: 'image/svg+xml' },
+    apple: { url: '/apple-touch-icon.png', sizes: '180x180' }
+  }
+};
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
