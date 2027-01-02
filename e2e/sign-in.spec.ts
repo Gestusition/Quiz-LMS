@@ -56,3 +56,20 @@ test('the picture of the account opens the theme and the way out', async ({ as }
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
+
+test('the drawing at the door always moves, also for somebody who comes back', async ({ page }) => {
+  const picture = () =>
+    page
+      .locator('canvas')
+      .first()
+      .evaluate(canvas => (canvas as unknown as { toDataURL(): string }).toDataURL());
+  await page.goto('/');
+  for (const _visit of [1, 2]) {
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await page.waitForTimeout(2000);
+    const first = await picture();
+    await page.waitForTimeout(400);
+    expect(await picture()).not.toBe(first);
+    await page.reload();
+  }
+});

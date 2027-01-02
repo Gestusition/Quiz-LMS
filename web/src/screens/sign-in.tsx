@@ -47,6 +47,7 @@ function Front({ title, text, children }: { title: string; text?: string; childr
         art={today.art}
         tone={today.tone}
         fit="all"
+        always
         className="h-[34dvh] w-full shrink-0 [mask-image:linear-gradient(#000_70%,transparent)] md:absolute md:inset-y-[12%] md:right-[-4%] md:h-auto md:w-[62%] md:[mask-image:linear-gradient(90deg,transparent_2%,#000_30%)]"
       />
       <div className="relative px-6 md:flex md:min-h-dvh md:w-[426px] md:flex-col md:justify-center md:px-12">

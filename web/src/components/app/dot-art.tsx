@@ -24,11 +24,21 @@ interface DotArtProps {
   fit?: 'window' | 'all';
   /** Seconds of movement when it plays for the first time. Then it rests until somebody points at it. */
   rest?: number;
+  /** It never rests, also where somebody has seen it before. */
+  always?: boolean;
   className?: string;
 }
 
 /** A drawing made of dots that moves slowly. It plays once by itself, and sleeps while nobody can see it. */
-export function DotArt({ art, tone = 'blue', color, fit = 'window', rest = 30, className }: DotArtProps) {
+export function DotArt({
+  art,
+  tone = 'blue',
+  color,
+  fit = 'window',
+  rest = 30,
+  always = false,
+  className
+}: DotArtProps) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const still = useMedia('(prefers-reduced-motion: reduce)');
@@ -123,10 +133,10 @@ export function DotArt({ art, tone = 'blue', color, fit = 'window', rest = 30, c
     };
 
     const me = {};
-    const first = !still && mayPlay(art, me);
+    const first = !still && (mayPlay(art, me) || always);
     // `age` is how long it has moved, and `until` how long it may. One that has played before starts as a still picture.
     let [frame, visible, before, clock, age] = [0, false, 0, STILL, first ? 0 : SHOW_MS];
-    let until = first ? rest * 1000 : 0;
+    let until = always ? Infinity : first ? rest * 1000 : 0;
     // How fast time goes by in the drawing. It slows down before a rest, and does not stop all at once.
     let pace = first ? 1 : 0;
     let pointed = false;
@@ -210,7 +220,7 @@ export function DotArt({ art, tone = 'blue', color, fit = 'window', rest = 30, c
       host.removeEventListener('pointerdown', point);
       host.removeEventListener('pointerleave', leave);
     };
-  }, [art, tone, color, fit, rest, still]);
+  }, [art, tone, color, fit, rest, always, still]);
 
   return (
     <div
