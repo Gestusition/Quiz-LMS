@@ -57,7 +57,7 @@ test('the picture of the account opens the theme and the way out', async ({ as }
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
-test('the drawing at the door always moves, also for somebody who comes back', async ({ page }) => {
+test('the drawing at the door moves, also for somebody who comes back', async ({ page }) => {
   const picture = () =>
     page
       .locator('canvas')

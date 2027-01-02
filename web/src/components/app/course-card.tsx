@@ -13,11 +13,14 @@ import { points } from './work-row';
 export const CourseArt = ({
   course,
   rest,
+  calm,
   className
 }: {
   course: { art: Art; tone: Tone; color: string; cover: string | null };
   /** After so many seconds the drawing stands still, until somebody points at it. */
   rest?: number;
+  /** It moves only under the mouse or a finger. */
+  calm?: boolean;
   className?: string;
 }) =>
   course.cover ? (
@@ -28,6 +31,7 @@ export const CourseArt = ({
       tone={course.tone}
       color={course.color}
       rest={rest}
+      calm={calm}
       className={cn('absolute', className)}
     />
   );

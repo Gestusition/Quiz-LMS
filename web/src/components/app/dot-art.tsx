@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useMedia } from '@/hooks/use-media';
 import { drawingOf, type Art, type Tone } from '@/lib/art';
-import { hasPlayed, mayPlay, stopPlaying } from '@/lib/art-seen';
 import { cn } from '@/lib/utils';
 import { COURSE_COLORS } from './glyphs';
 
@@ -22,21 +21,21 @@ interface DotArtProps {
    * `window` looks at the drawing through a wide, low window, with its middle towards the right. `all` shows all of it.
    */
   fit?: 'window' | 'all';
-  /** Seconds of movement when it plays for the first time. Then it rests until somebody points at it. */
+  /** Seconds of movement. Then it rests until somebody points at it. Without it, it never rests. */
   rest?: number;
-  /** It never rests, also where somebody has seen it before. */
-  always?: boolean;
+  /** It moves only for somebody who points at it or touches it. For a place to which the same drawing led. */
+  calm?: boolean;
   className?: string;
 }
 
-/** A drawing made of dots that moves slowly. It plays once by itself, and sleeps while nobody can see it. */
+/** A drawing made of dots that moves slowly. It sleeps while nobody can see it. */
 export function DotArt({
   art,
   tone = 'blue',
   color,
   fit = 'window',
-  rest = 30,
-  always = false,
+  rest = Infinity,
+  calm = false,
   className
 }: DotArtProps) {
   const box = useRef<HTMLDivElement>(null);
@@ -132,13 +131,11 @@ export function DotArt({
       }
     };
 
-    const me = {};
-    const first = !still && (mayPlay(art, me) || always);
-    // `age` is how long it has moved, and `until` how long it may. One that has played before starts as a still picture.
-    let [frame, visible, before, clock, age] = [0, false, 0, STILL, first ? 0 : SHOW_MS];
-    let until = always ? Infinity : first ? rest * 1000 : 0;
+    // `age` is how long it has moved, and `until` how long it may. A calm one starts as a still picture.
+    let [frame, visible, before, clock, age] = [0, false, 0, STILL, calm ? SHOW_MS : 0];
+    let until = calm ? 0 : rest * 1000;
     // How fast time goes by in the drawing. It slows down before a rest, and does not stop all at once.
-    let pace = first ? 1 : 0;
+    let pace = calm ? 0 : 1;
     let pointed = false;
     const wanted = () => pointed || age < until;
     const ended = () => still || (!wanted() && pace < 0.02);
@@ -148,7 +145,6 @@ export function DotArt({
       if (passed >= FRAME_MS - 4) {
         before = now;
         age += passed;
-        if (first && age > SHOW_MS) hasPlayed(art);
         pace += ((wanted() ? 1 : 0) - pace) * 0.05;
         clock += (passed / 1000) * pace;
         paint(clock, Math.min(1, 1 - (1 - Math.min(1, age / SHOW_MS)) ** 3));
@@ -211,7 +207,6 @@ export function DotArt({
     host.addEventListener('pointerleave', leave);
     return () => {
       cancelAnimationFrame(frame);
-      stopPlaying(art, me);
       sizer.disconnect();
       watcher.disconnect();
       theme.disconnect();
@@ -220,7 +215,7 @@ export function DotArt({
       host.removeEventListener('pointerdown', point);
       host.removeEventListener('pointerleave', leave);
     };
-  }, [art, tone, color, fit, rest, always, still]);
+  }, [art, tone, color, fit, rest, calm, still]);
 
   return (
     <div

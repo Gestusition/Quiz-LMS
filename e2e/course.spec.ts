@@ -168,7 +168,7 @@ test('a teacher chooses a drawing, and it moves unless somebody does not want th
   const { login } = await newStudent(course.id);
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     const { page } = await as(login, { reducedMotion });
-    await page.goto(`/courses/${course.id}`);
+    await page.goto('/courses');
     const picture = () =>
       page
         .getByRole('main')
@@ -183,7 +183,7 @@ test('a teacher chooses a drawing, and it moves unless somebody does not want th
   }
 });
 
-test('a drawing plays once, and then stands still until somebody points at it', async ({
+test('a drawing moves on the card of a course, and stands still in the course until somebody points at it', async ({
   as,
   newCourse,
   newStudent
@@ -202,9 +202,8 @@ test('a drawing plays once, and then stands still until somebody points at it', 
   await page.goto('/courses');
   await expect(art).toBeVisible();
   await expect.poll(moves).toBe(true);
-  await page.waitForTimeout(1500);
 
-  // The same drawing at the top of the course is a picture now.
+  // The same drawing at the top of the course stands still.
   await page.getByRole('main').getByRole('link', { name: course.title }).click();
   await expect(page.getByRole('heading', { name: course.title }).first()).toBeVisible();
   await page.mouse.move(5, 5);
@@ -213,9 +212,8 @@ test('a drawing plays once, and then stands still until somebody points at it', 
   await expect.poll(moves).toBe(true);
   await page.mouse.move(5, 5);
   await expect.poll(moves).toBe(false);
-  // Also when the page is loaded again.
-  await page.reload();
-  await expect(art).toBeVisible();
-  await page.waitForTimeout(600);
-  expect(await moves()).toBe(false);
+  // Back on the card it moves again.
+  await page.goBack();
+  await expect(page.getByRole('main').getByRole('link', { name: course.title })).toBeVisible();
+  await expect.poll(moves).toBe(true);
 });
