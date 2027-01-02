@@ -737,6 +737,74 @@ async function main() {
       createdBy: seda!.id
     });
 
+    // What was handed in and graded since the beginning of the term, so that there is something to look back on.
+    const past: [courseId: number, teacherId: number, title: string, weeksAgo: number][] = [
+      [programming.id, deniz!.id, 'Hello, world', 13],
+      [statistics.id, seda!.id, 'Reading a chart', 13],
+      [programming.id, deniz!.id, 'Variables and types', 12],
+      [databases.id, levent!.id, 'Tables and keys', 12],
+      [programming.id, deniz!.id, 'Conditions', 11],
+      [databases.id, levent!.id, 'Select', 11],
+      [statistics.id, seda!.id, 'Mean and median', 10],
+      [programming.id, deniz!.id, 'Loops', 9],
+      [databases.id, levent!.id, 'Where', 9],
+      [statistics.id, seda!.id, 'Spread of data', 9],
+      [programming.id, deniz!.id, 'Strings', 8],
+      [databases.id, levent!.id, 'Joins', 8],
+      [programming.id, deniz!.id, 'Lists', 7],
+      [statistics.id, seda!.id, 'Chance', 7],
+      [databases.id, levent!.id, 'Grouping', 6],
+      [programming.id, deniz!.id, 'Dictionaries', 5],
+      [statistics.id, seda!.id, 'Dice and coins', 5],
+      [programming.id, deniz!.id, 'Functions', 4],
+      [databases.id, levent!.id, 'Subqueries', 4],
+      [statistics.id, seda!.id, 'Distributions', 4],
+      [programming.id, deniz!.id, 'Scope', 3],
+      [databases.id, levent!.id, 'Views', 3],
+      [programming.id, deniz!.id, 'Errors', 2],
+      [statistics.id, seda!.id, 'Normal distribution', 2],
+      [databases.id, levent!.id, 'Indexes', 1]
+    ];
+    const inCourse = await tx
+      .select({ courseId: courseMembers.courseId, userId: courseMembers.userId })
+      .from(courseMembers)
+      .where(eq(courseMembers.role, 'student'));
+    const membersOf = (courseId: number) =>
+      students.filter(student => inCourse.some(row => row.courseId === courseId && row.userId === student.id));
+    for (const [courseId, teacherId, title, weeksAgo] of past) {
+      const sheet = await makeWork({
+        courseId,
+        kind: 'worksheet',
+        title,
+        closesAt: at(4 - weeksAgo * 7, 23, 59),
+        body: 'Hand in your answers as one file or write them below.',
+        publishedAt: at(-6 - weeksAgo * 7, 8),
+        createdBy: teacherId
+      });
+      await tx.insert(submissions).values(
+        membersOf(courseId)
+          .filter((student, index) => student.id === elif.id || (index * 7 + weeksAgo) % 11 !== 3)
+          .map((student, index) => {
+            // Most people hand in on the last day, and some long before.
+            const handed = new Date(
+              at(4 - weeksAgo * 7 - Math.floor(random() ** 1.6 * 6), 9).getTime() + random() * 13 * 3_600_000
+            );
+            return {
+              workId: sheet.id,
+              userId: student.id,
+              text: 'My answers are below.',
+              submittedAt: handed,
+              given:
+                Math.round(
+                  Math.min(10, 4.2 + ((index + 4) % 6) * 0.7 + random() * 3.4 - (index % 9 === 4 ? 3 : 0)) * 2
+                ) / 2,
+              gradedBy: teacherId,
+              gradedAt: new Date(Math.min(handed.getTime() + 3 * 86_400_000, now.getTime() - 3_600_000))
+            };
+          })
+      );
+    }
+
     // Lists of the last lectures, and messages of every kind.
     for (const [index, topic] of [
       'Fixed points',
@@ -771,6 +839,26 @@ async function main() {
         })
       );
     }
+    for (const [courseId, teacherId, topics] of [
+      [programming.id, deniz!.id, ['Conditions', 'Loops', 'Lists', 'Functions', 'Recursion']],
+      [databases.id, levent!.id, ['Keys', 'Joins', 'Grouping', 'Indexes']],
+      [statistics.id, seda!.id, ['Median', 'Spread', 'Normal distribution', 'Samples']]
+    ] as const)
+      for (const [index, topic] of topics.entries()) {
+        const held = one(
+          await tx
+            .insert(sessionsHeld)
+            .values({ courseId, heldOn: day(at((index - topics.length) * 7 + 3)), topic, createdBy: teacherId })
+            .returning()
+        );
+        await tx.insert(presence).values(
+          membersOf(courseId).map(student => {
+            const luck = student.id === elif.id ? 0.5 : random();
+            const status = luck < 0.8 ? 'present' : luck < 0.87 ? 'late' : luck < 0.91 ? 'excused' : 'absent';
+            return { sessionId: held.id, userId: student.id, status: status as 'present' };
+          })
+        );
+      }
     const write = async (
       values: Omit<typeof threads.$inferInsert, 'lastAt'>,
       lines: [authorId: number, body: string, hoursAgo: number][],

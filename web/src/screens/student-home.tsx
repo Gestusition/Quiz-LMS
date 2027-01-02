@@ -2,71 +2,31 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@/lib/router';
-import { Box } from '@/components/app/box';
-import { DotArt } from '@/components/app/dot-art';
+import {
+  Done,
+  Fit,
+  FIT_ROW,
+  Mark,
+  Part,
+  PartList,
+  PART_LINK,
+  PART_ROW,
+  PART_TEXT,
+  PART_TITLE
+} from '@/components/app/box';
+import { First } from '@/components/app/first';
 import { CourseIcon } from '@/components/app/glyphs';
+import { WeekDots } from '@/components/app/home-dots';
 import { Page } from '@/components/app/page';
 import { AccountButton } from '@/components/app/shell';
 import { Failed, Loading } from '@/components/app/state';
-import { Timeline, type Step } from '@/components/app/timeline';
 import { KIND, points, useStart } from '@/components/app/work-row';
 import { Button } from '@/components/ui/button';
-import { usePhone } from '@/hooks/use-media';
-import { ago, bucket, due, longDay } from '@/lib/time';
+import { useShort } from '@/hooks/use-media';
+import { ahead, at, nextMoment, startOf } from '@/lib/coming';
+import { addDays, ago, bucket, clock, longDay, readDay, shortDay, weekday, writeDay } from '@/lib/time';
 import type { StudentHome as Data, WorkItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
-
-/** In the middle of a sentence a day is written small: "opens tomorrow 14:00". */
-const at = (value: string) =>
-  due(value)
-    .replace(/^T(omorrow)/, 't$1')
-    .replace(/^Y(esterday)/, 'y$1');
-
-interface Entry {
-  key: string;
-  to: string;
-  title: string;
-  text: string;
-  time: number;
-  step?: Step;
-}
-/** Lectures of the next days and work with a date, in one line of time. */
-function comingUp({ open, lectures }: Data, without?: WorkItem): Entry[] {
-  const now = Date.now();
-  const work = open.flatMap((item): Entry[] => {
-    const time = item.state === 'soon' ? item.opensAt : item.closesAt;
-    if (!time || item.id === without?.id) return [];
-    const past = Date.parse(time) < now;
-    const kind = KIND[item.kind].label;
-    return [
-      {
-        key: `work-${item.id}`,
-        to: `/work/${item.id}`,
-        title: item.title,
-        text:
-          item.state === 'soon'
-            ? `${kind}, opens ${at(time)}`
-            : `${kind}, ${past ? 'was due' : item.kind === 'quiz' ? 'open until' : 'due'} ${at(time)}`,
-        time: Date.parse(time),
-        step: past ? 'bad' : undefined
-      }
-    ];
-  });
-  const meets = lectures.flatMap((lecture): Entry[] => {
-    if (Date.parse(`${lecture.date}T${lecture.endsAt}`) < now) return [];
-    const start = `${lecture.date}T${lecture.startsAt}`;
-    return [
-      {
-        key: `lecture-${lecture.id}`,
-        to: lecture.week ? `/weeks/${lecture.week.id}` : `/courses/${lecture.course.id}`,
-        title: lecture.course.title,
-        text: [`${lecture.kind === 'lab' ? 'Lab' : 'Lecture'}, ${at(start)}`, lecture.room].filter(Boolean).join(', '),
-        time: Date.parse(start)
-      }
-    ];
-  });
-  return [...work, ...meets].sort((a, b) => a.time - b.time).slice(0, 5);
-}
 
 /** What a student should open first: a quiz that runs or ends today, or else what is due next. */
 function firstOf(open: WorkItem[]) {
@@ -74,91 +34,292 @@ function firstOf(open: WorkItem[]) {
   return (
     ready.find(item => item.kind === 'quiz' && item.state === 'started') ??
     ready.find(item => item.canStart && bucket(item.closesAt) === 'today') ??
-    ready.find(item => item.closesAt && Date.parse(item.closesAt) > Date.now())
+    ready.find(item => item.closesAt && Date.parse(item.closesAt) > Date.now()) ??
+    // Late work, and work without an end, still has to be done.
+    ready[0]
   );
 }
 
-function First({ data, item }: { data: Data; item?: WorkItem }) {
-  const phone = usePhone();
+function Top({ data, item }: { data: Data; item?: WorkItem }) {
   const start = useStart();
   const course = data.courses.find(course => course.id === item?.courseId) ?? data.courses[0];
-  const text = !data.courses.length
-    ? 'You are in no course of this term yet. Your teacher or the school adds you.'
-    : !item
-      ? 'Nothing with a date waits for you.'
-      : [
-          course!.title,
-          item.state === 'started' && item.answered !== null && `${item.answered} answered`,
-          item.closesAt && `${item.kind === 'quiz' ? 'open until' : 'due'} ${at(item.closesAt)}`
-        ]
-          .filter(Boolean)
-          .join(', ');
+  if (!item)
+    return (
+      <First
+        course={course}
+        above={data.courses.length ? 'Nothing waits for you' : undefined}
+        title={data.courses.length ? 'You are done' : 'Welcome'}
+        text={
+          data.courses.length
+            ? 'New work shows up here as soon as a teacher gives some out.'
+            : 'You are in no course of this term yet. Your teacher or the school adds you.'
+        }
+        action={
+          <Button size="lg" asChild>
+            <Link to="/courses">Your courses</Link>
+          </Button>
+        }
+      />
+    );
+  // The last moment at which there is still time for all of it.
+  const full =
+    item.canStart && item.state === 'todo' && item.minutes && item.closesAt
+      ? new Date(Date.parse(item.closesAt) - item.minutes * 60_000)
+      : null;
   return (
-    <section className="relative h-[212px] overflow-hidden rounded-xl bg-card shadow-[0_0_0_1px_var(--border)] md:h-[232px]">
-      <DotArt
-        art={course?.art ?? 'sphere'}
-        tone={course?.tone}
-        color={course?.color}
-        fit={phone ? 'all' : 'window'}
-        rest={20}
-        className="absolute inset-x-0 top-1 h-[186px] md:top-0 md:h-full md:[mask-image:linear-gradient(90deg,transparent_24%,#000_62%)]"
-      />
-      {/* Frosted glass, which begins softly, so that the drawing goes on behind the words. */}
-      <div
-        aria-hidden
-        className="absolute inset-x-0 bottom-0 h-[104px] bg-card/75 [mask-image:linear-gradient(transparent,#000_34%)] backdrop-blur-[10px]"
-      />
-      <div className="absolute inset-x-0 bottom-0 flex h-[76px] items-center gap-3 pr-3.5 pl-4 md:h-[84px] md:pr-5 md:pl-6">
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[19px] leading-6 font-medium tracking-tight md:text-[24px] md:leading-8 md:tracking-[-0.025em]">
-            {item ? item.title : data.courses.length ? 'You are done' : 'Welcome'}
-          </h2>
-          <p className="truncate text-[14px] text-soft md:text-ui">{text}</p>
-        </div>
-        {item?.canStart ? (
+    <First
+      course={course}
+      title={item.title}
+      text={[
+        KIND[item.kind].label,
+        item.kind === 'quiz' && item.minutes && `${item.minutes} minutes`,
+        item.state === 'started' && item.answered !== null && `${item.answered} answered`,
+        item.closesAt
+          ? `${Date.parse(item.closesAt) < Date.now() ? 'was due' : item.kind === 'quiz' ? 'open until' : 'due'} ${at(item.closesAt)}`
+          : 'any time'
+      ]
+        .filter(Boolean)
+        .join(', ')}
+      action={
+        item.canStart ? (
           <Button size="lg" disabled={start.isPending} onClick={() => start.mutate(item.id)}>
             {item.state === 'started' ? 'Go on' : 'Start'}
           </Button>
         ) : (
           <Button size="lg" asChild>
-            <Link to={item ? `/work/${item.id}` : '/courses'}>{item ? 'Open' : 'Your courses'}</Link>
+            <Link to={`/work/${item.id}`}>Open</Link>
           </Button>
-        )}
-      </div>
+        )
+      }
+      aside={full && full.getTime() > Date.now() && `Start before ${at(full.toISOString())} to have the full time`}
+    />
+  );
+}
+
+interface Entry {
+  key: string;
+  to: string;
+  title: string;
+  text: string;
+  time: number;
+  late?: boolean;
+}
+/** Seven days from today, with the lectures and the work of each. What is late stands under today. */
+function daysOf({ open, lectures, today }: Data, first?: WorkItem) {
+  const now = Date.now();
+  const entries = new Map<string, Entry[]>();
+  const put = (day: string, entry: Entry) => entries.set(day, [...(entries.get(day) ?? []), entry]);
+  for (const lecture of ahead(lectures))
+    put(lecture.date, {
+      key: `lecture-${lecture.id}`,
+      to: lecture.week ? `/weeks/${lecture.week.id}` : `/courses/${lecture.course.id}`,
+      title: lecture.course.title,
+      text: [`${lecture.kind === 'lab' ? 'Lab' : 'Lecture'} ${lecture.startsAt}`, lecture.room]
+        .filter(Boolean)
+        .join(', '),
+      time: Date.parse(startOf(lecture))
+    });
+  for (const item of open) {
+    const moment = nextMoment(item);
+    if (!moment || item.id === first?.id) continue;
+    const late = Date.parse(moment) < now;
+    put(late ? today : writeDay(new Date(moment)), {
+      key: `work-${item.id}`,
+      to: `/work/${item.id}`,
+      title: item.title,
+      text: late
+        ? `Was due ${at(moment)}`
+        : `${moment === item.opensAt ? 'Opens' : item.kind === 'quiz' ? 'Closes' : 'Due'} ${clock(moment)}`,
+      time: Date.parse(moment),
+      late
+    });
+  }
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = addDays(readDay(today), index);
+    return {
+      date,
+      name: index === 0 ? 'Today' : index === 1 ? 'Tomorrow' : weekday(date),
+      entries: (entries.get(writeDay(date)) ?? []).sort((a, b) => a.time - b.time)
+    };
+  });
+}
+
+/** On a phone the week goes down the page, and only its next days are there. */
+const PHONE_DAYS = 3;
+/** The week lies on the line on which the drawing stands. */
+function Week({ data, first }: { data: Data; first?: WorkItem }) {
+  const days = daysOf(data, first);
+  const most = useShort() ? 2 : 3;
+  const near = new Set(
+    [0, ...days.flatMap((day, index) => (day.entries.length ? [index] : []))].slice(0, PHONE_DAYS + 1)
+  );
+  const last = Math.max(...near);
+  return (
+    <section aria-label="The next seven days" className="px-5 md:px-7">
+      <ol className="max-md:mt-2 md:grid md:grid-cols-7 md:gap-5 md:border-t md:border-input">
+        {days.map(({ date, name, entries }, index) => (
+          <li
+            key={name}
+            className={cn(
+              'relative min-w-0 max-md:border-l max-md:border-input max-md:pb-5 max-md:pl-6 md:pt-5',
+              !near.has(index) && 'max-md:hidden',
+              index === last && 'max-md:border-transparent max-md:pb-0'
+            )}
+          >
+            <i
+              aria-hidden
+              className={cn(
+                'absolute size-[9px] rounded-full max-md:top-[5px] max-md:-left-[5px] md:-top-[5px] md:left-0',
+                index === 0
+                  ? 'bg-now shadow-[0_0_0_3px_var(--background),0_0_0_4.5px_var(--now)] md:shadow-[0_0_0_3px_var(--card),0_0_0_4.5px_var(--now)]'
+                  : entries.length
+                    ? 'bg-brand'
+                    : 'bg-card shadow-[inset_0_0_0_1.5px_var(--thumb)]'
+              )}
+            />
+            <h3 className="font-medium whitespace-nowrap">
+              {name} {index > 1 && <span className="font-normal text-muted-foreground">{shortDay(date)}</span>}
+            </h3>
+            {entries.slice(0, most).map(entry => (
+              <div key={entry.key} className="mt-2.5">
+                <Link to={entry.to} className={cn(PART_TITLE, 'line-clamp-2 whitespace-normal short:line-clamp-1')}>
+                  {entry.title}
+                </Link>
+                <span className={cn(PART_TEXT, entry.late && 'text-destructive')}>{entry.text}</span>
+              </div>
+            ))}
+            {entries.length > most && (
+              <Link to="/calendar" className={cn(PART_LINK, 'mt-2.5 inline-block')}>
+                {entries.length - most} more
+              </Link>
+            )}
+            {!entries.length && index === 0 && <p className="mt-2.5 text-muted-foreground">Nothing else</p>}
+          </li>
+        ))}
+      </ol>
+      <Link to="/calendar" className={cn(PART_LINK, 'mt-4 ml-6 inline-block md:hidden')}>
+        The whole week
+      </Link>
     </section>
   );
 }
 
-const Part = ({
-  title,
-  to,
-  more,
-  empty,
-  children
-}: {
-  title: string;
-  to: string;
-  more: string;
-  /** Stands there when there is nothing else. */
-  empty: string | false;
-  children: React.ReactNode;
-}) => (
-  <Box className="flex flex-col">
-    <header className="flex h-12 shrink-0 items-center border-b px-5">
-      <h2 className="font-medium">{title}</h2>
-      <Link
-        to={to}
-        className="ml-auto rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {more}
+const Courses = ({ courses }: { courses: Data['courses'] }) => (
+  <Part
+    title="Your courses"
+    aside={
+      <Link to="/grades" className={PART_LINK}>
+        Grades
       </Link>
-    </header>
-    {empty ? <p className="m-auto max-w-[38ch] px-5 py-9 text-center text-muted-foreground">{empty}</p> : children}
-  </Box>
+    }
+  >
+    <PartList open tall label="Your courses">
+      {courses.map(course => {
+        return (
+          <Link
+            key={course.id}
+            to={`/courses/${course.id}`}
+            className={cn(PART_ROW, 'group outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+          >
+            <CourseIcon course={course} className="size-[19px] md:size-[17px]" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium underline-offset-4 group-hover:underline">
+                {course.title}
+              </span>
+              <span className={PART_TEXT}>
+                {course.weeks ? `Week ${course.week} of ${course.weeks}` : 'No weeks yet'}
+                {course.held > 0 && `, there in ${course.there} of ${course.held}`}
+              </span>
+            </span>
+            <WeekDots now={course.week} all={course.weeks} className="max-w-[45%] shrink-0 max-md:hidden" />
+            <span className="shrink-0 text-right text-muted-foreground md:w-[78px]">
+              {course.percent === null ? (
+                'No grade'
+              ) : (
+                <>
+                  <b className="text-[17px] font-medium text-foreground md:text-[15px]">{points(course.percent)}</b>{' '}
+                  {course.letter}
+                </>
+              )}
+            </span>
+          </Link>
+        );
+      })}
+    </PartList>
+  </Part>
 );
-const row =
-  'flex min-h-[58px] items-center gap-3.5 px-5 py-2.5 outline-none hover:bg-muted focus-visible:bg-muted md:gap-3';
-const small = 'block truncate text-[13px] text-muted-foreground md:text-xs';
+
+const Results = ({ data }: { data: Data }) => (
+  <Part
+    title="New results"
+    aside={
+      <Link to="/work" className={PART_LINK}>
+        All work
+      </Link>
+    }
+  >
+    <PartList open label="New results">
+      {data.results.map(item => (
+        <Link
+          key={item.id}
+          to={`/work/${item.id}`}
+          className={cn(PART_ROW, 'group outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium underline-offset-4 group-hover:underline">{item.title}</span>
+            <span className={PART_TEXT}>
+              {[data.courses.find(course => course.id === item.courseId)?.title, ago(item.resultAt!)]
+                .filter(Boolean)
+                .join(', ')}
+            </span>
+          </span>
+          <span className="shrink-0 text-muted-foreground">
+            <b className="font-medium text-foreground">{points(item.given!)}</b> / {points(item.points)}
+          </span>
+        </Link>
+      ))}
+      {!data.results.length && <Done>Your first result shows up here.</Done>}
+    </PartList>
+  </Part>
+);
+
+const Messages = ({ messages }: { messages: Data['messages'] }) => (
+  <Part
+    title="Messages"
+    count={messages.unread ? `${messages.unread} new` : undefined}
+    aside={
+      <Link to="/inbox" className={PART_LINK}>
+        Inbox
+      </Link>
+    }
+  >
+    <PartList open label="Messages">
+      {messages.items.map(thread => (
+        <Link
+          key={thread.id}
+          to={`/inbox/${thread.id}`}
+          className={cn(PART_ROW, 'group outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+        >
+          <Mark tone={thread.unread ? 'new' : 'later'} />
+          <span className="min-w-0 flex-1">
+            <span
+              className={cn(
+                'block truncate underline-offset-4 group-hover:underline',
+                thread.unread ? 'font-medium' : 'text-soft'
+              )}
+            >
+              {thread.unread && <span className="sr-only">New: </span>}
+              {thread.title}
+            </span>
+            <span className={PART_TEXT}>{[thread.lastAuthor, thread.course].filter(Boolean).join(', ')}</span>
+          </span>
+          <span className="shrink-0 text-muted-foreground">{ago(thread.lastAt)}</span>
+        </Link>
+      ))}
+      {!messages.items.length && <Done>News and answers from your teachers show up here.</Done>}
+    </PartList>
+  </Part>
+);
 
 export function StudentHome() {
   const { data, error, refetch } = useQuery<Data>({
@@ -167,133 +328,35 @@ export function StudentHome() {
     refetchInterval: 60_000
   });
   const first = data && firstOf(data.open);
-  const next = data ? comingUp(data, first) : [];
   return (
     <Page
       title="Home"
+      plain
       note={<span className="hidden md:inline">{longDay(new Date())}</span>}
       actions={<AccountButton />}
     >
       {error ? (
         <Failed error={error} retry={refetch} />
       ) : !data ? (
-        <Loading shape="home" />
+        <Loading shape="home" className="p-0" />
       ) : (
-        <div className="grid gap-4 px-5 pt-1 pb-8 md:pt-5 lg:grid-cols-2">
-          <div className="lg:col-span-2">
-            <First data={data} item={first} />
+        <Fit>
+          <div className="shrink-0">
+            <Top data={data} item={first} />
+            {data.courses.length > 0 && <Week data={data} first={first} />}
           </div>
-          <Part
-            title="Coming up"
-            to="/calendar"
-            more="Calendar"
-            empty={!next.length && 'No lectures and nothing due in the next days.'}
+          <div
+            className={cn(
+              FIT_ROW,
+              'gap-x-10 px-5 md:px-7 lg:min-h-[170px]',
+              data.courses.length ? 'lg:grid-cols-[1.35fr_1fr_1fr]' : 'lg:grid-cols-2'
+            )}
           >
-            <Timeline
-              className="py-2"
-              items={next}
-              keyOf={entry => entry.key}
-              stepOf={entry => entry.step ?? (entry === next.find(one => one.step === undefined) ? 'now' : 'next')}
-            >
-              {entry => (
-                <Link
-                  to={entry.to}
-                  className="block min-h-[62px] py-3 pr-5 pl-12 outline-none hover:bg-muted focus-visible:bg-muted md:pl-[52px]"
-                >
-                  <span className="block truncate font-medium">{entry.title}</span>
-                  <span className={small}>{entry.text}</span>
-                </Link>
-              )}
-            </Timeline>
-          </Part>
-          <Part
-            title="New results"
-            to="/work"
-            more="All work"
-            empty={!data.results.length && 'Your first result shows up here.'}
-          >
-            <ul className="py-2">
-              {data.results.map(item => {
-                const course = data.courses.find(course => course.id === item.courseId);
-                return (
-                  <li key={item.id}>
-                    <Link to={`/work/${item.id}`} className={row}>
-                      {course && <CourseIcon course={course} className="size-[19px] md:size-4" />}
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{item.title}</span>
-                        <span className={small}>{[course?.title, ago(item.resultAt!)].filter(Boolean).join(', ')}</span>
-                      </span>
-                      <span className="shrink-0">
-                        <b className="font-medium">{points(item.given!)}</b>
-                        <span className="text-muted-foreground"> / {points(item.points)}</span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </Part>
-          <Part
-            title="Courses"
-            to="/grades"
-            more="Grades"
-            empty={!data.courses.length && 'You are in no course of this term.'}
-          >
-            <ul className="py-2">
-              {data.courses.map(course => (
-                <li key={course.id}>
-                  <Link to={`/courses/${course.id}`} className={row}>
-                    <CourseIcon course={course} className="size-[19px] md:size-4" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{course.title}</span>
-                      <span className={small}>
-                        {course.held ? `There in ${course.there} of ${course.held} lectures` : 'No lists yet'}
-                      </span>
-                    </span>
-                    {course.percent === null ? (
-                      <span className="text-muted-foreground">No grade yet</span>
-                    ) : (
-                      <span className="shrink-0">
-                        <b className="font-medium">{points(course.percent)}</b>
-                        <span className="text-muted-foreground">% {course.letter}</span>
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Part>
-          <Part
-            title="Messages"
-            to="/inbox"
-            more={data.messages.unread ? `${data.messages.unread} new` : 'Inbox'}
-            empty={!data.messages.items.length && 'News and answers from your teachers show up here.'}
-          >
-            <ul className="py-2">
-              {data.messages.items.map(thread => (
-                <li key={thread.id}>
-                  <Link to={`/inbox/${thread.id}`} className={row}>
-                    <i
-                      aria-hidden
-                      className={cn(
-                        'mx-1.5 size-[7px] shrink-0 rounded-full md:mx-[4.5px]',
-                        thread.unread && 'bg-brand'
-                      )}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className={cn('block truncate', thread.unread ? 'font-medium' : 'text-soft')}>
-                        {thread.unread && <span className="sr-only">New: </span>}
-                        {thread.title}
-                      </span>
-                      <span className={small}>{[thread.lastAuthor, thread.course].filter(Boolean).join(', ')}</span>
-                    </span>
-                    <span className="shrink-0 text-muted-foreground">{ago(thread.lastAt)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Part>
-        </div>
+            {data.courses.length > 0 && <Courses courses={data.courses} />}
+            <Results data={data} />
+            <Messages messages={data.messages} />
+          </div>
+        </Fit>
       )}
     </Page>
   );

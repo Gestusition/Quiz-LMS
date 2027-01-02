@@ -87,7 +87,8 @@ const NAV: Record<User['role'], NavItem[]> = {
   ]
 };
 const SLIDE = { duration: 0.3, ease: [0.32, 0.72, 0, 1] } as const;
-const isAt = (path: string, to: string) => (to === '/' ? path === '/' : path === to || path.startsWith(`${to}/`));
+const isAt = (path: string, to: string) =>
+  to === '/' || to === '/work' ? path === to : path === to || path.startsWith(`${to}/`);
 
 const readTheme = () => {
   try {

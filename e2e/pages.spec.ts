@@ -132,21 +132,15 @@ test('on a phone a name can always be read in front of a drawing', async ({ as, 
   const main = page.getByRole('main');
   const box = async (what: ReturnType<typeof main.locator>) => (await what.boundingBox())!;
 
-  // On the card the words and the button stand on one line, on frosted glass.
-  // A quiz that has begun is always on the card, at any time of the day.
+  // On the first page, and on the page before the quiz, the drawing ends above the words.
+  // A quiz that has begun is always at the top, at any time of the day.
   await startQuiz(page, quiz.id);
   await page.goto('/');
-  const card = main.locator('section').filter({ has: page.getByRole('button', { name: 'Go on' }) });
-  await expect(card.getByRole('heading', { name: quiz.title })).toBeVisible();
-  const [words, button] = [
-    await box(card.getByRole('heading').locator('..')),
-    await box(card.getByRole('button', { name: 'Go on' }))
-  ];
-  expect(Math.abs(words.y + words.height / 2 - button.y - button.height / 2)).toBeLessThanOrEqual(2);
-  const glass = await box(card.locator('.backdrop-blur-\\[10px\\]'));
-  expect(glass.y).toBeLessThan(words.y);
+  const first = main.getByRole('heading', { name: quiz.title });
+  await expect(first).toBeVisible();
+  const drawing = await box(main.locator('canvas').first());
+  expect(drawing.y + drawing.height).toBeLessThanOrEqual((await box(first)).y + 2);
 
-  // On the page before the quiz the drawing ends above the words.
   await page.goto(`/work/${quiz.id}`);
   const title = main.getByRole('heading', { name: quiz.title, exact: true }).last();
   await expect(title).toBeVisible();

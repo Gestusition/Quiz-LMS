@@ -2,18 +2,17 @@ import { and, asc, count, eq, gte, inArray, isNotNull, isNull, lte, or, sql } fr
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../../db';
-import { attempts, courseMembers, courses, meetings, terms, weeks, work } from '../../db/schema';
+import { attempts, courseMembers, courses, meetings, submissions, terms, weeks, work } from '../../db/schema';
 import { badRequest } from '../../lib/errors';
 import { day, route } from '../../lib/route';
-import { closeExpired, gradesOf, live, inCourses, workOf } from '../assessment';
-import { lecturesSeen } from '../courses';
+import { closeExpired, gradesOf, live, inCourses, standings, workOf } from '../assessment';
+import { attendanceIn, lecturesSeen } from '../courses';
 import type { CurrentUser } from '../identity';
-import { latestThreads } from '../messages';
+import { latestThreads, openQuestions } from '../messages';
 import { getSettings } from '../platform';
+import { addDays } from './days';
 
 const DAY = 86_400_000;
-const addDays = (value: string, days: number) =>
-  new Date(Date.parse(`${value}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 /** Today's date in the time zone of the school. */
 const todayIn = (timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
 
@@ -43,6 +42,20 @@ const coursesBetween = (user: CurrentUser, from: string, to: string) =>
         or(eq(courseMembers.role, 'teacher'), courses.published)
       )
     );
+
+/** Where each course is in its weeks. */
+const weeksOf = (courseIds: number[], today: string) =>
+  courseIds.length
+    ? db
+        .select({
+          courseId: weeks.courseId,
+          all: count(),
+          now: sql<number>`count(*) filter (where ${weeks.startsOn} <= ${today})`.mapWith(Number)
+        })
+        .from(weeks)
+        .where(inArray(weeks.courseId, courseIds))
+        .groupBy(weeks.courseId)
+    : Promise.resolve([]);
 
 /** Lectures on every day of a range. Times are local times of the school, as people read them on a timetable. */
 async function lectures(user: CurrentUser, from: string, to: string) {
@@ -113,11 +126,12 @@ async function home(user: CurrentUser) {
   const today = todayIn(timeZone);
   const attending = (await coursesBetween(user, today, today)).filter(course => course.role === 'student');
   const ids = attending.map(course => course.id);
-  const [grades, seen, meets, messages] = await Promise.all([
+  const [grades, seen, steps, meets, messages] = await Promise.all([
     gradesOf(user, ids),
     lecturesSeen(user.id, ids),
+    weeksOf(ids, today),
     lectures(user, today, addDays(today, AHEAD)),
-    latestThreads(user, 4)
+    latestThreads(user, 12)
   ]);
   const items = grades.items;
   return {
@@ -125,13 +139,14 @@ async function home(user: CurrentUser) {
     courses: attending.map(({ id, title, icon, color, art, tone }) => {
       const { percent = null, letter = null } = grades.courses.find(course => course.id === id) ?? {};
       const { there = 0, held = 0 } = seen.find(row => row.courseId === id) ?? {};
-      return { id, title, icon, color, art, tone, percent, letter, there, held };
+      const { now = 0, all = 0 } = steps.find(row => row.courseId === id) ?? {};
+      return { id, title, icon, color, art, tone, percent, letter, there, held, week: now, weeks: all };
     }),
     open: items.filter(item => ['soon', 'todo', 'started', 'returned'].includes(item.state)),
     results: items
       .filter(item => item.state === 'graded' && item.given !== null && item.resultAt)
       .sort((a, b) => b.resultAt!.getTime() - a.resultAt!.getTime())
-      .slice(0, 5),
+      .slice(0, 12),
     lectures: meets,
     messages
   };
@@ -196,45 +211,81 @@ async function teacherToday(user: CurrentUser) {
     closesAt: work.closesAt,
     publishedAt: work.publishedAt
   };
-  const [running, next, meets] = await Promise.all([
+  // What is open already comes up again when it ends.
+  const comes = sql`case when ${work.opensAt} > now() then ${work.opensAt} else ${work.closesAt} end`;
+  const [running, next, meets, questions] = await Promise.all([
     db
-      .select({ ...info, writing: count(attempts.id) })
+      .select(info)
       .from(work)
       .innerJoin(courses, eq(courses.id, work.courseId))
       .innerJoin(attempts, and(eq(attempts.workId, work.id), isNull(attempts.submittedAt)))
       .where(inCourses(user))
       .groupBy(work.id, courses.id),
     db
-      .select(info)
+      .select({
+        ...info,
+        students:
+          sql<number>`(select count(*) from ${courseMembers} m where m.course_id = ${work.courseId} and m.role = 'student' and m.left_at is null)`.mapWith(
+            Number
+          ),
+        handedIn:
+          sql<number>`(select count(distinct a.user_id) from ${attempts} a where a.work_id = ${work}.id and a.submitted_at is not null)
+      + (select count(*) from ${submissions} s where s.work_id = ${work}.id and s.submitted_at is not null)`.mapWith(
+            Number
+          )
+      })
       .from(work)
       .innerJoin(courses, eq(courses.id, work.courseId))
-      .where(
-        and(
-          inCourses(user),
-          gte(sql`coalesce(${work.opensAt}, ${work.closesAt})`, now),
-          lte(sql`coalesce(${work.opensAt}, ${work.closesAt})`, new Date(now.getTime() + 14 * DAY))
-        )
-      )
-      .orderBy(sql`coalesce(${work.opensAt}, ${work.closesAt})`)
+      .where(and(inCourses(user), gte(comes, now), lte(comes, new Date(now.getTime() + 14 * DAY))))
+      .orderBy(comes)
       .limit(12),
-    lectures(user, today, today)
+    lectures(user, today, addDays(today, 7)),
+    openQuestions(user)
   ]);
   const quizzes = await Promise.all(
     running.map(async quiz => {
-      const { people } = await live(quiz.id);
-      const number = (state: string) => people.filter(person => person.state === state).length;
+      const { people, questions } = await live(quiz.id);
       return {
         ...quiz,
-        writing: number('writing'),
-        lost: people.filter(person => person.state === 'lost').map(person => person.name),
-        handedIn: number('handed_in'),
-        notStarted: number('not_started')
+        questions,
+        people: people.map(({ userId, name, state, answered, endsAt }) => ({
+          id: userId,
+          name,
+          state,
+          answered: answered ?? 0,
+          endsAt
+        }))
       };
     })
   );
-  return { today, running: quizzes, lectures: meets, next };
+  return {
+    today,
+    running: quizzes,
+    lectures: meets,
+    next,
+    questions: { count: questions.length, items: questions.slice(0, 30) }
+  };
 }
 export type TeacherToday = Awaited<ReturnType<typeof teacherToday>>;
+
+/** The courses that somebody teaches right now, with where every student stands. */
+async function teaching(user: CurrentUser) {
+  const { timeZone } = await getSettings();
+  const today = todayIn(timeZone);
+  const taught = (await coursesBetween(user, today, today)).filter(course => course.role === 'teacher');
+  const ids = taught.map(course => course.id);
+  const [steps, marks, standing] = await Promise.all([
+    weeksOf(ids, today),
+    attendanceIn(ids),
+    Promise.all(ids.map(standings))
+  ]);
+  return taught.map(({ id, title, icon, color, art, tone }, index) => {
+    const { there = 0, held = 0 } = marks.find(row => row.courseId === id) ?? {};
+    const { now = 0, all = 0 } = steps.find(row => row.courseId === id) ?? {};
+    return { id, title, icon, color, art, tone, there, held, week: now, weeks: all, students: standing[index]! };
+  });
+}
+export type Teaching = Awaited<ReturnType<typeof teaching>>;
 
 export const myRoutes = Router()
   .get(
@@ -248,6 +299,10 @@ export const myRoutes = Router()
   .get(
     '/my/today',
     route({ access: ['teacher', 'admin'] }, ({ user }) => teacherToday(user))
+  )
+  .get(
+    '/my/teaching',
+    route({ access: ['teacher', 'admin'] }, ({ user }) => teaching(user))
   )
   .get(
     '/my/calendar',

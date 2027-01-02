@@ -6,6 +6,7 @@ import type {
   StudentHome as SH0,
   Overview as OV,
   TeacherToday as TT,
+  Teaching as TG,
   ImportDetail as ID,
   ImportList as IL
 } from '../../../server/modules/pages';
@@ -64,6 +65,7 @@ export type Results = Json<RS>;
 export type Sheets = Json<SH>;
 export type Waiting = Json<WT>;
 export type TeacherToday = Json<TT>;
+export type Teaching = Json<TG>;
 export type Question = Json<Q>;
 export type QuestionList = Json<QL>;
 export type School = Json<SC>;

@@ -167,6 +167,12 @@ async function gradebook(courseId: number) {
 }
 export type Gradebook = Awaited<ReturnType<typeof gradebook>>;
 
+/** Where everybody in a course stands so far, for the drawing on the first page of a teacher. */
+export async function standings(courseId: number) {
+  const { students } = await gradebook(courseId);
+  return students.map(({ id, name, percent }) => ({ id, name, percent }));
+}
+
 const summarise = (
   items: WorkItem[],
   groups: Group[],

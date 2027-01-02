@@ -26,6 +26,21 @@ export const shareThere = (marks: (string | null)[]) => {
   return counted.length ? Math.round((100 * counted.filter(mark => mark !== 'absent').length) / counted.length) : null;
 };
 
+/** How many marks of each course say that a student was there, out of those that count. */
+export const attendanceIn = (courseIds: number[]) =>
+  courseIds.length
+    ? db
+        .select({
+          courseId: sessionsHeld.courseId,
+          there: sql<number>`count(*) filter (where ${presence.status} in ('present', 'late'))`.mapWith(Number),
+          held: sql<number>`count(*) filter (where ${presence.status} <> 'excused')`.mapWith(Number)
+        })
+        .from(sessionsHeld)
+        .innerJoin(presence, eq(presence.sessionId, sessionsHeld.id))
+        .where(inArray(sessionsHeld.courseId, courseIds))
+        .groupBy(sessionsHeld.courseId)
+    : Promise.resolve([]);
+
 /** In how many lectures of each course somebody was, out of those that count. */
 export async function lecturesSeen(userId: number, courseIds: number[]) {
   if (!courseIds.length) return [];

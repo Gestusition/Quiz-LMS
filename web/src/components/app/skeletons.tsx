@@ -6,7 +6,7 @@ import { Logo } from './glyphs';
  * What stands on a page until its content is there. Each has the shape of what comes, so that nothing jumps. They wait
  * for a moment before they show up, because most pages are faster than that.
  */
-export type Shape = 'rows' | 'home' | 'cards' | 'course' | 'grades' | 'form' | 'text';
+export type Shape = 'rows' | 'home' | 'today' | 'overview' | 'cards' | 'course' | 'grades' | 'form' | 'text';
 
 const LENGTHS = ['w-[46%]', 'w-[34%]', 'w-[52%]', 'w-[28%]', 'w-[40%]', 'w-[58%]', 'w-[31%]'];
 const some = (count: number) => Array.from({ length: count }, (_, index) => index);
@@ -68,6 +68,36 @@ const Figure = () => (
   </div>
 );
 
+/** The top of a first page, without its drawing. */
+const Top = () => (
+  <div className="flex h-[380px] flex-col justify-end px-5 pb-3 md:h-[318px] md:px-7 md:pb-8 short:h-[214px] short:pb-5">
+    <Skeleton className="h-3.5 w-36" />
+    <Skeleton className="mt-4 h-10 w-64" />
+    <Skeleton className="mt-4 h-3.5 w-56" />
+    <Skeleton className="mt-6 h-11 w-24 rounded-full md:h-9" />
+  </div>
+);
+const Lines = ({ rows, className }: { rows: number; className?: string }) => (
+  <div className={className}>
+    <Skeleton className="mb-4 h-4 w-28" />
+    {some(rows).map(index => (
+      <div key={index} className="flex min-h-[60px] items-center gap-3.5 border-t md:min-h-[54px]">
+        <Skeleton className="size-4 shrink-0 rounded-full" />
+        <div className="min-w-0 flex-1">
+          <Skeleton className={cn('h-3.5', LENGTHS[index % LENGTHS.length])} />
+          <Skeleton className="mt-2 h-2.5 w-24" />
+        </div>
+        <Skeleton className="h-3.5 w-14 shrink-0" />
+      </div>
+    ))}
+  </div>
+);
+const Framed = ({ rows }: { rows: number }) => (
+  <div className="rounded-[14px] bg-card px-4 pt-3.5 pb-1 shadow-[0_0_0_1px_var(--border)] md:px-5">
+    <Lines rows={rows} />
+  </div>
+);
+
 const SHAPES: Record<Shape, (props: { rows: number }) => React.ReactNode> = {
   rows: Rows,
   cards: () => (
@@ -100,27 +130,55 @@ const SHAPES: Record<Shape, (props: { rows: number }) => React.ReactNode> = {
     </>
   ),
   home: () => (
-    <div className="grid gap-4 md:pt-1 lg:grid-cols-2">
-      <div className="lg:col-span-2">
-        <Box>
-          <div className="flex h-[212px] items-end px-4 pb-4 md:h-[232px] md:px-6 md:pb-5">
-            <div>
-              <Skeleton className="h-5 w-40" />
-              <Skeleton className="mt-2.5 h-3 w-52" />
+    <>
+      <Top />
+      <div className="px-5 md:px-7">
+        <div className="grid gap-5 border-t border-input pt-5 max-md:hidden md:grid-cols-7">
+          {some(7).map(index => (
+            <div key={index}>
+              <Skeleton className="h-3.5 w-16" />
+              <Skeleton className="mt-4 h-3 w-[80%]" />
+              <Skeleton className="mt-2 h-2.5 w-[55%]" />
             </div>
-            <Skeleton className="ml-auto h-11 w-20 rounded-full md:h-10" />
-          </div>
-        </Box>
+          ))}
+        </div>
+        <div className="mt-10 grid gap-x-10 gap-y-5 lg:grid-cols-[1.35fr_1fr_1fr]">
+          <Lines rows={4} />
+          <Lines rows={4} />
+          <Lines rows={4} />
+        </div>
       </div>
-      {some(2).map(index => (
-        <Box key={index}>
-          <div className="flex h-12 items-center border-b px-5">
-            <Skeleton className="h-3.5 w-24" />
-            <Skeleton className="ml-auto h-3 w-14" />
+    </>
+  ),
+  today: () => (
+    <>
+      <Top />
+      <div className="grid gap-x-10 gap-y-5 px-4 pt-5 md:px-7 lg:grid-cols-2">
+        <Framed rows={4} />
+        <Lines rows={4} className="pt-3.5" />
+      </div>
+    </>
+  ),
+  overview: () => (
+    <div className="flex flex-col">
+      <div className="grid grid-cols-2 gap-x-5 gap-y-4 px-5 pt-3 md:grid-cols-[1.2fr_1fr_1fr_1fr] md:gap-7 md:px-7">
+        {some(4).map(index => (
+          <div key={index}>
+            <Skeleton className="h-3.5 w-20" />
+            <Skeleton className="mt-3 h-8 w-24" />
+            <Skeleton className="mt-3 h-2.5 w-32" />
           </div>
-          <Dots rows={5} />
-        </Box>
-      ))}
+        ))}
+      </div>
+      <div className="mt-4 flex h-[196px] items-end gap-[1.2%] px-5 pb-7 md:h-[264px] md:px-7 short:h-[150px]">
+        {some(34).map(index => (
+          <Skeleton key={index} className="flex-1" style={{ height: `${12 + ((index * 37) % 61)}%` }} />
+        ))}
+      </div>
+      <div className="grid gap-4 px-4 pt-5 max-md:order-first max-md:pb-6 md:px-7 lg:grid-cols-[1.35fr_1fr]">
+        <Framed rows={3} />
+        <Framed rows={2} />
+      </div>
     </div>
   ),
   // For the attendance as well, which has the same boxes.
