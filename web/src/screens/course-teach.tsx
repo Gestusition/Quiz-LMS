@@ -119,7 +119,10 @@ export function TeachWork({ course }: { course: Course }) {
               )}
             </span>
             {item.waiting > 0 && (
-              <Link to="/to-grade" className="relative z-10 shrink-0 font-medium hover:underline">
+              <Link
+                to="/to-grade"
+                className="relative z-10 shrink-0 font-medium after:absolute after:-inset-3 hover:underline"
+              >
                 {item.waiting} to grade
               </Link>
             )}
@@ -445,13 +448,13 @@ export function GradebookTab({ course }: { course: Course }) {
     ]);
   return (
     <>
-      <div className="mb-2 flex items-center gap-1.5">
-        <p className="text-muted-foreground">
+      <div className="mb-2 flex items-center gap-1.5 max-md:flex-wrap">
+        <p className="text-muted-foreground max-md:w-full">
           {data.groups.length
             ? data.groups.map(group => `${group.name} ${group.weight}%`).join(', ')
             : 'Every point counts the same'}
         </p>
-        <Button variant="secondary" className="ml-auto" onClick={() => setWeights(true)}>
+        <Button variant="secondary" className="md:ml-auto" onClick={() => setWeights(true)}>
           Weights
         </Button>
         <Button variant="secondary" disabled={!data.students.length} onClick={save}>
@@ -480,7 +483,7 @@ export function GradebookTab({ course }: { course: Course }) {
                   >
                     <Link
                       to={item.kind === 'quiz' ? `/work/${item.id}/results` : `/grade/${item.id}`}
-                      className="line-clamp-2 hover:underline"
+                      className="relative line-clamp-3 after:absolute after:-inset-1 hover:underline"
                     >
                       {item.title}
                     </Link>

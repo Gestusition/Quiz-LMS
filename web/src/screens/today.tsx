@@ -343,7 +343,7 @@ const Courses = ({ courses }: { courses: Teaching }) => (
             key={course.id}
             className="grid gap-x-8 gap-y-3 border-t py-4 short:py-2 md:grid-cols-[210px_minmax(0,1fr)_auto] md:items-center"
           >
-            <div className="flex min-w-0 items-center gap-3.5">
+            <div className="relative flex min-w-0 items-center gap-3.5">
               <CourseIcon course={course} className="size-[19px] md:size-[17px]" />
               <div className="min-w-0">
                 <Link to={`/courses/${course.id}?tab=grades`} className={PART_TITLE}>

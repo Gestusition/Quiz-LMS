@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useQuery } from '@tanstack/react-query';
 import type { QuestionPlan } from '../../../shared/plan';
 import type { ChatEvent, ChatPart } from '../../../shared/chat';
+import { useMedia } from '@/hooks/use-media';
 import { useStored } from '@/hooks/use-stored';
 import { api, ApiError, messageOf, refresh } from './api';
 import type { Chat, CourseList, KeyState } from './types';
@@ -73,7 +74,11 @@ function useStore(scene: Scene) {
     () => courses.filter(course => user.role === 'admin' || course.role === 'teacher'),
     [courses, user.role]
   );
-  const [open, setOpen] = useStored<boolean>('assistant-open', false);
+  // Next to the page it stays as it was left. On a small screen it covers the page, so it is never open from the start.
+  const narrow = useMedia('(max-width: 1023px)');
+  const [beside, setBeside] = useStored<boolean>('assistant-open', false);
+  const [over, setOver] = useState(false);
+  const [open, setOpen] = narrow ? [over, setOver] : [beside, setBeside];
   const [view, setView] = useState<'talk' | 'history' | 'documents'>('talk');
   const [chatId, setChatId] = useState<number | null>(null);
   const [title, setTitle] = useState('');

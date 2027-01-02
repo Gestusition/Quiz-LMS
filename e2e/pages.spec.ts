@@ -166,3 +166,35 @@ test('the shortcuts carry the name of the key on this computer, and both of them
     await page.keyboard.press('Escape');
   }
 });
+
+test('a teacher gets around on a phone', async ({ as }) => {
+  const { page } = await as(TEACHER, { viewport: { width: 360, height: 740 }, hasTouch: true });
+  await page.goto('/');
+  // A finger may hit anywhere on a line, and the button in it still does its own thing.
+  const needs = page.getByRole('group', { name: 'What needs you' });
+  const line = needs.locator('> div').first();
+  await expect(line).toBeVisible();
+  const { x, y, height } = (await line.boundingBox())!;
+  await page.touchscreen.tap(x + 3, y + height - 6);
+  await expect(page).toHaveURL(/\/(grade|inbox|attempts)\//);
+
+  // The assistant covers the page here, so it does not come back by itself.
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Assistant' }).click();
+  await expect(page.getByRole('dialog', { name: 'Assistant' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Assistant' })).toHaveCount(0);
+
+  await page.goto('/calendar');
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(page.getByRole('button', { name: 'Today', exact: true })).toHaveCount(0);
+  const now = await title.textContent();
+  for (let week = 0; week < 5; week++) await page.getByRole('button', { name: 'After' }).click();
+  await expect(title).not.toHaveText(now!);
+  expect(
+    await page.evaluate<number>('(h => h.scrollWidth - h.clientWidth)(document.querySelector("h1"))')
+  ).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await expect(title).toHaveText(now!);
+});

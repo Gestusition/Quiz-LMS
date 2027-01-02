@@ -230,7 +230,7 @@ function Week({ data, first }: { data: Data; first?: WorkItem }) {
               {name} {index > 1 && <span className="font-normal text-muted-foreground">{shortDay(date)}</span>}
             </h3>
             {entries.slice(0, most).map(entry => (
-              <div key={entry.key} className="mt-2.5">
+              <div key={entry.key} className="relative mt-2.5">
                 <Link to={entry.to} className={cn(PART_TITLE, 'line-clamp-2 whitespace-normal short:line-clamp-1')}>
                   {entry.title}
                 </Link>

@@ -206,7 +206,7 @@ export function SchoolPage() {
             return (
               <li key={term.id} className="flex min-h-14 items-center gap-x-4 border-b py-2 md:min-h-11">
                 <button
-                  className="w-28 shrink-0 truncate md:w-44 text-left font-medium outline-none hover:underline focus-visible:underline"
+                  className="w-28 shrink-0 truncate py-3 text-left md:w-44 md:py-0 font-medium outline-none hover:underline focus-visible:underline"
                   onClick={() =>
                     setEdit({
                       what: 'terms',
@@ -269,7 +269,7 @@ export function SchoolPage() {
           <section key={faculty.id} className="mb-5">
             <div className="flex h-12 items-center border-b md:h-10">
               <button
-                className="truncate text-[15px] font-medium outline-none hover:underline focus-visible:underline"
+                className="truncate py-3 text-[15px] font-medium outline-none md:py-0 hover:underline focus-visible:underline"
                 onClick={() => setEdit({ what: 'faculties', id: faculty.id, name: faculty.name })}
               >
                 {faculty.name}

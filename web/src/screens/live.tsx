@@ -540,14 +540,14 @@ export function ResultsPage() {
                   return (
                     <li
                       key={question.questionId}
-                      className="relative flex h-12 break-inside-avoid items-center gap-3 rounded-md hover:bg-muted md:h-9"
+                      className="relative flex min-h-12 break-inside-avoid items-center gap-3 rounded-md hover:bg-muted max-md:py-1.5 md:h-9 md:min-h-0"
                     >
                       <span className="w-5 shrink-0 text-right font-mono text-xs text-muted-foreground">
                         {numbers.get(question.questionId) ?? ''}
                       </span>
                       <Link
                         to={`/questions/${question.questionId}`}
-                        className="w-[42%] truncate outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                        className="w-1/2 outline-none max-md:line-clamp-2 md:w-[42%] md:truncate after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring"
                       >
                         <Inline>{question.prompt}</Inline>
                       </Link>

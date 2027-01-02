@@ -225,7 +225,8 @@ export function CalendarPageView() {
     placeholderData: old => old
   });
   useEffect(() => {
-    scroller.current?.scrollTo({ top: HOUR * 1.5 });
+    // On a phone the work of the day stands above the hours, and has to be seen first.
+    scroller.current?.scrollTo({ top: phone ? 0 : HOUR * 1.5 });
   }, [view, phone]);
   const days = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
   const today = writeDay(new Date());
@@ -247,45 +248,59 @@ export function CalendarPageView() {
 
   if (phone) {
     const { blocks, due: items } = dayOf(data, date);
+    // The way back is only there for somebody who has gone somewhere.
+    const away = writeDay(date) !== today;
     return (
       <Page
-        title={month(date).split(' ')[0]!}
+        title={away ? date.toLocaleDateString('en-GB', { month: 'short' }) : month(date).split(' ')[0]!}
         plain
         actions={
           <>
-            {arrows}
+            {away && (
+              <Button variant="secondary" onClick={() => setDate(new Date())}>
+                Today
+              </Button>
+            )}
             <AccountButton />
           </>
         }
       >
-        <div className="grid shrink-0 grid-cols-7 border-b px-3 pb-3">
-          {days.map(day => {
-            const marks = dayOf(data, day);
-            const on = writeDay(day) === writeDay(date);
-            return (
-              <button
-                key={writeDay(day)}
-                aria-pressed={on}
-                onClick={() => setDate(day)}
-                className="flex flex-col items-center gap-1.5"
-              >
-                <span className="text-xs text-muted-foreground">{'MTWTFSS'[(day.getDay() || 7) - 1]}</span>
-                <span
-                  className={cn(
-                    'grid size-9 place-items-center rounded-full text-base font-medium',
-                    on ? 'bg-primary text-primary-foreground' : writeDay(day) === today && 'text-now'
-                  )}
+        <div className="flex shrink-0 items-end border-b px-1 pb-1">
+          <Button variant="ghost" size="icon" className="w-8 shrink-0" aria-label="Before" onClick={() => move(-1)}>
+            <ChevronLeft />
+          </Button>
+          <div className="grid min-w-0 flex-1 grid-cols-7">
+            {days.map(day => {
+              const marks = dayOf(data, day);
+              const on = writeDay(day) === writeDay(date);
+              return (
+                <button
+                  key={writeDay(day)}
+                  aria-pressed={on}
+                  onClick={() => setDate(day)}
+                  className="flex flex-col items-center gap-1.5 pb-2"
                 >
-                  {day.getDate()}
-                </span>
-                <span className="flex h-1 gap-[3px]">
-                  {Array.from({ length: Math.min(3, marks.blocks.length + marks.due.length) }, (_, index) => (
-                    <i key={index} className="size-1 rounded-full bg-muted-foreground" />
-                  ))}
-                </span>
-              </button>
-            );
-          })}
+                  <span className="text-xs text-muted-foreground">{'MTWTFSS'[(day.getDay() || 7) - 1]}</span>
+                  <span
+                    className={cn(
+                      'grid size-9 place-items-center rounded-full text-base max-[359px]:size-8 font-medium',
+                      on ? 'bg-primary text-primary-foreground' : writeDay(day) === today && 'text-now'
+                    )}
+                  >
+                    {day.getDate()}
+                  </span>
+                  <span className="flex h-1 gap-[3px]">
+                    {Array.from({ length: Math.min(3, marks.blocks.length + marks.due.length) }, (_, index) => (
+                      <i key={index} className="size-1 rounded-full bg-muted-foreground" />
+                    ))}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <Button variant="ghost" size="icon" className="w-8 shrink-0" aria-label="After" onClick={() => move(1)}>
+            <ChevronRight />
+          </Button>
         </div>
         <ScrollArea viewportRef={scroller} className="min-h-0 flex-1 bg-card">
           {items.map(item => (
