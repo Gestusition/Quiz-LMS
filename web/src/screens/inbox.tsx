@@ -19,7 +19,7 @@ import { toast } from 'sonner';
 import { CodesDialog } from '@/components/app/codes';
 import { Choice, Toggle } from '@/components/app/controls';
 import { Field, Pills } from '@/components/app/field';
-import { Avatar, CourseIcon, Key } from '@/components/app/glyphs';
+import { Avatar, CourseIcon, Key, ModKey } from '@/components/app/glyphs';
 import { Facts, Page, useCrowded } from '@/components/app/page';
 import { PeoplePicker } from '@/components/app/people-picker';
 import { Prose } from '@/components/app/prose';
@@ -134,7 +134,7 @@ function Composer({
             {button}
             <span className="text-xs text-muted-foreground max-md:hidden">Markdown and $formulas$ work here</span>
             <span className="ml-auto flex gap-1 max-md:hidden">
-              <Key>Ctrl</Key>
+              <ModKey />
               <Key>Enter</Key>
             </span>
             {cancel && (

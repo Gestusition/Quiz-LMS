@@ -87,7 +87,7 @@ never sent. [How to use it](AI-Assistant.md).
 
 ### Everywhere
 
-`Ctrl K` finds anything, `Ctrl /` opens the assistant. Light and dark, on a phone as well as on a desk.
+`Ctrl K` finds anything, `Ctrl /` opens the assistant. On a Mac it is `⌘`. Light and dark, on a phone as well as on a desk.
 
 ## Videos
 

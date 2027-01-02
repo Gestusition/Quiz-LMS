@@ -147,3 +147,22 @@ test('on a phone a name can always be read in front of a drawing', async ({ as, 
   const art = await box(main.locator('canvas').first());
   expect(art.y + art.height).toBeLessThanOrEqual((await box(title)).y + 2);
 });
+
+test('the shortcuts carry the name of the key on this computer, and both of them work', async ({ as }) => {
+  const { page } = await as(TEACHER);
+  for (const [platform, name, key] of [
+    ['MacIntel', '⌘', 'Meta+k'],
+    ['Win32', 'Ctrl', 'Control+k']
+  ] as const) {
+    await page.addInitScript(platform => {
+      const own = navigator;
+      Object.defineProperty(own, 'platform', { get: () => platform, configurable: true });
+      Object.defineProperty(own, 'userAgentData', { get: () => undefined, configurable: true });
+    }, platform);
+    await page.goto('/');
+    await expect(page.getByTitle(`${name} K`)).toContainText(`${name}K`);
+    await page.keyboard.press(key);
+    await expect(page.getByRole('combobox', { name: 'Search' })).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
+});
