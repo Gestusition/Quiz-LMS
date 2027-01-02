@@ -32,6 +32,8 @@ take exams that survive a lost connection, and read their results. Admins look a
 - Results with the points and comments for each question, as soon as the teacher lets them out
 - Grades with an average for each course and over all of them
 - Courses of earlier terms, with their weeks, results and grades
+- A sign, a colour and one of 14 moving drawings for every course, or a picture of your own. Without a choice, a new
+  course gets any of them
 - Attendance by typing the code from the screen in class
 - Messages to a teacher, in private or for the whole course
 - A page of their own with a picture that can be cropped, their class and department, devices that are signed in, and a

@@ -369,6 +369,7 @@ async function main() {
         icon: 'terminal',
         color: 'orange',
         art: 'tree',
+        tone: 'ink',
         officeHours: 'Mon 11:00, A-112'
       },
       deniz!.id,
@@ -385,7 +386,8 @@ async function main() {
         departmentId: computer.id,
         icon: 'database',
         color: 'violet',
-        art: 'tables'
+        art: 'tables',
+        tone: 'own'
       },
       levent!.id,
       students.slice(0, 15),
@@ -398,7 +400,8 @@ async function main() {
         departmentId: maths.id,
         icon: 'chart-scatter',
         color: 'green',
-        art: 'surface'
+        art: 'ridges',
+        tone: 'ink'
       },
       seda!.id,
       students.slice(0, 20),

@@ -271,16 +271,27 @@ export function MyWork() {
       ) : (
         <div className="pb-6">
           {hero && (
-            <section className="relative mx-5 mt-1 mb-3 h-[184px] overflow-hidden rounded-xl bg-card shadow-panel">
-              <DotArt art="roots" className="absolute -top-1 right-[-22%] h-[150px] w-[92%]" />
-              <div className="absolute inset-x-4 bottom-4 flex items-end">
-                <div className="min-w-0">
+            <section className="relative mx-5 mt-1 mb-3 h-[212px] overflow-hidden rounded-xl bg-card shadow-panel">
+              <DotArt
+                art={courseOf(hero)?.art ?? 'roots'}
+                tone={courseOf(hero)?.tone}
+                color={courseOf(hero)?.color}
+                fit="all"
+                className="absolute inset-x-0 top-1 h-[186px]"
+              />
+              {/* Frosted glass, which begins softly, so that the drawing goes on behind the words. */}
+              <div
+                aria-hidden
+                className="absolute inset-x-0 bottom-0 h-[104px] bg-card/75 [mask-image:linear-gradient(transparent,#000_34%)] backdrop-blur-[10px]"
+              />
+              <div className="absolute inset-x-0 bottom-0 flex h-[76px] items-center gap-3 pr-3.5 pl-4">
+                <div className="min-w-0 flex-1">
                   <h2 className="truncate text-[19px] leading-6 font-medium tracking-tight">{hero.title}</h2>
-                  <p className="text-[14px] text-muted-foreground">
+                  <p className="truncate text-[14px] text-soft">
                     {hero.closesAt ? `Open until ${due(hero.closesAt)}` : courseOf(hero)?.title}
                   </p>
                 </div>
-                <Button size="lg" className="ml-auto" disabled={start.isPending} onClick={() => start.mutate(hero.id)}>
+                <Button size="lg" disabled={start.isPending} onClick={() => start.mutate(hero.id)}>
                   {hero.state === 'started' ? 'Go on' : 'Start'}
                 </Button>
               </div>

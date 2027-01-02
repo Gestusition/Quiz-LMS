@@ -158,6 +158,7 @@ erDiagram
     text icon
     text color
     course_art art
+    course_tone tone
     text office_hours
     text description
     text cover

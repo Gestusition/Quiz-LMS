@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@/lib/router';
 import { pictureUrl } from '@/lib/pictures';
 import { useUser } from '@/lib/session';
-import type { Art } from '@/lib/art';
+import type { Art, Tone } from '@/lib/art';
 import type { CourseList } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { DotArt } from './dot-art';
@@ -10,23 +10,27 @@ import { CourseIcon } from './glyphs';
 import { points } from './work-row';
 
 /** What a course looks like: the picture of its teacher, or a drawing. */
-export function CourseArt({
+export const CourseArt = ({
   course,
-  className,
-  drawing
+  rest,
+  className
 }: {
-  course: { art: Art; cover: string | null };
-  /** Where the picture lies. */
+  course: { art: Art; tone: Tone; color: string; cover: string | null };
+  /** After so many seconds the drawing stands still, until somebody points at it. */
+  rest?: number;
   className?: string;
-  /** Where the drawing lies, which is larger than its window. */
-  drawing?: string;
-}) {
-  return course.cover ? (
+}) =>
+  course.cover ? (
     <img src={pictureUrl(course.cover)} alt="" loading="lazy" className={cn('absolute object-cover', className)} />
   ) : (
-    <DotArt art={course.art} className={cn('absolute', drawing)} />
+    <DotArt
+      art={course.art}
+      tone={course.tone}
+      color={course.color}
+      rest={rest}
+      className={cn('absolute', className)}
+    />
   );
-}
 
 /** The sign of a course on a tile of its own, in front of the drawing. */
 export const CourseTile = ({ course, className }: { course: { icon: string; color: string }; className?: string }) => (
@@ -60,8 +64,8 @@ export function CourseCard({ course, over }: { course: Row; /** Its term has end
       <span className="relative block h-[124px] overflow-hidden border-b bg-muted">
         <CourseArt
           course={course}
+          rest={5}
           className="inset-0 size-full transition-transform duration-500 ease-panel group-hover:scale-[1.03]"
-          drawing="top-[-4%] right-[-14%] h-[200%] w-[104%] transition-transform duration-500 ease-panel group-hover:scale-[1.03]"
         />
         <CourseTile course={course} className="absolute bottom-3 left-4" />
       </span>

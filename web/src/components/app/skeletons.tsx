@@ -6,7 +6,7 @@ import { Logo } from './glyphs';
  * What stands on a page until its content is there. Each has the shape of what comes, so that nothing jumps. They wait
  * for a moment before they show up, because most pages are faster than that.
  */
-export type Shape = 'rows' | 'cards' | 'course' | 'grades' | 'attendance' | 'form' | 'text';
+export type Shape = 'rows' | 'cards' | 'course' | 'grades' | 'form' | 'text';
 
 const LENGTHS = ['w-[46%]', 'w-[34%]', 'w-[52%]', 'w-[28%]', 'w-[40%]', 'w-[58%]', 'w-[31%]'];
 const some = (count: number) => Array.from({ length: count }, (_, index) => index);
@@ -99,6 +99,7 @@ const SHAPES: Record<Shape, (props: { rows: number }) => React.ReactNode> = {
       <Rows rows={rows} />
     </>
   ),
+  // For the attendance as well, which has the same boxes.
   grades: () => (
     <>
       <Figure />
@@ -116,14 +117,6 @@ const SHAPES: Record<Shape, (props: { rows: number }) => React.ReactNode> = {
           </Box>
         ))}
       </div>
-    </>
-  ),
-  attendance: () => (
-    <>
-      <Figure />
-      <Box>
-        <Dots rows={6} />
-      </Box>
     </>
   ),
   form: ({ rows }) => (

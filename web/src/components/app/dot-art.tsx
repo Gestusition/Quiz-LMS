@@ -1,86 +1,203 @@
-import { useEffect, useRef, useState } from 'react';
-import { useSize } from '@/hooks/use-size';
+import { useEffect, useRef } from 'react';
 import { useMedia } from '@/hooks/use-media';
-import { drawingOf, type Art } from '@/lib/art';
+import { drawingOf, type Art, type Tone } from '@/lib/art';
 import { cn } from '@/lib/utils';
+import { COURSE_COLORS } from './glyphs';
 
-const PATH_MS = 1400;
+const SHOW_MS = 1500;
+/** So many steps of light a dot can have. Dots with the same one are drawn together, which is much faster. */
+const LIGHTS = 14;
+const FRAME_MS = 1000 / 30;
+/** A still drawing shows this moment. */
+const STILL = 7;
 
-/** Draws the blue dots at once and then lets the red path find its way through them. */
-export function DotArt({ art, className }: { art: Art; className?: string }) {
-  const [box, { width, height }] = useSize<HTMLDivElement>();
+interface DotArtProps {
+  art: Art;
+  tone?: Tone;
+  /** The colour of the course, for the tone "own". */
+  color?: string;
+  /**
+   * `window` looks at the drawing through a wide, low window, with its middle towards the right. `all` shows all of it.
+   */
+  fit?: 'window' | 'all';
+  /** Seconds of movement after it has come up. Then it rests until somebody points at it. Without it, it never rests. */
+  rest?: number;
+  className?: string;
+}
+
+/** A drawing made of dots that moves slowly. It sleeps while nobody can see it. */
+export function DotArt({ art, tone = 'blue', color, fit = 'window', rest, className }: DotArtProps) {
+  const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  // A page with many courses draws only what somebody can see.
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const watcher = new IntersectionObserver(([entry]) => entry!.isIntersecting && setSeen(true), {
-      rootMargin: '120px'
-    });
-    watcher.observe(canvas.current!);
-    return () => watcher.disconnect();
-  }, []);
   const still = useMedia('(prefers-reduced-motion: reduce)');
 
   useEffect(() => {
-    const element = canvas.current;
-    const context = element?.getContext('2d');
-    if (!element || !context || !width || !height || !seen) return;
+    const [holder, element] = [box.current!, canvas.current!];
+    const context = element.getContext('2d');
+    if (!context) return;
     const drawing = drawingOf(art);
-    const ratio = Math.min(2, devicePixelRatio || 1);
-    element.width = width * ratio;
-    element.height = height * ratio;
-    const scale = Math.min(width / drawing.width, height / drawing.height);
-    const [left, top] = [(width - drawing.width * scale) / 2, (height - drawing.height * scale) / 2];
-    const size = Math.max(0.55, Math.min(1, width / 760));
-
-    let frame = 0;
-    const paint = (share: number, from: number | null = null) => {
+    let [width, height, ratio] = [0, 0, 1];
+    let [main, way] = ['', ''];
+    let strength = 1;
+    const colours = () => {
       const style = getComputedStyle(element);
-      const draw = (dots: typeof drawing.dots, color: string, start: number, end: number) => {
-        context.fillStyle = color;
-        for (let i = start; i < end; i++) {
-          const dot = dots[i]!;
-          context.globalAlpha = dot.alpha;
-          context.beginPath();
-          context.arc(left + dot.x * scale, top + dot.y * scale, dot.size * size, 0, 7);
-          context.fill();
-        }
-      };
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      if (from === null) {
-        context.clearRect(0, 0, width, height);
-        draw(drawing.dots, style.getPropertyValue('--brand'), 0, drawing.dots.length);
-      }
-      const end = Math.round(drawing.path.length * share);
-      draw(drawing.path, style.getPropertyValue('--now'), from ?? 0, end);
-      return end;
+      main = tone === 'blue' ? style.getPropertyValue('--brand') : style.color;
+      way = style.getPropertyValue(tone === 'own' ? '--foreground' : '--now');
+      strength = tone === 'ink' ? 0.82 : 1;
     };
-    if (still) paint(1);
-    else {
-      let drawn = paint(0);
-      const began = performance.now() + 250;
-      const step = (now: number) => {
-        const share = Math.max(0, Math.min(1, (now - began) / PATH_MS));
-        if (share > 0) drawn = paint(1 - (1 - share) ** 3, drawn);
-        if (share < 1) frame = requestAnimationFrame(step);
-      };
-      frame = requestAnimationFrame(step);
-    }
+
+    // Dots wait here until all with the same light are drawn.
+    let room = 4096;
+    let [xs, ys, sizes] = [
+      new Float32Array(room * LIGHTS),
+      new Float32Array(room * LIGHTS),
+      new Float32Array(room * LIGHTS)
+    ];
+    const counts = new Int32Array(LIGHTS);
+    const wayDots: number[] = [];
+
+    const paint = (time: number, shown: number) => {
+      if (!width || !height) return;
+      const [left, top, right, bottom] = drawing.box;
+      const scale =
+        fit === 'all' ? Math.min(width / (right - left), height / (bottom - top)) : height * (drawing.zoom ?? 1);
+      const middleX =
+        fit === 'all' ? width / 2 - ((left + right) / 2) * scale : Math.max(width * 0.5, width - 1.45 * height);
+      const middleY = fit === 'all' ? height / 2 - ((top + bottom) / 2) * scale : height * drawing.down;
+      const dot = Math.max(0.6, Math.min(1.25, scale / 190)) * 1.55;
+      counts.fill(0);
+      wayDots.length = 0;
+      let full = false;
+      drawing.at(
+        time,
+        (x, y, alpha, size, order) => {
+          const [px, py] = [middleX + x * scale, middleY + y * scale];
+          if (px < -3 || py < -3 || px > width + 3 || py > height + 3) return;
+          if (order !== undefined) {
+            if (order <= shown) wayDots.push(px, py, size * dot, alpha);
+            return;
+          }
+          const light = Math.min(LIGHTS - 1, Math.round(alpha * strength * LIGHTS) - 1);
+          if (light < 0) return;
+          const at = light * room + counts[light]!;
+          if (counts[light]! >= room) {
+            full = true;
+            return;
+          }
+          counts[light]! += 1;
+          xs[at] = px;
+          ys[at] = py;
+          sizes[at] = size * dot;
+        },
+        scale < 90 ? 2 : 1
+      );
+      if (full) {
+        room *= 2;
+        [xs, ys, sizes] = [xs, ys, sizes].map(() => new Float32Array(room * LIGHTS)) as [
+          Float32Array<ArrayBuffer>,
+          Float32Array<ArrayBuffer>,
+          Float32Array<ArrayBuffer>
+        ];
+        paint(time, shown);
+        return;
+      }
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.clearRect(0, 0, width, height);
+      context.fillStyle = main;
+      for (let light = 0; light < LIGHTS; light++) {
+        context.globalAlpha = ((light + 1) / LIGHTS) * Math.min(1, shown * 1.4);
+        for (let at = light * room, end = at + counts[light]!; at < end; at++) {
+          const size = sizes[at]!;
+          context.fillRect(xs[at]! - size / 2, ys[at]! - size / 2, size, size);
+        }
+      }
+      context.fillStyle = way;
+      for (let at = 0; at < wayDots.length; at += 4) {
+        context.globalAlpha = wayDots[at + 3]!;
+        context.beginPath();
+        context.arc(wayDots[at]!, wayDots[at + 1]!, wayDots[at + 2]! / 1.55, 0, 7);
+        context.fill();
+      }
+    };
+
+    let [frame, seen, before, clock, age] = [0, false, 0, STILL, 0];
+    // How fast time goes by in the drawing. It slows down before a rest, and does not stop all at once.
+    let pace = 1;
+    let pointed = false;
+    const ended = () => still || (rest !== undefined && !pointed && age > rest * 1000 && pace < 0.02);
+    const step = (now: number) => {
+      frame = 0;
+      const passed = Math.min(100, now - before);
+      if (passed >= FRAME_MS - 4) {
+        before = now;
+        age += passed;
+        const wanted = rest === undefined || pointed || age < rest * 1000 ? 1 : 0;
+        pace += (wanted - pace) * 0.05;
+        clock += (passed / 1000) * pace;
+        paint(clock, Math.min(1, 1 - (1 - Math.min(1, age / SHOW_MS)) ** 3));
+      }
+      wake();
+    };
+    const wake = () => {
+      if (!frame && seen && !document.hidden && !ended()) frame = requestAnimationFrame(step);
+    };
+    const once = () => paint(clock, still || age >= SHOW_MS ? 1 : 0);
+
+    const sizer = new ResizeObserver(([entry]) => {
+      const { width: w, height: h } = entry!.contentRect;
+      [width, height, ratio] = [w, h, Math.min(2, devicePixelRatio || 1)];
+      element.width = Math.round(w * ratio);
+      element.height = Math.round(h * ratio);
+      if (seen || still) once();
+      wake();
+    });
+    const watcher = new IntersectionObserver(
+      ([entry]) => {
+        seen = entry!.isIntersecting;
+        if (still && seen) once();
+        before = performance.now();
+        wake();
+      },
+      { rootMargin: '60px' }
+    );
     // The colours change with the theme.
     const theme = new MutationObserver(() => {
-      cancelAnimationFrame(frame);
-      paint(1);
+      colours();
+      once();
     });
+    const shown = () => wake();
+    const host = holder.closest('a, button') ?? holder.parentElement ?? holder;
+    const enter = () => {
+      pointed = true;
+      wake();
+    };
+    const leave = () => (pointed = false);
+
+    colours();
+    sizer.observe(holder);
+    watcher.observe(holder);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    document.addEventListener('visibilitychange', shown);
+    host.addEventListener('pointerenter', enter);
+    host.addEventListener('pointerleave', leave);
     return () => {
       cancelAnimationFrame(frame);
+      sizer.disconnect();
+      watcher.disconnect();
       theme.disconnect();
+      document.removeEventListener('visibilitychange', shown);
+      host.removeEventListener('pointerenter', enter);
+      host.removeEventListener('pointerleave', leave);
     };
-  }, [art, width, height, still, seen]);
+  }, [art, tone, color, fit, rest, still]);
 
   return (
-    <div ref={box} aria-hidden className={cn('pointer-events-none', className)}>
-      <canvas ref={canvas} className="size-full" />
+    <div
+      ref={box}
+      aria-hidden
+      className={cn('pointer-events-none', tone === 'own' && COURSE_COLORS[color ?? ''], className)}
+    >
+      <canvas ref={canvas} className="block size-full" />
     </div>
   );
 }
