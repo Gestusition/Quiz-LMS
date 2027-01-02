@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { ADMIN, expect, giveQuiz, STUDENT, TEACHER, test, TRUTH } from './school';
+import { ADMIN, expect, giveQuiz, startQuiz, STUDENT, TEACHER, test, TRUTH } from './school';
 
 /** Every page for everybody who may see it. Nothing may go wrong behind it, and everybody has to be able to use it. */
 const PAGES: Record<string, string[]> = {
@@ -128,20 +128,19 @@ test('on a phone a name can always be read in front of a drawing', async ({ as, 
   const teacher = await as(TEACHER);
   const course = await newCourse(teacher);
   const quiz = await giveQuiz(teacher, course.id, [TRUTH]);
-  // Only what ends today gets the card.
-  const closesAt = new Date(new Date().setHours(23, 59, 59)).toISOString();
-  await teacher.api.patch(`/work/${quiz.id}`, { closesAt });
   const { page } = await as((await newStudent(course.id)).login, { viewport: { width: 390, height: 844 } });
   const main = page.getByRole('main');
   const box = async (what: ReturnType<typeof main.locator>) => (await what.boundingBox())!;
 
   // On the card the words and the button stand on one line, on frosted glass.
+  // A quiz that has begun is always on the card, at any time of the day.
+  await startQuiz(page, quiz.id);
   await page.goto('/');
-  const card = main.locator('section').filter({ has: page.getByRole('button', { name: 'Start' }) });
+  const card = main.locator('section').filter({ has: page.getByRole('button', { name: 'Go on' }) });
   await expect(card.getByRole('heading', { name: quiz.title })).toBeVisible();
   const [words, button] = [
     await box(card.getByRole('heading').locator('..')),
-    await box(card.getByRole('button', { name: 'Start' }))
+    await box(card.getByRole('button', { name: 'Go on' }))
   ];
   expect(Math.abs(words.y + words.height / 2 - button.y - button.height / 2)).toBeLessThanOrEqual(2);
   const glass = await box(card.locator('.backdrop-blur-\\[10px\\]'));
