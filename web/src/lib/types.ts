@@ -3,8 +3,10 @@ import type {
   Found as FO,
   CalendarPage as CP,
   MyWork as MW,
+  StudentHome as SH0,
   Overview as OV,
   TeacherToday as TT,
+  Teaching as TG,
   ImportDetail as ID,
   ImportList as IL
 } from '../../../server/modules/pages';
@@ -43,6 +45,7 @@ export type Course = Json<C>;
 export type CourseList = Json<CL>;
 export type Week = Json<W>;
 export type MyWork = Json<MW>;
+export type StudentHome = Json<SH0>;
 export type CalendarPage = Json<CP>;
 export type Work = Json<WK>;
 export type WorkItem = Json<WI>;
@@ -62,6 +65,7 @@ export type Results = Json<RS>;
 export type Sheets = Json<SH>;
 export type Waiting = Json<WT>;
 export type TeacherToday = Json<TT>;
+export type Teaching = Json<TG>;
 export type Question = Json<Q>;
 export type QuestionList = Json<QL>;
 export type School = Json<SC>;

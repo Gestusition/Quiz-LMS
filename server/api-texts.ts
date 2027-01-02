@@ -19,8 +19,10 @@ export const API_TEXTS: Record<string, Text> = {
   'PATCH /me': ['Changes your email or picture', 'Yourself'],
   'DELETE /me/devices/{id}': ['Signs out one of your devices', 'Yourself'],
   // My pages
+  'GET /my/home': ['The first page of a student: what comes next, new results, courses and messages'],
   'GET /my/work': ['Everything that is due for a student, over all courses'],
   'GET /my/today': ['The day of a teacher: running quizzes, lectures and what comes next'],
+  'GET /my/teaching': ['The courses that you teach, with the average of every student'],
   'GET /my/calendar': ['Lectures, openings and ends between two days'],
   'GET /my/grades': ['The grades of a student in every course'],
   'GET /search': ['Finds courses, weeks, work, questions, people and messages that you may see'],

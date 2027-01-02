@@ -9,7 +9,7 @@ test('a worksheet is handed in with a file, goes back once, and is graded', asyn
   const student = await as((await newStudent(course.id)).login);
 
   await student.page.goto('/');
-  await expect(student.page.getByRole('link', { name: title }).first()).toBeVisible();
+  await expect(student.page.getByRole('heading', { name: title })).toBeVisible();
   await student.page.goto(`/work/${id}`);
   await student.page
     .locator('input[type=file][multiple]:not([accept])')

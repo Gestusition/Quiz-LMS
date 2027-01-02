@@ -19,6 +19,7 @@ import { idParam, route, text } from '../../lib/route';
 import { courseFor } from '../courses';
 import { closeExpired } from './attempts';
 import { changesIn, setGrade } from './changes';
+import type { CurrentUser } from '../identity';
 import { getSettings, record } from '../platform';
 import { afterLate, workOf, type WorkItem } from './work';
 
@@ -166,6 +167,12 @@ async function gradebook(courseId: number) {
 }
 export type Gradebook = Awaited<ReturnType<typeof gradebook>>;
 
+/** Where everybody in a course stands so far, for the drawing on the first page of a teacher. */
+export async function standings(courseId: number) {
+  const { students } = await gradebook(courseId);
+  return students.map(({ id, name, percent }) => ({ id, name, percent }));
+}
+
 const summarise = (
   items: WorkItem[],
   groups: Group[],
@@ -186,6 +193,54 @@ const summarise = (
     letter: letterFor(percent, letters)
   };
 };
+
+/** The courses of a student with their grades, and all the work in them. */
+export async function gradesOf(user: CurrentUser, only?: number[]) {
+  const list = await db
+    .select({
+      id: courses.id,
+      code: courses.code,
+      title: courses.title,
+      icon: courses.icon,
+      color: courses.color,
+      credits: courses.credits,
+      letters: courses.letters,
+      term: terms.name,
+      current: terms.current
+    })
+    .from(courseMembers)
+    .innerJoin(courses, eq(courses.id, courseMembers.courseId))
+    .innerJoin(terms, eq(terms.id, courses.termId))
+    .where(
+      and(
+        eq(courseMembers.userId, user.id),
+        eq(courseMembers.role, 'student'),
+        isNull(courseMembers.leftAt),
+        courses.published,
+        only && inArray(courses.id, only)
+      )
+    )
+    .orderBy(asc(terms.startsOn), asc(courses.title));
+  const ids = list.map(course => course.id);
+  if (!ids.length) return { courses: [], items: [] };
+  const [items, groups, { letters }, changes] = await Promise.all([
+    workOf(user, ids),
+    groupsOf(ids),
+    getSettings(),
+    changesIn(ids, user.id)
+  ]);
+  const rows = list.map(({ letters: own, ...course }) => ({
+    ...course,
+    ...summarise(
+      items.filter(item => item.courseId === course.id),
+      groups.filter(group => group.courseId === course.id),
+      own ?? letters,
+      changes.find(row => row.workId === null && row.courseId === course.id)
+    ),
+    graded: items.filter(item => item.courseId === course.id && item.state === 'graded').length
+  }));
+  return { courses: rows, items };
+}
 
 export const gradeRoutes = Router()
   .get(
@@ -278,48 +333,5 @@ export const gradeRoutes = Router()
   )
   .get(
     '/my/grades',
-    route({ access: 'student' }, async ({ user }) => {
-      const list = await db
-        .select({
-          id: courses.id,
-          code: courses.code,
-          title: courses.title,
-          icon: courses.icon,
-          color: courses.color,
-          credits: courses.credits,
-          letters: courses.letters,
-          term: terms.name,
-          current: terms.current
-        })
-        .from(courseMembers)
-        .innerJoin(courses, eq(courses.id, courseMembers.courseId))
-        .innerJoin(terms, eq(terms.id, courses.termId))
-        .where(
-          and(
-            eq(courseMembers.userId, user.id),
-            eq(courseMembers.role, 'student'),
-            isNull(courseMembers.leftAt),
-            courses.published
-          )
-        )
-        .orderBy(asc(terms.startsOn), asc(courses.title));
-      const ids = list.map(course => course.id);
-      if (!ids.length) return [];
-      const [items, groups, { letters }, changes] = await Promise.all([
-        workOf(user, ids),
-        groupsOf(ids),
-        getSettings(),
-        changesIn(ids, user.id)
-      ]);
-      return list.map(({ letters: own, ...course }) => ({
-        ...course,
-        ...summarise(
-          items.filter(item => item.courseId === course.id),
-          groups.filter(group => group.courseId === course.id),
-          own ?? letters,
-          changes.find(row => row.workId === null && row.courseId === course.id)
-        ),
-        graded: items.filter(item => item.courseId === course.id && item.state === 'graded').length
-      }));
-    })
+    route({ access: 'student' }, async ({ user }) => (await gradesOf(user)).courses)
   );

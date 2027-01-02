@@ -11,7 +11,8 @@ export const changesIn = (courseIds: number[], userId?: number) =>
           workId: gradeChanges.workId,
           userId: gradeChanges.userId,
           points: gradeChanges.points,
-          note: gradeChanges.note
+          note: gradeChanges.note,
+          changedAt: gradeChanges.createdAt
         })
         .from(gradeChanges)
         .where(

@@ -124,7 +124,7 @@ test('the window for search finds a week by keyboard, and the menu works on a ph
   await expect(teacher).toHaveURL(/\/(work|weeks)\/\d+/);
   const { page: phone } = await as(STUDENT, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await phone.goto('/');
-  for (const name of ['Calendar', 'Grades', 'Courses', 'Inbox']) {
+  for (const name of ['Work', 'Calendar', 'Courses', 'Inbox']) {
     const link = phone.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: new RegExp(name) });
     await link.click();
     await expect(link).toHaveAttribute('aria-current', 'page');

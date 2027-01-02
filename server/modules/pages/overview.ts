@@ -5,16 +5,15 @@ import { db } from '../../db';
 import {
   attempts,
   attemptItems,
+  blocks,
   classes,
   courseMembers,
   courses,
   gradeGroups,
-  presence,
+  imports,
   quizQuestions,
-  sessionsHeld,
   settings,
   signInCodes,
-  submissions,
   terms,
   threads,
   users,
@@ -24,6 +23,7 @@ import { route } from '../../lib/route';
 import { guessedAccounts } from '../identity';
 import { recentTroubles } from '../../lib/alerts';
 import { backupTrouble, getSettings } from '../platform';
+import { crowd, schoolDays } from './days';
 
 /** Something in the data that will surprise somebody. The checks read the data as it is now, so a repaired one is gone by itself. */
 export interface Finding {
@@ -43,77 +43,99 @@ async function findings(): Promise<Finding[]> {
       Number
     );
   const [term] = await db.select().from(terms).where(eq(terms.current, true));
-  const [now, drafts, empty, weights, people, old, [{ admins } = { admins: 0 }], backup, guessed] = await Promise.all([
-    db
-      .select({
-        id: courses.id,
-        title: courses.title,
-        published: courses.published,
-        capacity: courses.capacity,
-        students: members('student'),
-        teachers: members('teacher')
-      })
-      .from(courses)
-      .innerJoin(terms, eq(terms.id, courses.termId))
-      .where(eq(terms.current, true))
-      .orderBy(asc(courses.title)),
-    db
-      .select({ id: work.id, title: work.title, course: courses.title })
-      .from(work)
-      .innerJoin(courses, eq(courses.id, work.courseId))
-      .where(
-        and(
-          isNull(work.publishedAt),
-          sql`${work.opensAt} between now() - interval '7 days' and now() + interval '2 days'`
-        )
-      )
-      .orderBy(asc(work.opensAt)),
-    db
-      .select({ id: work.id, title: work.title, course: courses.title })
-      .from(work)
-      .innerJoin(courses, eq(courses.id, work.courseId))
-      .where(
-        and(
-          eq(work.kind, 'quiz'),
-          sql`${work.publishedAt} is not null`,
-          sql`not exists (select 1 from ${quizQuestions} q where q.work_id = ${work}.id)`
-        )
-      ),
-    db
-      .select({ id: courses.id, title: courses.title, total: sql<number>`sum(${gradeGroups.weight})`.mapWith(Number) })
-      .from(gradeGroups)
-      .innerJoin(courses, eq(courses.id, gradeGroups.courseId))
-      .groupBy(courses.id)
-      .having(sql`sum(${gradeGroups.weight}) <> 100`),
-    db
-      .select({
-        homeless: sql<number>`count(*) filter (where ${users.role} = 'student' and ${users.classId} is null)`.mapWith(
-          Number
-        ),
-        noway:
-          sql<number>`count(*) filter (where ${users.passwordHash} is null and not exists (select 1 from ${signInCodes} c where c.user_id = ${users}.id and c.used_at is null and c.expires_at > now()))`.mapWith(
-            Number
+  const [now, drafts, empty, weights, people, old, [{ admins } = { admins: 0 }], backup, guessed, left, shut] =
+    await Promise.all([
+      db
+        .select({
+          id: courses.id,
+          title: courses.title,
+          published: courses.published,
+          capacity: courses.capacity,
+          students: members('student'),
+          teachers: members('teacher')
+        })
+        .from(courses)
+        .innerJoin(terms, eq(terms.id, courses.termId))
+        .where(eq(terms.current, true))
+        .orderBy(asc(courses.title)),
+      db
+        .select({ id: work.id, title: work.title, course: courses.title })
+        .from(work)
+        .innerJoin(courses, eq(courses.id, work.courseId))
+        .where(
+          and(
+            isNull(work.publishedAt),
+            sql`${work.opensAt} between now() - interval '7 days' and now() + interval '2 days'`
           )
-      })
-      .from(users)
-      .where(eq(users.active, true)),
-    db
-      .select({ id: work.id, title: work.title, course: courses.title, waiting: count() })
-      .from(attemptItems)
-      .innerJoin(attempts, eq(attempts.id, attemptItems.attemptId))
-      .innerJoin(work, eq(work.id, attempts.workId))
-      .innerJoin(courses, eq(courses.id, work.courseId))
-      .where(and(isNull(attemptItems.given), sql`${attempts.submittedAt} < now() - interval '14 days'`))
-      .groupBy(work.id, courses.title),
-    db
-      .select({ admins: count() })
-      .from(users)
-      .where(and(eq(users.role, 'admin'), eq(users.active, true))),
-    backupTrouble(),
-    guessedAccounts().length
-      ? db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, guessedAccounts()))
-      : []
-  ]);
+        )
+        .orderBy(asc(work.opensAt)),
+      db
+        .select({ id: work.id, title: work.title, course: courses.title })
+        .from(work)
+        .innerJoin(courses, eq(courses.id, work.courseId))
+        .where(
+          and(
+            eq(work.kind, 'quiz'),
+            sql`${work.publishedAt} is not null`,
+            sql`not exists (select 1 from ${quizQuestions} q where q.work_id = ${work}.id)`
+          )
+        ),
+      db
+        .select({
+          id: courses.id,
+          title: courses.title,
+          total: sql<number>`sum(${gradeGroups.weight})`.mapWith(Number)
+        })
+        .from(gradeGroups)
+        .innerJoin(courses, eq(courses.id, gradeGroups.courseId))
+        .groupBy(courses.id)
+        .having(sql`sum(${gradeGroups.weight}) <> 100`),
+      db
+        .select({
+          homeless: sql<number>`count(*) filter (where ${users.role} = 'student' and ${users.classId} is null)`.mapWith(
+            Number
+          ),
+          noway:
+            sql<number>`count(*) filter (where ${users.passwordHash} is null and not exists (select 1 from ${signInCodes} c where c.user_id = ${users}.id and c.used_at is null and c.expires_at > now()))`.mapWith(
+              Number
+            )
+        })
+        .from(users)
+        .where(eq(users.active, true)),
+      db
+        .select({ id: work.id, title: work.title, course: courses.title, waiting: count() })
+        .from(attemptItems)
+        .innerJoin(attempts, eq(attempts.id, attemptItems.attemptId))
+        .innerJoin(work, eq(work.id, attempts.workId))
+        .innerJoin(courses, eq(courses.id, work.courseId))
+        .where(and(isNull(attemptItems.given), sql`${attempts.submittedAt} < now() - interval '14 days'`))
+        .groupBy(work.id, courses.title),
+      db
+        .select({ admins: count() })
+        .from(users)
+        .where(and(eq(users.role, 'admin'), eq(users.active, true))),
+      backupTrouble(),
+      guessedAccounts().length
+        ? db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, guessedAccounts()))
+        : [],
+      db
+        .select({ id: imports.id, fileName: imports.fileName, left: imports.left, createdAt: imports.createdAt })
+        .from(imports)
+        .where(and(eq(imports.done, false), sql`${imports.createdAt} > now() - interval '30 days'`))
+        .orderBy(desc(imports.id))
+        .limit(3),
+      db
+        .select({ id: blocks.id, userId: blocks.userId })
+        .from(blocks)
+        .where(
+          and(
+            eq(blocks.kind, 'account'),
+            isNull(blocks.liftedAt),
+            sql`(${blocks.endsAt} is null or ${blocks.endsAt} > now())`
+          )
+        )
+        .orderBy(desc(blocks.id))
+    ]);
   const list: (Finding | false | null | undefined)[] = [
     !term && {
       key: 'term:none',
@@ -211,6 +233,23 @@ async function findings(): Promise<Finding[]> {
       detail: 'More than ten were wrong today. A sign-in code always works, in case the person is kept waiting.',
       to: `/people/${person.id}`
     })),
+    ...left
+      .filter(row => row.left.length)
+      .map(row => ({
+        key: `import:${row.id}`,
+        level: 'look' as const,
+        title: `${plural(row.left.length, 'row')} of ${row.fileName || 'a table'} ${row.left.length === 1 ? 'was' : 'were'} left out`,
+        detail: 'They can be put right and read in again.',
+        to: '/import'
+      })),
+    shut.length > 0 && {
+      // Another person who is blocked brings it back, also after somebody has hidden it.
+      key: `people:blocked:${shut[0]!.id}`,
+      level: 'look',
+      title: `${plural(new Set(shut.map(row => row.userId)).size, 'person', 'people')} cannot get in, because of a block`,
+      detail: 'Look whether it is still needed.',
+      to: '/people?state=blocked'
+    },
     people[0]!.noway > 0 && {
       key: 'people:noway',
       level: 'look',
@@ -241,57 +280,43 @@ async function findings(): Promise<Finding[]> {
 const ignored = async () =>
   ((await db.select().from(settings).where(eq(settings.key, IGNORED)))[0]?.value as string[] | undefined) ?? [];
 
+const todayIn = (timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
+
 async function getOverview() {
   const { timeZone } = await getSettings();
-  const perDay = async (table: typeof attempts | typeof submissions) => {
-    const day = sql<string>`to_char(${table.submittedAt} at time zone ${timeZone}, 'YYYY-MM-DD')`;
-    return db
-      .select({ day: day.as('day'), count: count() })
-      .from(table)
-      .where(sql`${table.submittedAt} > now() - interval '29 days'`)
-      .groupBy(sql`1`);
+  const today = todayIn(timeZone);
+  const quiz = {
+    id: work.id,
+    title: work.title,
+    course: courses.title,
+    icon: courses.icon,
+    color: courses.color,
+    opensAt: work.opensAt,
+    closesAt: work.closesAt
   };
-  const [roles, [term], running, quizzes, sheets, help, hints, hidden, marks] = await Promise.all([
-    db
-      .select({
-        role: users.role,
-        total: count(),
-        week: sql<number>`count(*) filter (where ${users.lastSeenAt} > now() - interval '7 days')`.mapWith(Number),
-        never: sql<number>`count(*) filter (where ${users.lastSeenAt} is null)`.mapWith(Number)
-      })
-      .from(users)
-      .where(eq(users.active, true))
-      .groupBy(users.role),
+  const [[term], running, [next], help, hints, hidden, tables] = await Promise.all([
     db
       .select({
         id: terms.id,
         name: terms.name,
         startsOn: terms.startsOn,
-        endsOn: terms.endsOn,
-        courses: count(courses.id)
+        endsOn: terms.endsOn
       })
       .from(terms)
-      .leftJoin(courses, eq(courses.termId, terms.id))
-      .where(eq(terms.current, true))
-      .groupBy(terms.id),
+      .where(eq(terms.current, true)),
     db
-      .select({
-        id: work.id,
-        title: work.title,
-        course: courses.title,
-        icon: courses.icon,
-        color: courses.color,
-        closesAt: work.closesAt,
-        writing: count(attempts.id)
-      })
-      .from(attempts)
-      .innerJoin(work, eq(work.id, attempts.workId))
+      .select(quiz)
+      .from(work)
       .innerJoin(courses, eq(courses.id, work.courseId))
-      .where(isNull(attempts.submittedAt))
-      .groupBy(work.id, courses.id)
+      .where(sql`exists (select 1 from ${attempts} a where a.work_id = ${work}.id and a.submitted_at is null)`)
       .orderBy(asc(work.closesAt)),
-    perDay(attempts),
-    perDay(submissions),
+    db
+      .select(quiz)
+      .from(work)
+      .innerJoin(courses, eq(courses.id, work.courseId))
+      .where(and(eq(work.kind, 'quiz'), sql`${work.publishedAt} is not null`, sql`${work.opensAt} > now()`))
+      .orderBy(asc(work.opensAt))
+      .limit(1),
     db
       .select({
         id: threads.id,
@@ -309,34 +334,35 @@ async function getOverview() {
       .leftJoin(classes, eq(classes.id, users.classId))
       .where(and(eq(threads.kind, 'help'), isNull(threads.archivedAt)))
       .orderBy(desc(threads.lastAt))
-      .limit(20),
+      .limit(50),
     findings(),
     ignored(),
     db
-      .select({ status: presence.status, count: count() })
-      .from(presence)
-      .innerJoin(sessionsHeld, eq(sessionsHeld.id, presence.sessionId))
-      .innerJoin(courses, eq(courses.id, sessionsHeld.courseId))
-      .innerJoin(terms, eq(terms.id, courses.termId))
-      .where(eq(terms.current, true))
-      .groupBy(presence.status)
+      .select({
+        id: imports.id,
+        fileName: imports.fileName,
+        added: imports.added,
+        changed: imports.changed,
+        left: sql<number>`jsonb_array_length(${imports.left}::jsonb)`.mapWith(Number),
+        createdAt: imports.createdAt
+      })
+      .from(imports)
+      .orderBy(desc(imports.id))
+      .limit(12)
   ]);
-  const last = Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date()));
-  const days = Array.from({ length: 28 }, (_, index) => {
-    const day = new Date(last - (27 - index) * 86_400_000).toISOString().slice(0, 10);
-    return {
-      day,
-      quizzes: quizzes.find(row => row.day === day)?.count ?? 0,
-      sheets: sheets.find(row => row.day === day)?.count ?? 0
-    };
-  });
+  // Nobody reads more than these at once. The others are only counted.
+  const [quizzes, school] = await Promise.all([
+    Promise.all(running.slice(0, 12).map(async row => ({ ...row, ...(await crowd(row.id)) }))),
+    schoolDays(timeZone, today, term ?? null)
+  ]);
   return {
-    people: roles,
     term: term ?? null,
-    running,
-    days,
+    school,
+    running: quizzes,
+    runningAll: running.length,
+    next: next ?? null,
     help,
-    /** Marks of the running term. */ attendance: marks,
+    imports: tables,
     findings: hints.filter(row => !hidden.includes(row.key)),
     ignored: hints.filter(row => hidden.includes(row.key))
   };

@@ -8,7 +8,7 @@
 Courses, exams and grades for a school. Teachers plan their weeks, write quizzes and grade them. Students see what is due,
 take exams that survive a lost connection, and read their results. Admins look after people and terms.
 
-![The day of a teacher: a running quiz, what waits for grades, lectures and the next two weeks](docs/today.webp)
+![The day of a teacher: a running quiz with a column for each student, what waits for grades, and where the courses stand](docs/today.webp)
 
 ## Contents
 
@@ -24,6 +24,8 @@ take exams that survive a lost connection, and read their results. Admins look a
 
 ### For students
 
+- A first page that says what to do now: the next quiz with its button, seven days ahead, the courses with grades and
+  attendance, new results and messages
 - One list of everything that is due, over all courses, and a calendar with lectures and ends
 - Exams with a clock that the server keeps. Every answer is saved at once. Without a connection it waits in the browser and
   is sent later, also when somebody has to sign in again in the middle of it
@@ -50,6 +52,8 @@ take exams that survive a lost connection, and read their results. Admins look a
   or by hand. Settings can be kept as a template
 - **Sharing** a question, a topic, the whole bank or a quiz with teachers of other courses, to read or to edit. Nobody gets to
   students or grades this way
+- **A first page** with the quiz that runs, answer by answer for each student, what has to be graded or answered, and where
+  every student of a course stands
 - **A live view** while a quiz runs: who is writing, who is done, who lost the connection. More time for everybody or for some
 - **Safe Exam Browser** for quizzes that should open nowhere else
 - **Grading** one question for the whole class, with a rubric, hidden names and the keyboard. A question with a wrong key is
@@ -59,6 +63,8 @@ take exams that survive a lost connection, and read their results. Admins look a
 
 ### For admins
 
+- **An overview** that draws the whole term day by day: what was handed in and what is still to come, who was there, and
+  what waits for grades. Next to it stands what needs somebody, and every quiz that runs
 - **People** with roles, classes, extra time for every exam, and sign-in codes for a whole class to print and cut out
 - **Terms, faculties, departments and classes.** One term is the current one, and older courses stay readable
 - **Tables** pasted from a spreadsheet, with every row checked before anything is saved
@@ -89,6 +95,8 @@ never sent. [How to use it](AI-Assistant.md).
   them, and the way into a quiz. The answers in it are samples.
 
 ## Pictures
+
+![The first page of a student: the next quiz, seven days ahead, courses, results and messages](docs/home.webp)
 
 | | |
 |---|---|

@@ -1,16 +1,32 @@
 'use client';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowRight, EyeOff, FileInput, KeyRound, TriangleAlert, Undo2 } from 'lucide-react';
+import { EyeOff, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from '@/lib/router';
 import { toast } from 'sonner';
+import {
+  Done,
+  Fit,
+  FIT_ROW,
+  Mark,
+  Part,
+  PART_HEAD,
+  PartList,
+  PART_LINK,
+  PART_ROW,
+  PART_TEXT,
+  PART_TITLE
+} from '@/components/app/box';
 import { CodesDialog } from '@/components/app/codes';
-import { Avatar, CourseIcon, Ring } from '@/components/app/glyphs';
-import { Facts, GroupHead, Page, PanelSection } from '@/components/app/page';
+import { CrowdDots, DayDots, Line, type DayOfDots } from '@/components/app/home-dots';
+import { Pills } from '@/components/app/field';
+import { CourseIcon } from '@/components/app/glyphs';
+import { Page } from '@/components/app/page';
 import { AccountButton } from '@/components/app/shell';
 import { Failed, Loading } from '@/components/app/state';
 import { Button } from '@/components/ui/button';
+import { usePhone } from '@/hooks/use-media';
 import { api, messageOf, refresh } from '@/lib/api';
 import { ago, due, readDay, shortDay, weekday } from '@/lib/time';
 import type { ActivityPage, Overview, SignInCodes } from '@/lib/types';
@@ -20,79 +36,203 @@ import { sentence } from './activity';
 const fail = (error: unknown) => {
   toast.error(messageOf(error));
 };
-const ROLE = {
-  student: ['student', 'students'],
-  teacher: ['teacher', 'teachers'],
-  admin: ['admin', 'admins']
-} as const;
+type School = Overview['school'];
+type Day = School['days'][number];
+type Period = '7' | '30' | 'term';
+type Figure = 'handed' | 'here' | 'there' | 'waiting';
 
-/** What was handed in on each day, quizzes below and worksheets on top. The day under the pointer is written out. */
-function Days({ days }: { days: Overview['days'] }) {
-  const [at, setAt] = useState<number | null>(null);
-  const most = Math.max(4, ...days.map(day => day.quizzes + day.sheets));
-  const total = days.reduce((sum, day) => sum + day.quizzes + day.sheets, 0);
-  const day = at === null ? null : days[at]!;
+const shown = (value: number) => value.toLocaleString('en-GB');
+const add = (days: Day[], key: 'handed' | 'here' | 'there' | 'away' | 'waiting') =>
+  days.reduce((sum, day) => sum + day[key], 0);
+const share = (days: Day[]) => {
+  const [there, away] = [add(days, 'there'), add(days, 'away')];
+  return there + away ? Math.round((100 * there) / (there + away)) : null;
+};
+
+/** The four figures of the school, each with its own drawing. Choosing a figure changes the drawing below. */
+function Figures({ school, period }: { school: School; period: Period }) {
+  const [figure, setFigure] = useState<Figure>('handed');
+  const phone = usePhone();
+  const now = school.days.findIndex(day => day.day === school.today);
+  const first = school.days.findIndex(day => day.day === school.from);
+  const long = period === 'term' ? now - first + 1 : Number(period);
+  const mine = school.days.slice(Math.max(0, now - long + 1), now + 1);
+  const before = period === 'term' ? [] : school.days.slice(Math.max(0, now - 2 * long + 1), now - long + 1);
+  const than = phone ? 'before' : `the ${long} days before`;
+
+  const change = (value: number, old: number) => {
+    if (!old) return period === 'term' ? `since ${shortDay(readDay(school.from))}` : `in ${long} days`;
+    const percent = Math.round((100 * (value - old)) / old);
+    return percent ? `${Math.abs(percent)}% ${percent > 0 ? 'more' : 'less'} than ${than}` : `as much as ${than}`;
+  };
+  const [there, thereBefore] = [share(mine), share(before)];
+  const figures: { key: Figure; title: string; value: string; text: string }[] = [
+    {
+      key: 'handed',
+      title: 'Handed in',
+      value: shown(add(mine, 'handed')),
+      text: change(add(mine, 'handed'), add(before, 'handed'))
+    },
+    {
+      key: 'here',
+      title: 'People here',
+      value: shown(add(mine, 'here')),
+      text: `of ${shown(school.people)}${school.never ? `, ${shown(school.never)} never yet` : ''}`
+    },
+    {
+      key: 'there',
+      title: 'There in lectures',
+      value: there === null ? 'None' : `${there}%`,
+      text:
+        there === null
+          ? 'No lists in this time'
+          : thereBefore === null
+            ? change(0, 0)
+            : there === thereBefore
+              ? `as many as ${than}`
+              : `${Math.abs(there - thereBefore)} ${Math.abs(there - thereBefore) === 1 ? 'point' : 'points'} ${there > thereBefore ? 'more' : 'less'} than ${than}`
+    },
+    {
+      key: 'waiting',
+      title: 'Waits for grades',
+      value: shown(school.waiting),
+      text: school.waitingLong
+        ? `${shown(school.waitingLong)} ${phone ? 'for over a week' : 'of them for more than a week'}`
+        : school.waiting
+          ? 'None for more than a week'
+          : 'Everything is graded'
+    }
+  ];
+
+  // A phone shows the time that was asked for, and a few days of what comes. A wide screen has room for the term.
+  const from = phone ? (period === 'term' ? first : Math.max(0, now - Math.max(long, 14) + 1)) : first;
+  const visible = phone && period !== 'term' ? school.days.slice(from, now + 4) : school.days.slice(from);
+  const week = school.days[Math.max(0, now - 7)]!.day;
+  const start = mine[0]?.day ?? school.today;
+  const days: DayOfDots[] = visible.map(day => ({
+    day: day.day,
+    on: figure === 'waiting' || (day.day >= start && day.day <= school.today),
+    value: figure === 'waiting' && day.day < week ? 0 : day[figure],
+    bad: figure === 'there' ? day.away : figure === 'waiting' && day.day < week ? day.waiting : 0,
+    soon: figure === 'handed' ? day.soon : 0
+  }));
+  const unit: Record<Figure, [string, string]> = {
+    handed: ['piece of work', 'pieces of work'],
+    here: ['person', 'people'],
+    there: ['student', 'students'],
+    waiting: ['piece of work', 'pieces of work']
+  };
+  const note: Partial<Record<Figure, string>> = {
+    here: 'The day on which each person was last here.',
+    waiting: 'The day on which it was handed in. Red waits for more than a week.'
+  };
+  const line = (title: string, value: number | string) => (
+    <p key={title} className="flex gap-5 text-muted-foreground">
+      <span className="truncate">{title}</span>
+      <span className="ml-auto">{value}</span>
+    </p>
+  );
+  const about = (key: string) => {
+    const day = school.days.find(row => row.day === key)!;
+    const date = readDay(day.day);
+    const future = day.day > school.today;
+    const main = figure === 'handed' && future ? day.soon : day[figure];
+    return (
+      <>
+        <p className="flex gap-5 pb-0.5 font-medium">
+          {weekday(date)} {shortDay(date)}
+          <span className="ml-auto">{shown(main)}</span>
+        </p>
+        {figure === 'handed' && (
+          <>
+            {day.most.map((item, index) => (
+              <div key={index}>{line(item.title, shown(item.count))}</div>
+            ))}
+            {future && day.soon > 0 && <p className="text-muted-foreground">still to come</p>}
+            {day.day === school.today && day.soon > 0 && line('Still to come', shown(day.soon))}
+            {!main && !day.soon && <p className="text-muted-foreground">Nothing</p>}
+          </>
+        )}
+        {figure === 'here' && (
+          <p className="text-muted-foreground">
+            {main
+              ? `${main === 1 ? 'was' : 'were'} last here on this day`
+              : 'Everybody has been here since, or not yet'}
+          </p>
+        )}
+        {figure === 'there' &&
+          (day.there + day.away ? (
+            <>
+              {line('There', shown(day.there))}
+              {line('Absent', shown(day.away))}
+            </>
+          ) : (
+            <p className="text-muted-foreground">No lecture with a list</p>
+          ))}
+        {figure === 'waiting' && <p className="text-muted-foreground">{main ? 'without points' : 'Nothing waits'}</p>}
+      </>
+    );
+  };
   return (
-    <section className="mx-5 mt-4">
-      <p className="flex min-h-9 flex-wrap items-baseline gap-x-2">
-        <span className="text-[30px] leading-9 font-semibold tracking-[-0.03em]">
-          {day ? day.quizzes + day.sheets : total}
-        </span>
-        <span className="text-muted-foreground">
-          {day
-            ? `handed in on ${weekday(readDay(day.day))} ${shortDay(readDay(day.day))}`
-            : 'handed in during the last four weeks'}
-        </span>
-        <span className="flex items-center gap-3 text-muted-foreground max-md:w-full md:ml-auto">
-          <span className="flex items-center gap-1.5">
-            <i className="size-2 rounded-[2px] bg-brand" />
-            Quizzes{day && ` ${day.quizzes}`}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <i className="size-2 rounded-[2px] bg-foreground/70" />
-            Worksheets{day && ` ${day.sheets}`}
-          </span>
-        </span>
-      </p>
-      <div className="mt-2 flex h-28 items-stretch border-b border-input" onPointerLeave={() => setAt(null)}>
-        {days.map((row, index) => (
+    <div className="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+      <div
+        role="tablist"
+        aria-label="Figures of the school"
+        className="grid grid-cols-2 gap-x-5 gap-y-1 px-5 md:grid-cols-[1.2fr_1fr_1fr_1fr] md:gap-7 md:px-7"
+      >
+        {figures.map(({ key, title, value, text }) => (
           <button
-            key={row.day}
-            tabIndex={-1}
-            aria-label={`${shortDay(readDay(row.day))}: ${row.quizzes} quizzes, ${row.sheets} worksheets`}
-            onPointerEnter={() => setAt(index)}
-            onClick={() => setAt(index)}
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={figure === key}
+            onClick={() => setFigure(key)}
             className={cn(
-              'flex flex-1 flex-col justify-end gap-[2px] px-[2px] outline-none md:px-[3px]',
-              at === index && 'bg-muted'
+              'group relative min-w-0 rounded-sm pt-3 pb-2 text-left short:pb-0 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              figure !== key && 'text-soft'
             )}
           >
-            {row.sheets > 0 && (
-              <i
-                className="w-full rounded-t-[3px] bg-foreground/70"
-                style={{ height: `${(row.sheets / most) * 100}%` }}
-              />
-            )}
-            {row.quizzes > 0 && (
-              <i
-                className={cn('w-full bg-brand', !row.sheets && 'rounded-t-[3px]')}
-                style={{ height: `${(row.quizzes / most) * 100}%` }}
-              />
-            )}
+            <i
+              aria-hidden
+              className={cn(
+                'absolute inset-x-0 top-0 h-[2px] rounded-full transition-colors max-md:hidden',
+                figure === key ? 'bg-foreground' : 'group-hover:bg-thumb'
+              )}
+            />
+            <span
+              className={cn(
+                'block truncate font-medium transition-colors',
+                figure === key ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'
+              )}
+            >
+              {figure === key && (
+                <i aria-hidden className="mr-1.5 inline-block size-[7px] rounded-full bg-brand md:hidden" />
+              )}
+              {title}
+            </span>
+            <span className="block text-[32px] leading-10 font-medium tracking-[-0.045em] md:text-[38px] md:leading-[46px] short:text-[32px] short:leading-[38px]">
+              {value}
+            </span>
+            <span className="block truncate text-[13px] text-muted-foreground md:text-xs">{text}</span>
           </button>
         ))}
       </div>
-      <p aria-hidden className="mt-1 flex justify-between text-xs text-muted-foreground">
-        <span>{shortDay(readDay(days[0]!.day))}</span>
-        <span>Today</span>
-      </p>
-    </section>
+      <div className="mt-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+        <DayDots
+          key={`${figure}-${phone ? period : ''}`}
+          days={days}
+          today={school.today}
+          unit={unit[figure]}
+          note={note[figure]}
+          about={about}
+          label={`${figures.find(row => row.key === figure)!.title}, day by day`}
+        />
+      </div>
+    </div>
   );
 }
 
-export function OverviewPage() {
-  const { data, error, refetch } = useQuery<Overview>({ queryKey: ['/overview'], refetchInterval: 30_000 });
-  const { data: log } = useQuery<ActivityPage>({ queryKey: ['/activity?'] });
+function NeedsYou({ data }: { data: Overview }) {
   const [codes, setCodes] = useState<SignInCodes | null>(null);
   const [hidden, setHidden] = useState(false);
   const code = useMutation({
@@ -108,214 +248,325 @@ export function OverviewPage() {
     onSuccess: () => refresh('/overview'),
     onError: fail
   });
-  if (error)
-    return (
-      <Page title="Overview">
-        <Failed error={error} retry={refetch} />
-      </Page>
-    );
-  if (!data)
-    return (
-      <Page title="Overview">
-        <Loading rows={10} />
-      </Page>
-    );
-  const marks = data.attendance.reduce((sum, row) => sum + row.count, 0);
+  const count = data.help.length + data.findings.length;
   const finding = (row: Overview['findings'][number], out: boolean) => (
-    <div
-      key={row.key}
-      className="group relative mx-2 flex min-h-[60px] items-center gap-3.5 rounded-md px-3 py-1.5 hover:bg-muted md:min-h-[41px] md:gap-3"
-    >
-      <TriangleAlert
-        aria-label={row.level === 'wrong' ? 'Wrong' : 'Worth a look'}
-        className={cn('size-[18px] shrink-0 md:size-[15px]', row.level === 'wrong' ? 'text-destructive' : 'text-warn')}
-      />
-      <div className="min-w-0 flex-1 md:flex md:gap-3">
-        <Link
-          to={row.to}
-          className="block shrink-0 font-medium outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
-        >
+    <div key={row.key} className={cn(PART_ROW, 'group', out && 'opacity-60')}>
+      <Mark tone={row.level === 'wrong' ? 'now' : 'look'} />
+      <div className="min-w-0 flex-1">
+        <Link to={row.to} className={cn(PART_TITLE, 'max-md:whitespace-normal')}>
           {row.title}
         </Link>
-        <span className="block text-[13px] text-muted-foreground md:truncate md:text-ui">{row.detail}</span>
+        <span className={PART_TEXT}>{row.detail}</span>
       </div>
       <Button
         variant="ghost"
         size="icon"
-        className="relative z-10 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+        className="-mr-2 shrink-0 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
         title={out ? 'Show it again' : 'This is fine, hide it'}
         aria-label={out ? `Show again: ${row.title}` : `Hide: ${row.title}`}
         onClick={() => ignore.mutate({ key: row.key, ignore: !out })}
       >
         {out ? <Undo2 /> : <EyeOff />}
       </Button>
+      <Button variant="secondary" className="max-md:hidden" asChild>
+        <Link to={row.to} aria-label={`Look at it: ${row.title}`}>
+          Look at it
+        </Link>
+      </Button>
     </div>
+  );
+  return (
+    <Part
+      framed
+      title="Needs you"
+      count={count || undefined}
+      aside={
+        data.ignored.length > 0 && (
+          <button type="button" className={PART_LINK} onClick={() => setHidden(!hidden)}>
+            {hidden ? 'Hide' : 'Show'} {data.ignored.length} hidden
+          </button>
+        )
+      }
+    >
+      <PartList label="What needs you">
+        {/* People who wait for help come first, whatever else is wrong. */}
+        {data.help.map(row => (
+          <div key={row.id} className={PART_ROW}>
+            <Mark tone="now" />
+            <div className="min-w-0 flex-1">
+              <Link to={`/inbox/${row.id}`} className={PART_TITLE}>
+                {row.name} cannot sign in
+              </Link>
+              <span className={PART_TEXT}>
+                {[row.number, row.year && `${row.year}${row.section}`, ago(row.lastAt)].filter(Boolean).join(', ')}
+              </span>
+            </div>
+            <Button variant="secondary" disabled={code.isPending} onClick={() => code.mutate(row.personId!)}>
+              Make a code
+            </Button>
+          </div>
+        ))}
+        {data.findings.map(row => finding(row, false))}
+        {!count && <Done>Everything is in order.</Done>}
+        {hidden && data.ignored.map(row => finding(row, true))}
+      </PartList>
+      {codes && <CodesDialog made={codes} onClose={() => setCodes(null)} />}
+    </Part>
+  );
+}
+
+function RightNow({ data }: { data: Overview }) {
+  const { running, runningAll, next } = data;
+  return (
+    <Part
+      framed
+      title="Right now"
+      count={runningAll ? `${runningAll} ${runningAll === 1 ? 'quiz' : 'quizzes'}` : undefined}
+    >
+      <PartList label="Quizzes that run">
+        {running.map(quiz => (
+          <div key={quiz.id} className="border-t pt-3 pb-4 md:pb-3.5">
+            <div className="mb-2.5 flex items-baseline gap-3">
+              <div className="min-w-0 flex-1 md:flex md:items-baseline md:gap-2">
+                <Link to={`/work/${quiz.id}/live`} className={cn(PART_TITLE, 'md:shrink-0')}>
+                  {quiz.title}
+                </Link>
+                <span className={cn(PART_TEXT, 'truncate')}>
+                  {quiz.course}
+                  {quiz.closesAt && `, closes ${due(quiz.closesAt)}`}
+                </span>
+              </div>
+              <span className="shrink-0 text-muted-foreground">
+                {quiz.writing} writing
+                {quiz.lost > 0 && <span className="text-destructive">, {quiz.lost} lost</span>}
+              </span>
+            </div>
+            <CrowdDots {...quiz} />
+          </div>
+        ))}
+        {running.length === 1 && next && (
+          <p className={cn(PART_ROW, 'md:min-h-[46px]')}>
+            <Mark tone="later" />
+            <span className="min-w-0 flex-1 truncate text-muted-foreground">
+              Next is{' '}
+              <Link to={`/work/${next.id}`} className="font-medium text-foreground underline-offset-4 hover:underline">
+                {next.title}
+              </Link>
+            </span>
+            <span className="shrink-0 text-muted-foreground">{due(next.opensAt)}</span>
+          </p>
+        )}
+        {runningAll > running.length && <Done>And {runningAll - running.length} more</Done>}
+        {!runningAll && (
+          <Done>
+            {next ? (
+              <span>
+                No quiz runs. The next one is{' '}
+                <Link
+                  to={`/work/${next.id}`}
+                  className="font-medium text-foreground underline-offset-4 hover:underline"
+                >
+                  {next.title}
+                </Link>{' '}
+                in {next.course}, which opens {due(next.opensAt).replace(/^Tomorrow/, 'tomorrow')}.
+              </span>
+            ) : (
+              'No quiz runs, and none is planned.'
+            )}
+          </Done>
+        )}
+      </PartList>
+    </Part>
+  );
+}
+
+const Courses = ({ school }: { school: School }) => (
+  <Part
+    title="Courses"
+    count={school.allCourses}
+    aside={
+      school.allCourses > school.courses.length ? (
+        <Link to="/courses" className={PART_LINK}>
+          All courses
+        </Link>
+      ) : (
+        'Last 30 days'
+      )
+    }
+  >
+    <PartList open tall label="Courses">
+      {school.courses.map(course => {
+        const marks = course.there + course.away;
+        return (
+          <Link
+            key={course.id}
+            to={`/courses/${course.id}`}
+            className={cn(PART_ROW, 'group outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+          >
+            <CourseIcon course={course} className="size-[19px] md:size-[17px]" />
+            <span className="min-w-0 flex-1 md:w-[240px] md:flex-none">
+              <span className="block truncate font-medium underline-offset-4 group-hover:underline">
+                {course.title}
+              </span>
+              <span className={PART_TEXT}>
+                {course.teachers ?? 'No teacher'}, {course.students} {course.students === 1 ? 'student' : 'students'}
+              </span>
+            </span>
+            <span className="min-w-0 flex-1 overflow-hidden max-md:hidden">
+              <Line values={course.line} />
+            </span>
+            <span className="w-[120px] shrink-0 text-muted-foreground max-md:hidden">
+              {marks ? (
+                <>
+                  <b className="font-medium text-foreground">{Math.round((100 * course.there) / marks)}%</b> there
+                </>
+              ) : (
+                'No lists'
+              )}
+            </span>
+            <span className="shrink-0 text-right text-muted-foreground md:w-[110px]">
+              {course.waiting ? (
+                <>
+                  <b className="font-medium text-foreground">{course.waiting}</b> to grade
+                </>
+              ) : (
+                'All graded'
+              )}
+            </span>
+          </Link>
+        );
+      })}
+      {!school.courses.length && <Done>No course in this term yet.</Done>}
+    </PartList>
+  </Part>
+);
+
+/** What people did, and the tables that were read in, in one place. */
+function Lately({ imports }: { imports: Overview['imports'] }) {
+  const [view, setView] = useState<'lately' | 'read'>('lately');
+  const { data } = useQuery<ActivityPage>({ queryKey: ['/activity?'] });
+  const line = cn(PART_ROW, 'md:min-h-[42px]');
+  return (
+    <Part
+      title={
+        <div role="tablist" aria-label="What happened" className="flex gap-4">
+          {(
+            [
+              ['lately', 'Lately'],
+              ['read', 'Read in']
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={view === key}
+              onClick={() => setView(key)}
+              className={cn(
+                PART_HEAD,
+                'rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                view !== key && 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      }
+      aside={
+        <Link to={view === 'read' ? '/import' : '/activity'} className={PART_LINK}>
+          {view === 'read' ? 'Read in a table' : 'Everything'}
+        </Link>
+      }
+    >
+      <PartList open label={view === 'read' ? 'Tables that were read in' : 'What happened lately'}>
+        {view === 'lately' &&
+          data?.items.slice(0, 20).map(row => (
+            <p key={row.id} className={line}>
+              <span className="min-w-0 flex-1 text-muted-foreground md:truncate">
+                <span className="text-foreground">{row.actor ?? 'Somebody who left'}</span> {sentence(row)}
+              </span>
+              <span className="shrink-0 text-muted-foreground">{ago(row.at)}</span>
+            </p>
+          ))}
+        {view === 'lately' && data && !data.items.length && <Done>Nothing has happened yet.</Done>}
+        {view === 'read' &&
+          imports.map(row => (
+            <p key={row.id} className={line}>
+              <span className="min-w-0 flex-1 truncate">
+                {row.fileName || 'Pasted table'}{' '}
+                <span className="text-muted-foreground">
+                  {[
+                    row.added && `${row.added} new`,
+                    row.changed && `${row.changed} changed`,
+                    row.left && `${row.left} left out`
+                  ]
+                    .filter(Boolean)
+                    .join(', ') || 'nothing new'}
+                </span>
+              </span>
+              <span className="shrink-0 text-muted-foreground">{ago(row.createdAt)}</span>
+            </p>
+          ))}
+        {view === 'read' && !imports.length && <Done>People, classes and courses can come from a table.</Done>}
+      </PartList>
+    </Part>
+  );
+}
+
+export function OverviewPage() {
+  const { data, error, refetch } = useQuery<Overview>({ queryKey: ['/overview'], refetchInterval: 30_000 });
+  const [period, setPeriod] = useState<Period>('30');
+  const periods = (
+    <Pills
+      label="How far to look back"
+      value={period}
+      onChange={setPeriod}
+      items={[
+        { value: '7', label: '7 days' },
+        { value: '30', label: '30 days' },
+        { value: 'term', label: data && !data.term ? 'All' : 'Term' }
+      ]}
+    />
   );
   return (
     <Page
       title="Overview"
-      note={<span className="max-md:hidden">{data.term?.name}</span>}
+      plain
+      note={<span className="max-md:hidden">{data?.term?.name}</span>}
       actions={
         <>
-          <Button variant="secondary" asChild className="max-md:hidden">
-            <Link to="/import">
-              <FileInput />
-              Read in a table
-            </Link>
-          </Button>
+          <div className="max-md:hidden">{periods}</div>
           <AccountButton />
         </>
       }
-      panel={{
-        title: 'School',
-        content: (
-          <>
-            {(['student', 'teacher', 'admin'] as const).map(role => {
-              const row = data.people.find(item => item.role === role);
-              return (
-                <Link
-                  key={role}
-                  to={`/people?role=${role}`}
-                  className="-mx-2 flex min-h-12 items-baseline gap-2 rounded-md px-2 py-2 hover:bg-accent/60"
-                >
-                  <span className="text-[22px] leading-7 font-semibold tracking-[-0.03em]">{row?.total ?? 0}</span>
-                  <span className="text-soft">{ROLE[role][row?.total === 1 ? 0 : 1]}</span>
-                  <span className="ml-auto text-muted-foreground">{row?.week ?? 0} this week</span>
-                </Link>
-              );
-            })}
-            {data.term && (
-              <PanelSection title={data.term.name}>
-                <p className="text-muted-foreground">
-                  {shortDay(readDay(data.term.startsOn))} to {shortDay(readDay(data.term.endsOn))}, {data.term.courses}{' '}
-                  {data.term.courses === 1 ? 'course' : 'courses'}
-                </p>
-              </PanelSection>
-            )}
-            {marks > 0 && (
-              <PanelSection title="Attendance">
-                <Facts
-                  items={(
-                    [
-                      ['present', 'Here'],
-                      ['late', 'Late'],
-                      ['excused', 'Excused'],
-                      ['absent', 'Absent']
-                    ] as const
-                  ).map(([status, label]) => {
-                    const number = data.attendance.find(row => row.status === status)?.count ?? 0;
-                    return [label, `${number}, ${Math.round((number / marks) * 100)}%`];
-                  })}
-                />
-              </PanelSection>
-            )}
-            {log && log.items.length > 0 && (
-              <PanelSection title="Lately">
-                {log.items.slice(0, 7).map(row => (
-                  <p key={row.id} className="flex gap-2 py-1 leading-5">
-                    <span className="min-w-0 flex-1 text-muted-foreground">
-                      <span className="text-foreground">{row.actor ?? 'Somebody who left'}</span> {sentence(row)}
-                    </span>
-                    <span className="text-muted-foreground">{ago(row.at)}</span>
-                  </p>
-                ))}
-                <Link
-                  to="/activity"
-                  className="mt-1 flex min-h-9 items-center gap-1.5 font-medium text-soft hover:text-foreground"
-                >
-                  Everything
-                  <ArrowRight className="size-3.5" />
-                </Link>
-              </PanelSection>
-            )}
-          </>
-        )
-      }}
     >
-      <div className="pb-8">
-        <Days days={data.days} />
-        {data.help.length > 0 && (
-          <>
-            <GroupHead title="Cannot sign in" count={data.help.length} now />
-            {data.help.map(row => (
-              <div
-                key={row.id}
-                className="relative mx-2 flex min-h-[60px] items-center gap-3 rounded-md px-3 hover:bg-muted md:min-h-[41px]"
-              >
-                <Avatar name={row.name} picture={row.picture} className="md:size-5 md:text-[8.5px]" />
-                <Link
-                  to={`/inbox/${row.id}`}
-                  className="truncate font-medium outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
-                >
-                  {row.name}
-                </Link>
-                <span className="truncate text-muted-foreground max-md:hidden">
-                  {row.number}
-                  {row.year && `, ${row.year}${row.section}`}
-                </span>
-                <span className="ml-auto text-muted-foreground">{ago(row.lastAt)}</span>
-                <Button
-                  variant="secondary"
-                  className="relative z-10"
-                  disabled={code.isPending}
-                  onClick={() => code.mutate(row.personId!)}
-                >
-                  <KeyRound />
-                  Code
-                </Button>
-              </div>
-            ))}
-          </>
-        )}
-        {data.running.length > 0 && (
-          <>
-            <GroupHead title="Running now" count={data.running.length} />
-            {data.running.map(quiz => (
-              <div
-                key={quiz.id}
-                className="relative mx-2 flex min-h-[60px] items-center gap-3 rounded-md px-3 hover:bg-muted md:min-h-[41px]"
-              >
-                <Ring state="half" label="Running" />
-                <Link
-                  to={`/work/${quiz.id}/live`}
-                  className="truncate font-medium outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
-                >
-                  {quiz.title}
-                </Link>
-                <span className="flex items-center gap-1.5 truncate text-muted-foreground max-md:hidden">
-                  <CourseIcon course={quiz} className="size-3.5" />
-                  {quiz.course}
-                </span>
-                <span className="ml-auto shrink-0 text-muted-foreground">
-                  {quiz.writing} writing
-                  {quiz.closesAt && <span className="max-md:hidden">, closes {due(quiz.closesAt)}</span>}
-                </span>
-              </div>
-            ))}
-          </>
-        )}
-        <GroupHead
-          title="Worth a look"
-          count={data.findings.length}
-          aside={
-            data.ignored.length > 0 && (
-              <Button variant="ghost" className="-mr-4 md:-mr-3.5" onClick={() => setHidden(!hidden)}>
-                {hidden ? 'Hide' : 'Show'} {data.ignored.length} hidden
-              </Button>
-            )
-          }
-        />
-        {data.findings.length ? (
-          data.findings.map(row => finding(row, false))
-        ) : (
-          <p className="flex h-12 items-center gap-3 px-5 text-muted-foreground">
-            <Ring state="ok" />
-            Everything is in order.
-          </p>
-        )}
-        {hidden && <div className="opacity-60">{data.ignored.map(row => finding(row, true))}</div>}
-      </div>
-      {codes && <CodesDialog made={codes} onClose={() => setCodes(null)} />}
+      {error ? (
+        <Failed error={error} retry={refetch} />
+      ) : !data ? (
+        <Loading shape="overview" className="p-0" />
+      ) : (
+        <Fit>
+          <div className="lg:flex lg:max-h-[372px] lg:min-h-[252px] lg:flex-[1_2_372px] lg:flex-col">
+            <div className="px-3 pb-1 md:hidden">{periods}</div>
+            <Figures school={data.school} period={period} />
+          </div>
+          {/* On a phone the work comes before the figures. */}
+          <div
+            className={cn(
+              FIT_ROW,
+              'gap-x-4 px-4 max-md:order-first max-md:pt-1.5 md:px-7 lg:min-h-[160px] lg:grid-cols-[1.35fr_1fr]'
+            )}
+          >
+            <NeedsYou data={data} />
+            <RightNow data={data} />
+          </div>
+          <div className={cn(FIT_ROW, 'gap-x-10 px-5 md:px-7 lg:min-h-[140px] lg:grid-cols-[1.9fr_1fr]')}>
+            <Courses school={data.school} />
+            <Lately imports={data.imports} />
+          </div>
+        </Fit>
+      )}
     </Page>
   );
 }

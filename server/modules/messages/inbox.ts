@@ -97,6 +97,49 @@ async function listThreads(user: CurrentUser, { courseId, show, before }: z.infe
 }
 export type Inbox = Awaited<ReturnType<typeof listThreads>>;
 
+/** Questions in the courses of a teacher to which no teacher has written since. The oldest is first. */
+export const openQuestions = (user: CurrentUser) =>
+  db
+    .select({
+      id: threads.id,
+      title: threads.title,
+      course: courses.title,
+      person: sql<string | null>`(select name from ${users} u where u.id = ${threads.createdBy})`,
+      lastAt: threads.lastAt
+    })
+    .from(threads)
+    .innerJoin(courses, eq(courses.id, threads.courseId))
+    .innerJoin(
+      me,
+      and(eq(me.courseId, threads.courseId), eq(me.userId, user.id), eq(me.role, 'teacher'), isNull(me.leftAt))
+    )
+    .where(
+      and(
+        eq(threads.kind, 'question'),
+        eq(threads.open, true),
+        isNull(threads.archivedAt),
+        sql`not exists (select 1 from ${posts} p join ${courseMembers} m on m.user_id = p.author_id and m.course_id = ${threads.courseId} where p.thread_id = ${threads.id} and p.deleted_at is null and m.role = 'teacher' and p.created_at >= (select max(q.created_at) from ${posts} q where q.thread_id = ${threads.id} and q.author_id = ${threads.createdBy}))`
+      )
+    )
+    .orderBy(threads.lastAt);
+
+/** The newest threads for the first page of somebody, and how many of all are new. */
+export async function latestThreads(user: CurrentUser, limit: number) {
+  const { items } = await listThreads(user, { show: 'open' });
+  return {
+    unread: items.filter(item => item.unread).length,
+    items: items.slice(0, limit).map(({ id, title, course, lastAuthor, excerpt, lastAt, unread }) => ({
+      id,
+      title,
+      course,
+      lastAuthor,
+      excerpt,
+      lastAt,
+      unread
+    }))
+  };
+}
+
 /** For the search. Words in any message of a thread count. */
 export const findThreads = (user: CurrentUser, q: string, limit: number) =>
   db

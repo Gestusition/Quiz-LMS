@@ -385,12 +385,11 @@ test('the live view shows who writes, who is gone and who has not started, witho
   });
   expect(body.people.find((row: any) => row.userId === student.user.id).answered).toBe(1);
   expect(Object.keys(body.people[0])).not.toContain('answer');
-  expect((await teacher.get('/my/today')).body.running[0]).toMatchObject({
-    writing: 1,
-    handedIn: 1,
-    notStarted: 1,
-    lost: [gone!.user.name]
-  });
+  const [running] = (await teacher.get('/my/today')).body.running;
+  expect(running.questions).toBe(body.questions);
+  expect(running.people.map((row: any) => `${row.state} ${row.name}`).sort()).toEqual(
+    body.people.map((row: any) => `${row.state} ${row.name}`).sort()
+  );
 });
 
 test('a quiz with a Safe Exam Browser key opens nowhere else', async () => {
