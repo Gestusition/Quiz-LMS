@@ -128,6 +128,9 @@ test('on a phone a name can always be read in front of a drawing', async ({ as, 
   const teacher = await as(TEACHER);
   const course = await newCourse(teacher);
   const quiz = await giveQuiz(teacher, course.id, [TRUTH]);
+  // Only what ends today gets the card.
+  const closesAt = new Date(new Date().setHours(23, 59, 59)).toISOString();
+  await teacher.api.patch(`/work/${quiz.id}`, { closesAt });
   const { page } = await as((await newStudent(course.id)).login, { viewport: { width: 390, height: 844 } });
   const main = page.getByRole('main');
   const box = async (what: ReturnType<typeof main.locator>) => (await what.boundingBox())!;
