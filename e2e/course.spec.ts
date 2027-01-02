@@ -182,3 +182,40 @@ test('a teacher chooses a drawing, and it moves unless somebody does not want th
     expect((await picture()) === first).toBe(reducedMotion === 'reduce');
   }
 });
+
+test('a drawing plays once, and then stands still until somebody points at it', async ({
+  as,
+  newCourse,
+  newStudent
+}) => {
+  const teacher = await as(TEACHER);
+  const course = await newCourse(teacher);
+  await teacher.api.patch(`/courses/${course.id}`, { art: 'helix' });
+  const { page } = await as((await newStudent(course.id)).login);
+  const art = page.getByRole('main').locator('canvas').first();
+  const moves = async () => {
+    const picture = () => art.evaluate(canvas => (canvas as unknown as { toDataURL(): string }).toDataURL());
+    const first = await picture();
+    await page.waitForTimeout(400);
+    return (await picture()) !== first;
+  };
+  await page.goto('/courses');
+  await expect(art).toBeVisible();
+  await expect.poll(moves).toBe(true);
+  await page.waitForTimeout(1500);
+
+  // The same drawing at the top of the course is a picture now.
+  await page.getByRole('main').getByRole('link', { name: course.title }).click();
+  await expect(page.getByRole('heading', { name: course.title }).first()).toBeVisible();
+  await page.mouse.move(5, 5);
+  await expect.poll(moves).toBe(false);
+  await art.hover({ force: true });
+  await expect.poll(moves).toBe(true);
+  await page.mouse.move(5, 5);
+  await expect.poll(moves).toBe(false);
+  // Also when the page is loaded again.
+  await page.reload();
+  await expect(art).toBeVisible();
+  await page.waitForTimeout(600);
+  expect(await moves()).toBe(false);
+});

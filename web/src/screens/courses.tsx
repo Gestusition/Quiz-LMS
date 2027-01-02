@@ -535,7 +535,6 @@ export function CoursePage() {
       >
         <CourseArt
           course={course}
-          rest={30}
           className="inset-y-0 right-[-28%] h-full w-full [mask-image:linear-gradient(90deg,transparent_34%,#000_62%)] md:right-0 md:w-[74%] md:[mask-image:linear-gradient(90deg,transparent_6%,#000_52%)]"
         />
         <div className="absolute bottom-4 left-5 flex items-center gap-3.5 md:bottom-6 md:left-8 md:gap-4">

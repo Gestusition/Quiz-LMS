@@ -962,7 +962,7 @@ function Look({
                 tone={value.tone}
                 color={value.color}
                 fit="all"
-                rest={value.art === art ? undefined : 2}
+                rest={2}
                 className="mx-1 mt-1 mb-0.5 h-[78px]"
               />
               {label}
