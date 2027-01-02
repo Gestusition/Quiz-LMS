@@ -79,3 +79,33 @@ test('the log knows failed sign-ins and the work of students, beside the changes
   expect(changes.join()).not.toContain('handed in');
   expect((await teacher.get('/activity?target=sign-in')).status).toBe(403);
 });
+
+test('the log says names in the place of numbers, and never the key for Safe Exam Browser', async () => {
+  const [admin, teacher, student] = [await signedIn('admin'), await signedIn('teacher'), await signedIn('student')];
+  const { id } = await course({ teacher: teacher.user, students: [student.user] });
+  const week = (
+    await teacher.post(`/courses/${id}/weeks`, { title: 'Splines', startsOn: '2027-01-04', endsOn: '2027-01-08' })
+  ).body.id;
+  const quiz = (await teacher.post(`/courses/${id}/work`, { kind: 'quiz', title: 'Roots' })).body.id;
+  const latest = async (target: string, targetId: number) =>
+    (await admin.get(`/activity?target=${target}&targetId=${targetId}`)).body.items[0];
+
+  const keys = ['a'.repeat(64), 'b'.repeat(64)];
+  expect((await teacher.patch(`/work/${quiz}`, { weekId: week, quiz: { sebKey: keys[0] } })).status).toBe(200);
+  expect(await latest('work', quiz)).toMatchObject({
+    about: 'Roots',
+    before: { week: null, sebKey: null },
+    after: { week: 'Splines', sebKey: 'set' }
+  });
+  await teacher.patch(`/work/${quiz}`, { quiz: { sebKey: keys[1] } });
+  const again = await latest('work', quiz);
+  expect(again).toMatchObject({ before: { sebKey: 'set' }, after: { sebKey: 'another one' } });
+  expect(JSON.stringify(again)).not.toMatch(/aaaa|bbbb/);
+
+  await teacher.delete(`/weeks/${week}`);
+  const { items } = (await admin.get(`/activity?target=work&targetId=${quiz}`)).body;
+  expect(items[1].after.week).toBe('one that is gone');
+
+  await teacher.delete(`/courses/${id}/people/${student.user.id}`);
+  expect((await latest('course', id)).about).toStartWith(`${student.user.name}, `);
+});
