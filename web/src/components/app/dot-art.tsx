@@ -7,6 +7,7 @@ import { COURSE_COLORS } from './glyphs';
 const SHOW_MS = 1500;
 /** So many steps of light a dot can have. Dots with the same one are drawn together, which is much faster. */
 const LIGHTS = 14;
+const TOUCH_MS = 4000;
 const FRAME_MS = 1000 / 30;
 /** A still drawing shows this moment. */
 const STILL = 7;
@@ -20,13 +21,23 @@ interface DotArtProps {
    * `window` looks at the drawing through a wide, low window, with its middle towards the right. `all` shows all of it.
    */
   fit?: 'window' | 'all';
-  /** Seconds of movement after it has come up. Then it rests until somebody points at it. Without it, it never rests. */
+  /** Seconds of movement. Then it rests until somebody points at it. Without it, it never rests. */
   rest?: number;
+  /** It moves only for somebody who points at it or touches it. For a place to which the same drawing led. */
+  calm?: boolean;
   className?: string;
 }
 
 /** A drawing made of dots that moves slowly. It sleeps while nobody can see it. */
-export function DotArt({ art, tone = 'blue', color, fit = 'window', rest, className }: DotArtProps) {
+export function DotArt({
+  art,
+  tone = 'blue',
+  color,
+  fit = 'window',
+  rest = Infinity,
+  calm = false,
+  className
+}: DotArtProps) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const still = useMedia('(prefers-reduced-motion: reduce)');
@@ -120,26 +131,28 @@ export function DotArt({ art, tone = 'blue', color, fit = 'window', rest, classN
       }
     };
 
-    let [frame, seen, before, clock, age] = [0, false, 0, STILL, 0];
+    // `age` is how long it has moved, and `until` how long it may. A calm one starts as a still picture.
+    let [frame, visible, before, clock, age] = [0, false, 0, STILL, calm ? SHOW_MS : 0];
+    let until = calm ? 0 : rest * 1000;
     // How fast time goes by in the drawing. It slows down before a rest, and does not stop all at once.
-    let pace = 1;
+    let pace = calm ? 0 : 1;
     let pointed = false;
-    const ended = () => still || (rest !== undefined && !pointed && age > rest * 1000 && pace < 0.02);
+    const wanted = () => pointed || age < until;
+    const ended = () => still || (!wanted() && pace < 0.02);
     const step = (now: number) => {
       frame = 0;
       const passed = Math.min(100, now - before);
       if (passed >= FRAME_MS - 4) {
         before = now;
         age += passed;
-        const wanted = rest === undefined || pointed || age < rest * 1000 ? 1 : 0;
-        pace += (wanted - pace) * 0.05;
+        pace += ((wanted() ? 1 : 0) - pace) * 0.05;
         clock += (passed / 1000) * pace;
         paint(clock, Math.min(1, 1 - (1 - Math.min(1, age / SHOW_MS)) ** 3));
       }
       wake();
     };
     const wake = () => {
-      if (!frame && seen && !document.hidden && !ended()) frame = requestAnimationFrame(step);
+      if (!frame && visible && !document.hidden && !ended()) frame = requestAnimationFrame(step);
     };
     const once = () => paint(clock, still || age >= SHOW_MS ? 1 : 0);
 
@@ -148,13 +161,12 @@ export function DotArt({ art, tone = 'blue', color, fit = 'window', rest, classN
       [width, height, ratio] = [w, h, Math.min(2, devicePixelRatio || 1)];
       element.width = Math.round(w * ratio);
       element.height = Math.round(h * ratio);
-      if (seen || still) once();
+      once();
       wake();
     });
     const watcher = new IntersectionObserver(
       ([entry]) => {
-        seen = entry!.isIntersecting;
-        if (still && seen) once();
+        visible = entry!.isIntersecting;
         before = performance.now();
         wake();
       },
@@ -166,9 +178,21 @@ export function DotArt({ art, tone = 'blue', color, fit = 'window', rest, classN
       once();
     });
     const shown = () => wake();
-    const host = holder.closest('a, button') ?? holder.parentElement ?? holder;
-    const enter = () => {
-      pointed = true;
+    // On a link or a button all of it counts, and elsewhere only the place of the drawing itself.
+    const link = holder.closest<HTMLElement>('a, button');
+    const host = link ?? holder.parentElement ?? holder;
+    const point = (event: PointerEvent) => {
+      const area = holder.getBoundingClientRect();
+      const on =
+        link !== null ||
+        (event.clientX >= area.left &&
+          event.clientX <= area.right &&
+          event.clientY >= area.top &&
+          event.clientY <= area.bottom);
+      // A finger is gone at once, so a touch lets it play for a while.
+      if (event.pointerType !== 'mouse') {
+        if (on && event.type === 'pointerdown') until = age + TOUCH_MS;
+      } else pointed = on;
       wake();
     };
     const leave = () => (pointed = false);
@@ -178,7 +202,8 @@ export function DotArt({ art, tone = 'blue', color, fit = 'window', rest, classN
     watcher.observe(holder);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     document.addEventListener('visibilitychange', shown);
-    host.addEventListener('pointerenter', enter);
+    host.addEventListener('pointermove', point);
+    host.addEventListener('pointerdown', point);
     host.addEventListener('pointerleave', leave);
     return () => {
       cancelAnimationFrame(frame);
@@ -186,10 +211,11 @@ export function DotArt({ art, tone = 'blue', color, fit = 'window', rest, classN
       watcher.disconnect();
       theme.disconnect();
       document.removeEventListener('visibilitychange', shown);
-      host.removeEventListener('pointerenter', enter);
+      host.removeEventListener('pointermove', point);
+      host.removeEventListener('pointerdown', point);
       host.removeEventListener('pointerleave', leave);
     };
-  }, [art, tone, color, fit, rest, still]);
+  }, [art, tone, color, fit, rest, calm, still]);
 
   return (
     <div

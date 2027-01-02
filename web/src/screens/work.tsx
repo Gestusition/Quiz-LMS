@@ -65,6 +65,7 @@ function QuizFront({ work, mine, look }: { work: Work; mine: Mine; look: Pick<Co
     <div className="relative flex min-h-full flex-col overflow-hidden">
       <DotArt
         art={look.art}
+        calm
         tone={look.tone}
         color={work.course.color}
         fit="all"

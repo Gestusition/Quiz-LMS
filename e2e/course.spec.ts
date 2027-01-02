@@ -168,7 +168,7 @@ test('a teacher chooses a drawing, and it moves unless somebody does not want th
   const { login } = await newStudent(course.id);
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     const { page } = await as(login, { reducedMotion });
-    await page.goto(`/courses/${course.id}`);
+    await page.goto('/courses');
     const picture = () =>
       page
         .getByRole('main')
@@ -181,4 +181,39 @@ test('a teacher chooses a drawing, and it moves unless somebody does not want th
     await page.waitForTimeout(400);
     expect((await picture()) === first).toBe(reducedMotion === 'reduce');
   }
+});
+
+test('a drawing moves on the card of a course, and stands still in the course until somebody points at it', async ({
+  as,
+  newCourse,
+  newStudent
+}) => {
+  const teacher = await as(TEACHER);
+  const course = await newCourse(teacher);
+  await teacher.api.patch(`/courses/${course.id}`, { art: 'helix' });
+  const { page } = await as((await newStudent(course.id)).login);
+  const art = page.getByRole('main').locator('canvas').first();
+  const moves = async () => {
+    const picture = () => art.evaluate(canvas => (canvas as unknown as { toDataURL(): string }).toDataURL());
+    const first = await picture();
+    await page.waitForTimeout(400);
+    return (await picture()) !== first;
+  };
+  await page.goto('/courses');
+  await expect(art).toBeVisible();
+  await expect.poll(moves).toBe(true);
+
+  // The same drawing at the top of the course stands still.
+  await page.getByRole('main').getByRole('link', { name: course.title }).click();
+  await expect(page.getByRole('heading', { name: course.title }).first()).toBeVisible();
+  await page.mouse.move(5, 5);
+  await expect.poll(moves).toBe(false);
+  await art.hover({ force: true });
+  await expect.poll(moves).toBe(true);
+  await page.mouse.move(5, 5);
+  await expect.poll(moves).toBe(false);
+  // Back on the card it moves again.
+  await page.goBack();
+  await expect(page.getByRole('main').getByRole('link', { name: course.title })).toBeVisible();
+  await expect.poll(moves).toBe(true);
 });
