@@ -82,7 +82,9 @@ export function DayDots({
   const [at, setAt] = useState<number | null>(null);
   const phone = width < 640;
   const [axis, top] = [phone ? 24 : 28, 26];
-  const pitch = width / days.length;
+  // On a phone the page has no frame, so the chart keeps the distance to the edge that the text has.
+  const edge = phone ? 18 : 0;
+  const pitch = (width - 2 * edge) / days.length;
   // A low chart gets smaller dots, so that high and low days still look different.
   const step = Math.min(
     8.4,
@@ -98,7 +100,7 @@ export function DayDots({
   const most = Math.max(1, usual > 0 && sums[0]! > usual ? usual : sums[0]!);
   const unit = unitFor(most, room);
   const now = days.findIndex(day => day.day === today);
-  const middle = (index: number) => (index + 0.5) * pitch;
+  const middle = (index: number) => edge + (index + 0.5) * pitch;
   // Names of months, as long as they do not run into each other, into today or into the edge.
   const names = days
     .map((day, index) => ({
@@ -111,7 +113,7 @@ export function DayDots({
   const chosen = at === null ? null : days[at];
   const find = (event: React.PointerEvent) => {
     const { left } = event.currentTarget.getBoundingClientRect();
-    setAt(Math.max(0, Math.min(days.length - 1, Math.floor((event.clientX - left) / pitch))));
+    setAt(Math.max(0, Math.min(days.length - 1, Math.floor((event.clientX - left - edge) / pitch))));
   };
   const describe = (day: DayOfDots) =>
     `${weekday(readDay(day.day))} ${shortDay(readDay(day.day))}: ${day.value} ${day.value === 1 ? word[0] : word[1]}`;

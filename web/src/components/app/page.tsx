@@ -129,8 +129,10 @@ export function Page({ title, crumbs, back, note, actions, toolbar, panel, dock,
               </div>
             </header>
           ) : (
-            <header className="flex h-14 shrink-0 items-center pr-2.5 pl-5">
-              <h1 className="truncate text-[26px] leading-8 font-medium tracking-[-0.03em]">{title}</h1>
+            <header className="flex h-14 shrink-0 items-center gap-2 pr-2.5 pl-5">
+              <h1 className="truncate text-[26px] max-[389px]:text-[22px] max-[359px]:text-[20px] leading-8 font-medium tracking-[-0.03em]">
+                {title}
+              </h1>
               <div className="ml-auto flex shrink-0 items-center">
                 {actions}
                 {panelButton}

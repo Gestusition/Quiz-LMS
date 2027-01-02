@@ -113,10 +113,11 @@ export function Account() {
               me.faculty && ['Faculty', me.faculty],
               me.department && ['Department', me.department],
               me.year !== null && ['Class', `${me.year}${me.section}`],
-              courses && [
-                me.role === 'student' ? 'Courses' : 'Teaches',
-                me.role !== 'admin' && (now.length ? now.map(course => course.title).join(', ') : 'None this term')
-              ],
+              courses &&
+                me.role !== 'admin' && [
+                  me.role === 'student' ? 'Courses' : 'Teaches',
+                  now.length ? now.map(course => course.title).join(', ') : 'None this term'
+                ],
               me.extraMinutes > 0 && ['Extra time', `${me.extraMinutes} minutes in every quiz`],
               ['Here since', fullDay(new Date(me.since))]
             ]}

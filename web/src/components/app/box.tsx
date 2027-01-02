@@ -62,11 +62,14 @@ export const Part = ({
   </section>
 );
 /** One line in such a part. */
-export const PART_ROW = 'flex min-h-[60px] items-center gap-3.5 border-t py-2 md:min-h-[54px]';
+export const PART_ROW =
+  'relative flex min-h-[60px] items-center gap-3.5 border-t py-2 max-md:[&_[data-slot=button]]:relative max-md:[&_[data-slot=button]]:z-[1] md:min-h-[54px]';
+/** A word at the edge. A finger may miss it by a little. */
 export const PART_LINK =
-  'rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring';
+  'relative max-md:after:absolute max-md:after:-inset-3 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring';
+/** The name of a line. On a phone the whole line belongs to it, so what stands around it has to be `relative`. */
 export const PART_TITLE =
-  'block truncate rounded-sm font-medium outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring';
+  'block truncate max-md:whitespace-normal max-md:after:absolute max-md:after:inset-0 rounded-sm font-medium outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring';
 export const PART_TEXT = 'block text-[13px] leading-[18px] text-muted-foreground md:truncate md:text-xs md:leading-4';
 
 const TONE = {

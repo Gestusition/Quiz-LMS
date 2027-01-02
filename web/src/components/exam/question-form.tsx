@@ -150,7 +150,7 @@ function OptionsEdit({ content, onChange }: Edit<'choice' | 'choices'>) {
               aria-label={`Answer ${letter(index)} is right`}
               onClick={() => mark(option.id)}
               className={cn(
-                'grid size-5 shrink-0 place-items-center outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:size-4',
+                'relative grid size-5 shrink-0 place-items-center outline-none after:absolute after:-inset-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:size-4 md:after:-inset-1.5',
                 content.kind === 'choice' ? 'rounded-full' : 'rounded-sm',
                 on
                   ? 'bg-ok text-white dark:text-background'

@@ -257,7 +257,7 @@ function NeedsYou({ data }: { data: Overview }) {
       <div className={cn(PART_ROW, 'group', out && 'opacity-60')}>
         <Mark tone={row.level === 'wrong' ? 'now' : 'look'} />
         <div className="min-w-0 flex-1">
-          <Link to={row.to} className={cn(PART_TITLE, 'max-md:whitespace-normal')}>
+          <Link to={row.to} className={PART_TITLE}>
             {row.title}
           </Link>
           <span className={PART_TEXT}>{row.detail}</span>
@@ -334,7 +334,7 @@ function RightNow({ data }: { data: Overview }) {
     >
       <PartList label="Quizzes that run">
         {running.map(quiz => (
-          <div key={quiz.id} className="border-t pt-3 pb-4 md:pb-3.5">
+          <div key={quiz.id} className="relative border-t pt-3 pb-4 md:pb-3.5">
             <div className="mb-2.5 flex items-baseline gap-3">
               <div className="min-w-0 flex-1 md:flex md:items-baseline md:gap-2">
                 <Link to={`/work/${quiz.id}/live`} className={cn(PART_TITLE, 'md:shrink-0')}>

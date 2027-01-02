@@ -15,6 +15,7 @@ import {
   type ImportRow
 } from '../../../shared/import';
 import { Choice } from '@/components/app/controls';
+import { usePhone } from '@/hooks/use-media';
 import { useMod } from '@/lib/keys';
 import { Imports } from '@/components/app/imports';
 import { Pills } from '@/components/app/field';
@@ -60,6 +61,7 @@ const decode = (bytes: ArrayBuffer) => {
 
 export function ImportPage() {
   const mod = useMod();
+  const phone = usePhone();
   const user = useUser();
   const [params, setParams] = useSearchParams();
   const kinds = user.role === 'admin' ? IMPORT_KINDS : (['members', 'questions'] as const);
@@ -390,11 +392,17 @@ export function ImportPage() {
                 )}
               />
               <b className="mt-3 block text-[17px] font-medium">
-                Copy the cells from your spreadsheet and paste them here
+                {phone ? 'Choose a CSV file' : 'Copy the cells from your spreadsheet and paste them here'}
               </b>
               <span className="mt-1 block text-muted-foreground">
-                With <kbd className="font-sans font-medium text-foreground">{mod} V</kbd>, or choose a CSV file. You see
-                everything before it is saved.
+                {phone ? (
+                  'Or paste the cells of a spreadsheet below.'
+                ) : (
+                  <>
+                    With <kbd className="font-sans font-medium text-foreground">{mod} V</kbd>, or choose a CSV file.
+                  </>
+                )}{' '}
+                You see everything before it is saved.
               </span>
             </span>
             <input
@@ -410,7 +418,7 @@ export function ImportPage() {
           <div className="mt-5 lg:hidden">{where}</div>
           <textarea
             aria-label="Paste the table here"
-            placeholder="Or paste here"
+            placeholder="Paste the cells here"
             className="mt-5 h-24 w-full rounded-md bg-card p-3 text-base shadow-[inset_0_0_0_1px_var(--input)] outline-none md:hidden"
             onChange={event => {
               if (event.target.value.includes('\n')) {
