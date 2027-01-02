@@ -235,6 +235,7 @@ function ThreadView({ id, back }: { id: number; back: string }) {
       title={thread.title}
       back={back}
       plain
+      foot
       note={<span className="md:hidden">{audience(thread, user.id)}</span>}
       place={{ courseId: thread.courseId ?? undefined }}
       actions={
@@ -383,7 +384,7 @@ function ThreadView({ id, back }: { id: number; back: string }) {
         </div>
       </ScrollArea>
       {may ? (
-        <div className="mx-auto w-full max-w-[720px] shrink-0 bg-card px-3 pt-1 pb-3 md:px-8 md:pb-5">
+        <div className="mx-auto w-full max-w-[720px] shrink-0 bg-card px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-8 md:pb-5">
           <Composer
             key={id}
             label="Write an answer"
@@ -393,7 +394,7 @@ function ThreadView({ id, back }: { id: number; back: string }) {
         </div>
       ) : (
         thread.kind !== 'help' && (
-          <p className="shrink-0 border-t bg-card px-5 py-3.5 text-center text-muted-foreground">
+          <p className="shrink-0 border-t bg-card px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] text-center text-muted-foreground">
             {thread.archivedAt ? 'This is in the archive.' : 'Only teachers can answer here.'}
           </p>
         )

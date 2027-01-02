@@ -19,7 +19,7 @@ export const BoxHead = ({ title, aside }: { title: string; aside?: React.ReactNo
  * not fit into a part scrolls inside it. On a phone everything goes down the page.
  */
 export const Fit = ({ children }: { children: React.ReactNode }) => (
-  <div className="min-h-0 flex-1 animate-swap overflow-y-auto motion-reduce:animate-none [scrollbar-color:var(--thumb)_transparent] [scrollbar-width:thin]">
+  <div className="above-bar min-h-0 flex-1 animate-swap overflow-y-auto motion-reduce:animate-none [scrollbar-color:var(--thumb)_transparent] [scrollbar-width:thin]">
     <div className="flex flex-col gap-5 pb-10 lg:h-full lg:min-h-[588px] lg:gap-3 lg:pb-3">{children}</div>
   </div>
 );

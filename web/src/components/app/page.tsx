@@ -47,6 +47,8 @@ interface PageProps {
   panel?: { title: string; content: React.ReactNode; footer?: React.ReactNode; close?: () => void };
   /** Stands below the content on a phone, where the thumb is. */
   dock?: React.ReactNode;
+  /** The page has something of its own at the lower edge of a phone, such as a field to write in. The bar makes room. */
+  foot?: boolean;
   place?: Place;
   plain?: boolean;
   children: React.ReactNode;
@@ -66,7 +68,20 @@ export function usePanelOpen() {
   return wanted && !narrow && !beside;
 }
 
-export function Page({ title, crumbs, back, note, actions, toolbar, panel, dock, place, plain, children }: PageProps) {
+export function Page({
+  title,
+  crumbs,
+  back,
+  note,
+  actions,
+  toolbar,
+  panel,
+  dock,
+  foot,
+  place,
+  plain,
+  children
+}: PageProps) {
   const phone = usePhone();
   const narrow = useMedia('(max-width: 1023px)');
   const [stored, setWanted] = useStored<boolean>('panel', true);
@@ -84,9 +99,9 @@ export function Page({ title, crumbs, back, note, actions, toolbar, panel, dock,
     document.title = `${title} | Quiz LMS`;
   }, [title]);
   useEffect(() => {
-    hideTabs(Boolean(dock));
+    hideTabs(Boolean(dock || foot));
     return () => hideTabs(false);
-  }, [hideTabs, dock]);
+  }, [hideTabs, dock, foot]);
 
   const close = panel?.close;
   const open = Boolean(panel) && !narrow && (wanted || Boolean(close));

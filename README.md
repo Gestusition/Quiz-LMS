@@ -12,7 +12,7 @@ take exams that survive a lost connection, and read their results. Admins look a
 
 ## Videos
 
-| A walk through Quiz LMS (3:30) | The assistant (1:20) |
+| A walk through Quiz LMS (3:37) | The assistant (1:20) |
 |---|---|
 | [![A few seconds of the walk, with a button to play all of it](docs/video-walk.webp)](output/video/quiz-lms-comprehensive-demo.mp4) | [![A few seconds of the assistant, with a button to play all of it](docs/video-assistant.webp)](output/video/quiz-lms-ai-chat-generation.mp4) |
 | A teacher makes a quiz, a student takes it, and an admin looks after the school | Documents, a plan for questions, the sources behind them, and the way into a quiz. The answers in it are samples |
@@ -130,7 +130,7 @@ If the key of a question turns out to be wrong, the teacher corrects it and has 
 | ![Grading one question for everybody](docs/grading.webp) | ![The question bank with its filter](docs/filter.webp) |
 | ![The assistant shows three questions](docs/assistant.webp) | ![The overview of an admin](docs/overview.webp) |
 
-![On a phone: the work of a student, the courses, and an exam](docs/phone.webp)
+![On a phone: the first page of a student, the courses, and an exam](docs/phone.webp)
 
 ## Start it
 
@@ -482,4 +482,5 @@ For anything else, a commercial licence included, ask the author first:
 [kiracpolatkan.com](https://kiracpolatkan.com). Versions up to January 1, 2027 were
 published under the MIT licence, and copies of those keep it.
 
-The packages that it installs keep their own licences.
+The packages that it installs keep their own licences. The lens in the bar of the phone comes from
+[Liquid Glass UI](https://github.com/Gestusition/liquid-glass), which has the [MIT licence](web/src/components/liquid-glass/LICENSE).
