@@ -1,5 +1,5 @@
 // From Liquid Glass UI, https://github.com/Gestusition/liquid-glass (a fork of bilalgursen/liquid-glass, MIT, see LICENSE
-// next to this file). Not changed.
+// next to this file). Changed in one place: the shaders can be made ready ahead of time, see `warmGlass`.
 /* eslint-disable */
 // @ts-nocheck
 // Liquid Glass engine: one shared WebGL2 context that draws every glass surface on the
@@ -1695,7 +1695,8 @@ void main() {
 }
 `
 
-function createEngine(): GlassEngine | null {
+/** Hands the shaders to the GPU and does not wait for them. */
+function startProgram() {
   const glCanvas = document.createElement('canvas')
   const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
   if (!gl) return null
@@ -1713,6 +1714,39 @@ function createEngine(): GlassEngine | null {
   gl.attachShader(program, vs)
   gl.attachShader(program, fs)
   gl.linkProgram(program)
+  return { glCanvas, gl, compile, vs, fs, program }
+}
+let started: ReturnType<typeof startProgram> | undefined
+
+/**
+ * Gets everything ready while nobody waits. Asked for its state, a program that is still being compiled stops the page,
+ * and the first picture takes the GPU longer than all others. So this looks from time to time, and draws one where
+ * nobody sees it. Resolves when glass can be drawn at once.
+ */
+export async function warmGlass() {
+  if (engine !== undefined || started !== undefined) return
+  started = startProgram()
+  if (!started) return
+  const { gl, program } = started
+  const until = async (done: () => boolean) => {
+    for (let tries = 0; tries < 200 && !gl.isContextLost() && !done(); tries++) await new Promise((next) => setTimeout(next, 50))
+  }
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  if (parallel) await until(() => gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR))
+  if (engine !== undefined || !getGlassEngine()) return
+  gl.viewport(0, 0, 1, 1)
+  gl.drawArrays(gl.TRIANGLES, 0, 3)
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  if (!fence) return
+  gl.flush()
+  await until(() => gl.clientWaitSync(fence, 0, 0) !== gl.TIMEOUT_EXPIRED)
+  gl.deleteSync(fence)
+}
+
+function createEngine(): GlassEngine | null {
+  const ready = started ?? startProgram()
+  if (!ready) return null
+  const { glCanvas, gl, compile, vs, fs, program } = ready
   // A shader's own status is asked for only when linking fails: every such question waits for
   // the GPU, and a program that linked has answered it.
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {

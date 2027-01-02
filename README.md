@@ -12,7 +12,7 @@ take exams that survive a lost connection, and read their results. Admins look a
 
 ## Videos
 
-| A walk through Quiz LMS (3:30) | The assistant (1:20) |
+| A walk through Quiz LMS (3:37) | The assistant (1:20) |
 |---|---|
 | [![A few seconds of the walk, with a button to play all of it](docs/video-walk.webp)](output/video/quiz-lms-comprehensive-demo.mp4) | [![A few seconds of the assistant, with a button to play all of it](docs/video-assistant.webp)](output/video/quiz-lms-ai-chat-generation.mp4) |
 | A teacher makes a quiz, a student takes it, and an admin looks after the school | Documents, a plan for questions, the sources behind them, and the way into a quiz. The answers in it are samples |

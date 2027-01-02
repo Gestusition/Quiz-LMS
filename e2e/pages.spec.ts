@@ -174,6 +174,10 @@ test('a teacher gets around on a phone', async ({ as }) => {
   const needs = page.getByRole('group', { name: 'What needs you' });
   const line = needs.locator('> div').first();
   await expect(line).toBeVisible();
+  // Not where the bar floats over the page.
+  await page.evaluate(
+    `document.querySelector('[aria-label="What needs you"] > div').scrollIntoView({ block: 'center' })`
+  );
   const { x, y, height } = (await line.boundingBox())!;
   await page.touchscreen.tap(x + 3, y + height - 6);
   await expect(page).toHaveURL(/\/(grade|inbox|attempts)\//);
@@ -207,7 +211,9 @@ test('the bar of a phone is pulled to a place, and covers nothing', async ({ as 
     const { x, y, width, height } = (await bar.getByRole('link', { name }).boundingBox())!;
     return [x + width / 2, y + height / 2] as const;
   };
+  // The lens comes a little after the page.
   await page.waitForLoadState('networkidle');
+  await expect(bar.locator('canvas')).toBeAttached({ timeout: 20_000 });
   // Without WebGL there is no lens, and the bar only takes a tap.
   if (await page.evaluate<boolean>("Boolean(document.createElement('canvas').getContext('webgl2'))")) {
     await page.mouse.move(...(await middle('Home')));

@@ -460,7 +460,16 @@ function Sidebar({ place, courses, crowded }: { place: Place; courses: CourseLis
 /** The height of the bar with what is around it. What scrolls behind it gets this much room at its end. */
 const BAR = 'calc(5.25rem + max(0.625rem, env(safe-area-inset-bottom)))';
 /** A few of our links bend under a lens that goes from one to the next. It comes later, and only to phones. */
-const GlassLens = lazy(() => import('@/components/liquid-glass/glass-lens'));
+const GlassLens = lazy(async () => {
+  // The page goes first. Then the glass is made ready, so that the first tap does not have to wait for it.
+  await new Promise(done => setTimeout(done, 1200));
+  const [lens, { warmGlass }] = await Promise.all([
+    import('@/components/liquid-glass/glass-lens'),
+    import('@/components/liquid-glass/engine')
+  ]);
+  await warmGlass();
+  return lens;
+});
 
 /** The menu of a phone: glass that floats over the page. A finger can tap a place, or pull the lens to it. */
 function TabBar() {
