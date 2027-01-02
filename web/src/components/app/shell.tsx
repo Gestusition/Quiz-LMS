@@ -26,7 +26,7 @@ import {
   type LucideIcon
 } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from '@/lib/router';
 import { Broken } from './broken';
 import { toast } from 'sonner';
@@ -52,6 +52,7 @@ import { useMod } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 import { AssistantProvider, useAssistant } from '@/lib/assistant';
 import { AssistantPanel } from './assistant-panel';
+import { Glass } from './glass';
 import { Avatar, CourseIcon, Key, ModKey, Logo, Ring } from './glyphs';
 import { PaletteProvider, usePalette } from './palette';
 import { CrowdedContext, PlaceContext, TabsContext, type Place } from './page';
@@ -456,60 +457,92 @@ function Sidebar({ place, courses, crowded }: { place: Place; courses: CourseLis
   );
 }
 
+/** The height of the bar with what is around it. What scrolls behind it gets this much room at its end. */
+const BAR = 'calc(5.25rem + max(0.625rem, env(safe-area-inset-bottom)))';
+/** A few of our links bend under a lens that goes from one to the next. It comes later, and only to phones. */
+const GlassLens = lazy(() => import('@/components/liquid-glass/glass-lens'));
+
+/** The menu of a phone: glass that floats over the page. A finger can tap a place, or pull the lens to it. */
 function TabBar() {
   const user = useUser();
   const unread = useUnread();
+  const show = usePalette();
   const { pathname } = useLocation();
   const items: (NavItem & { tab?: string })[] = [
     ...NAV[user.role].filter(item => item.tab),
     ...(user.role === 'admin' ? [] : [{ to: '/courses', label: 'Courses', icon: BookOpen, tab: 'Courses' }])
   ];
+  const here = items.find(item => isAt(pathname, item.to))?.to ?? null;
   return (
-    <nav
-      aria-label="Menu"
-      className="grid shrink-0 auto-cols-fr grid-flow-col border-t border-input bg-card pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-    >
-      {items.map(({ to, tab, icon: Icon }) => {
-        const active = isAt(pathname, to);
-        return (
-          <Link
-            key={to}
-            to={to}
-            aria-current={active ? 'page' : undefined}
-            className={cn(
-              'flex h-[58px] flex-col items-center justify-center gap-1 text-[11px] leading-3 font-medium',
-              !active && 'text-muted-foreground'
-            )}
-          >
-            <span key={String(active)} className={cn('relative', active && 'animate-pop motion-reduce:animate-none')}>
-              <Icon className="size-[22px]" strokeWidth={1.8} />
-              {to === '/inbox' && unread > 0 && (
-                <i
-                  aria-label={`${unread} new`}
-                  className="absolute -top-1 -right-2 grid h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[10px] leading-none font-semibold text-white not-italic dark:text-background"
-                >
-                  {unread}
-                </i>
-              )}
-            </span>
-            {tab}
-          </Link>
-        );
-      })}
-    </nav>
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center gap-2 px-3 pt-8 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+      <Glass className="pointer-events-auto min-w-0 max-w-[460px] flex-1">
+        <nav
+          aria-label="Menu"
+          data-glass-host
+          // Holding a link would open the menu of the browser over the lens.
+          onContextMenu={event => event.preventDefault()}
+          className="relative isolate grid auto-cols-fr grid-flow-col p-1 select-none [-webkit-touch-callout:none]"
+        >
+          <Suspense>
+            <GlassLens value={here} />
+          </Suspense>
+          {items.map(({ to, tab, icon: Icon }) => {
+            const active = to === here;
+            return (
+              <Link
+                key={to}
+                to={to}
+                data-glass-option
+                draggable={false}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'relative flex h-[54px] flex-col items-center justify-center gap-1 rounded-full text-[10.5px] leading-3 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring max-[359px]:text-[9.5px]',
+                  active ? 'text-foreground' : 'text-soft'
+                )}
+              >
+                {active && (
+                  <span
+                    aria-hidden
+                    data-glass-highlight
+                    className="absolute inset-0 rounded-full bg-[#e3e6ea] dark:bg-[#3b3b44] [[data-glass-moving]_&]:opacity-0"
+                  />
+                )}
+                <span className="relative z-20">
+                  <Icon className="size-[22px]" strokeWidth={1.9} />
+                  {to === '/inbox' && unread > 0 && (
+                    <i
+                      aria-label={`${unread} new`}
+                      className="absolute -top-1 left-3 grid h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[10px] leading-none font-semibold text-white not-italic dark:text-background"
+                    >
+                      {unread > 99 ? '99+' : unread}
+                    </i>
+                  )}
+                </span>
+                <span className="relative z-20">{tab}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      </Glass>
+      <Glass className="pointer-events-auto size-[62px] shrink-0 transition-transform duration-200 ease-panel active:scale-[1.06]">
+        <button
+          aria-label="Search"
+          onClick={() => show('search')}
+          className="grid size-full place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Search className="size-[22px]" strokeWidth={1.9} />
+        </button>
+      </Glass>
+    </div>
   );
 }
 
 /** The round button with the initials, for the top of the main pages on a phone. */
 export function AccountButton() {
   const user = useUser();
-  const show = usePalette();
   const { staff, setOpen } = useAssistant();
   return usePhone() ? (
     <>
-      <Button variant="ghost" size="icon" aria-label="Search" onClick={() => show('search')}>
-        <Search />
-      </Button>
       {staff && (
         <Button variant="ghost" size="icon" aria-label="Assistant" onClick={() => setOpen(true)}>
           <MessageSquareText />
@@ -550,7 +583,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <PaletteProvider>
             <TabsContext value={hideTabs}>
               <CrowdedContext value={setCrowded}>
-                <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] md:flex-row">
+                <div
+                  className="relative flex h-dvh flex-col pt-[env(safe-area-inset-top)] md:flex-row"
+                  style={{ '--bar': phone && !tabsHidden ? BAR : '0px' } as React.CSSProperties}
+                >
                   {!phone && <Sidebar place={place} courses={courses} crowded={crowded} />}
                   <Broken at={pathname}>{children}</Broken>
                   <AssistantPanel />

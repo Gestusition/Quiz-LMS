@@ -3,6 +3,8 @@ import { Toaster as Sonner, type ToasterProps } from 'sonner';
 const Toaster = (props: ToasterProps) => (
   <Sonner
     position="bottom-center"
+    // Above the bar of a phone.
+    mobileOffset={{ bottom: 'calc(5.75rem + env(safe-area-inset-bottom))' }}
     toastOptions={{
       unstyled: true,
       classNames: {

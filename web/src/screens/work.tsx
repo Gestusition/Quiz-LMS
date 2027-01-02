@@ -544,7 +544,7 @@ export function WorkPage() {
         { label: work.title }
       ]}
     >
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="above-bar min-h-0 flex-1 overflow-y-auto">
         <QuizFront work={work} mine={work.mine} look={{ art: course?.art ?? 'roots', tone: course?.tone ?? 'blue' }} />
       </div>
     </Page>

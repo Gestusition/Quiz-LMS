@@ -262,7 +262,9 @@ export function CrowdDots({
 }) {
   const [box, { width }] = useSize<HTMLDivElement>();
   const all = handedIn + writing + lost + notStarted;
-  const row = Math.max(1, Math.floor((width + 4.6) / 14));
+  // A few too many for one row stand a little closer, so that no two of them fall into the next one.
+  const pitch = all * 14 - 4.6 > width && all * 10.5 <= width ? width / all : 14;
+  const row = Math.max(1, Math.floor((width + pitch / 3) / pitch));
   // Three rows at most.
   const unit = unitFor(all, row * 3);
   const dots = [
@@ -272,10 +274,14 @@ export function CrowdDots({
     ...Array<string>(dotsFor(notStarted, unit)).fill('shadow-[inset_0_0_0_1.2px_var(--thumb)]')
   ];
   return (
-    <div ref={box} aria-hidden className={cn('flex min-h-[9.4px] flex-wrap gap-[4.6px]', className)}>
+    <div ref={box} aria-hidden className={cn('flex min-h-[9.4px] flex-wrap', className)} style={{ gap: pitch * 0.33 }}>
       {width > 0 &&
         dots.map((color, index) => (
-          <i key={index} className={cn('size-[9.4px] rounded-full transition-colors duration-500', color)} />
+          <i
+            key={index}
+            className={cn('shrink-0 rounded-full transition-colors duration-500', color)}
+            style={{ width: pitch * 0.67, height: pitch * 0.67 }}
+          />
         ))}
     </div>
   );

@@ -130,7 +130,7 @@ If the key of a question turns out to be wrong, the teacher corrects it and has 
 | ![Grading one question for everybody](docs/grading.webp) | ![The question bank with its filter](docs/filter.webp) |
 | ![The assistant shows three questions](docs/assistant.webp) | ![The overview of an admin](docs/overview.webp) |
 
-![On a phone: the work of a student, the courses, and an exam](docs/phone.webp)
+![On a phone: the first page of a student, the courses, and an exam](docs/phone.webp)
 
 ## Start it
 
@@ -482,4 +482,5 @@ For anything else, a commercial licence included, ask the author first:
 [kiracpolatkan.com](https://kiracpolatkan.com). Versions up to January 1, 2027 were
 published under the MIT licence, and copies of those keep it.
 
-The packages that it installs keep their own licences.
+The packages that it installs keep their own licences. The lens in the bar of the phone comes from
+[Liquid Glass UI](https://github.com/Gestusition/liquid-glass), which has the [MIT licence](web/src/components/liquid-glass/LICENSE).

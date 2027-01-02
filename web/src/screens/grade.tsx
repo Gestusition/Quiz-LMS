@@ -266,10 +266,11 @@ function Grader({ frame, reload }: { frame: Frame; reload: () => Promise<unknown
           inputMode="decimal"
           value={form.given}
           onChange={event => setForm({ ...form, given: event.target.value })}
-          placeholder="–"
-          style={{ width: `${Math.max(1, form.given.length) + 0.3}ch` }}
+          placeholder={phone ? undefined : '–'}
+          style={phone ? undefined : { width: `${Math.max(1, form.given.length) + 0.3}ch` }}
           className={cn(
-            'min-w-0 bg-transparent text-[34px] leading-9 font-semibold tracking-[-0.03em] outline-none placeholder:text-faint',
+            // On a phone it looks like the field that it is. On a desk the keys of the keyboard fill it in.
+            'min-w-0 max-md:h-12 max-md:w-24 max-md:rounded-lg max-md:bg-card max-md:px-3 max-md:shadow-[inset_0_0_0_1px_var(--input)] max-md:focus:shadow-[inset_0_0_0_2px_var(--ring)] md:bg-transparent text-[34px] leading-9 font-semibold tracking-[-0.03em] outline-none placeholder:text-faint',
             form.given && !valid && 'text-destructive'
           )}
         />
@@ -396,6 +397,7 @@ function Grader({ frame, reload }: { frame: Frame; reload: () => Promise<unknown
         <Page
           title={nameOf(at)}
           plain
+          foot
           back={frame.back}
           place={{ courseId: frame.courseId }}
           note={phone ? frame.title : blind ? undefined : <span className="font-mono text-xs">{at.number}</span>}

@@ -11,3 +11,6 @@ test-results
 *.md
 *.yml
 *.html
+
+# Taken from another project as it is
+web/src/components/liquid-glass

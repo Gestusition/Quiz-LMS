@@ -198,3 +198,38 @@ test('a teacher gets around on a phone', async ({ as }) => {
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await expect(title).toHaveText(now!);
 });
+
+test('the bar of a phone is pulled to a place, and covers nothing', async ({ as }) => {
+  const { page } = await as(STUDENT, { viewport: { width: 393, height: 760 }, hasTouch: true });
+  await page.goto('/');
+  const bar = page.getByRole('navigation', { name: 'Menu' });
+  const middle = async (name: string) => {
+    const { x, y, width, height } = (await bar.getByRole('link', { name }).boundingBox())!;
+    return [x + width / 2, y + height / 2] as const;
+  };
+  await page.waitForLoadState('networkidle');
+  // Without WebGL there is no lens, and the bar only takes a tap.
+  if (await page.evaluate<boolean>("Boolean(document.createElement('canvas').getContext('webgl2'))")) {
+    await page.mouse.move(...(await middle('Home')));
+    await page.mouse.down();
+    await page.mouse.move(...(await middle('Calendar')), { steps: 12 });
+    await expect(page).toHaveURL(/\/$/);
+    await page.mouse.up();
+  } else await bar.getByRole('link', { name: 'Calendar' }).tap();
+  await expect(page).toHaveURL(/\/calendar$/);
+  await expect(bar.getByRole('link', { name: 'Calendar' })).toHaveAttribute('aria-current', 'page');
+
+  // The last line of a long page can be read above it.
+  await page.goto('/courses/1?tab=people');
+  const last = page.getByRole('main').getByText('Zeynep Kaya');
+  await last.scrollIntoViewIfNeeded();
+  await page.mouse.move(200, 400);
+  await page.mouse.wheel(0, 9000);
+  await expect.poll(async () => (await last.boundingBox())!.y + 20).toBeLessThan((await bar.boundingBox())!.y);
+
+  // Where a page has something of its own down there, the bar makes room.
+  await page.goto('/inbox');
+  await page.getByRole('main').locator('a[href^="/inbox/"]').first().click();
+  await expect(page.getByRole('button', { name: 'Send' })).toBeVisible();
+  await expect(bar).toHaveCount(0);
+});

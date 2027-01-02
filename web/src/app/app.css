@@ -220,3 +220,35 @@ details[open]::details-content {
     transition: none;
   }
 }
+
+/* The face of glass: a thin tint, light along its upper rim, and a soft shadow. What it does to the page behind it stands
+   in `glass.tsx`. */
+@utility glass {
+  background: rgb(255 255 255 / 0.66);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.8),
+    inset 0 1.5px 1px -0.5px #fff,
+    inset 0 -6px 10px -8px rgb(11 18 32 / 0.16),
+    0 0 0 0.5px rgb(11 18 32 / 0.1),
+    0 2px 6px rgb(11 18 32 / 0.06),
+    0 12px 32px -4px rgb(11 18 32 / 0.18);
+  @variant dark {
+    background: rgb(36 36 42 / 0.58);
+    box-shadow:
+      inset 0 0 0 0.5px rgb(255 255 255 / 0.12),
+      inset 0 1.5px 1px -0.5px rgb(255 255 255 / 0.38),
+      inset 0 -1px 1px -0.5px rgb(255 255 255 / 0.14),
+      0 0 0 0.5px rgb(0 0 0 / 0.6),
+      0 12px 32px -4px rgb(0 0 0 / 0.6);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--popover);
+  }
+}
+/* What scrolls behind the bar of a phone ends above it. `--bar` is its height, and nothing where there is no bar. */
+@utility above-bar {
+  padding-bottom: var(--bar, 0px);
+  & > * {
+    --bar: 0px;
+  }
+}
