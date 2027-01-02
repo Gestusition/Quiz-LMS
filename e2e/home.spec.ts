@@ -106,3 +106,25 @@ test('the first pages fit into a screen of 1920 x 1080 at 125 percent', async ({
     expect(all, login).toBeLessThanOrEqual(seen!);
   }
 });
+
+test('a student with several quizzes on one day can choose between them', async ({ as, newCourse, newStudent }) => {
+  const teacher = await as(TEACHER);
+  const course = await newCourse(teacher);
+  const [one, two] = [
+    await giveQuiz(teacher, course.id, [TRUTH]),
+    await giveQuiz(teacher, course.id, [TRUTH, { ...TRUTH, prompt: 'Is $2 > 1$?' }])
+  ];
+  const { page } = await as((await newStudent(course.id)).login);
+  // Both have begun, so both belong to today at any time of the day.
+  await startQuiz(page, one.id);
+  await startQuiz(page, two.id);
+  await page.goto('/');
+  const choice = page.getByRole('tablist', { name: 'Quizzes of today' });
+  await expect(choice.getByRole('tab')).toHaveCount(2);
+  for (const quiz of [two, one]) {
+    await choice.getByRole('tab', { name: quiz.title }).click();
+    await expect(page.getByRole('heading', { name: quiz.title })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Go on' }).click();
+  await page.waitForURL(/\/exam\//);
+});

@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link } from '@/lib/router';
 import {
   Done,
@@ -14,6 +15,7 @@ import {
   PART_TEXT,
   PART_TITLE
 } from '@/components/app/box';
+import { Pills } from '@/components/app/field';
 import { First } from '@/components/app/first';
 import { CourseIcon } from '@/components/app/glyphs';
 import { WeekDots } from '@/components/app/home-dots';
@@ -28,6 +30,18 @@ import { addDays, ago, bucket, clock, longDay, readDay, shortDay, weekday, write
 import type { StudentHome as Data, WorkItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
+/** Every quiz of today that somebody can still write, in the order in which they end or open. */
+const quizzesToday = (open: WorkItem[]) =>
+  open
+    .filter(
+      item =>
+        item.kind === 'quiz' &&
+        (item.state === 'started' ||
+          (item.canStart && bucket(item.closesAt) === 'today') ||
+          (item.state === 'soon' && bucket(item.opensAt) === 'today'))
+    )
+    .sort((a, b) => Date.parse(nextMoment(a) ?? '') - Date.parse(nextMoment(b) ?? '') || a.id - b.id);
+
 /** What a student should open first: a quiz that runs or ends today, or else what is due next. */
 function firstOf(open: WorkItem[]) {
   const ready = open.filter(item => item.state !== 'soon');
@@ -40,7 +54,17 @@ function firstOf(open: WorkItem[]) {
   );
 }
 
-function Top({ data, item }: { data: Data; item?: WorkItem }) {
+function Top({
+  data,
+  item,
+  today,
+  onChoose
+}: {
+  data: Data;
+  item?: WorkItem;
+  today: WorkItem[];
+  onChoose: (id: number) => void;
+}) {
   const start = useStart();
   const course = data.courses.find(course => course.id === item?.courseId) ?? data.courses[0];
   if (!item)
@@ -66,17 +90,42 @@ function Top({ data, item }: { data: Data; item?: WorkItem }) {
     item.canStart && item.state === 'todo' && item.minutes && item.closesAt
       ? new Date(Date.parse(item.closesAt) - item.minutes * 60_000)
       : null;
+  const several = today.length > 1;
   return (
     <First
       course={course}
+      tabs={
+        several && (
+          <Pills
+            label="Quizzes of today"
+            value={String(item.id)}
+            onChange={id => onChoose(Number(id))}
+            items={today.map(quiz => ({
+              value: String(quiz.id),
+              label: (
+                <>
+                  {quiz.title}
+                  {quiz.state === 'soon' && (
+                    <span className="font-normal text-muted-foreground">{clock(quiz.opensAt!)}</span>
+                  )}
+                </>
+              )
+            }))}
+            className="-mx-3"
+          />
+        )
+      }
       title={item.title}
       text={[
-        KIND[item.kind].label,
+        several && course?.title,
+        !several && KIND[item.kind].label,
         item.kind === 'quiz' && item.minutes && `${item.minutes} minutes`,
         item.state === 'started' && item.answered !== null && `${item.answered} answered`,
-        item.closesAt
-          ? `${Date.parse(item.closesAt) < Date.now() ? 'was due' : item.kind === 'quiz' ? 'open until' : 'due'} ${at(item.closesAt)}`
-          : 'any time'
+        item.state === 'soon'
+          ? `opens ${at(item.opensAt!)}`
+          : item.closesAt
+            ? `${Date.parse(item.closesAt) < Date.now() ? 'was due' : item.kind === 'quiz' ? 'open until' : 'due'} ${at(item.closesAt)}`
+            : 'any time'
       ]
         .filter(Boolean)
         .join(', ')}
@@ -327,7 +376,9 @@ export function StudentHome() {
     refetchOnMount: 'always',
     refetchInterval: 60_000
   });
-  const first = data && firstOf(data.open);
+  const [chosen, setChosen] = useState<number | null>(null);
+  const today = data ? quizzesToday(data.open) : [];
+  const first = today.find(item => item.id === chosen) ?? (data && firstOf(data.open));
   return (
     <Page
       title="Home"
@@ -342,7 +393,7 @@ export function StudentHome() {
       ) : (
         <Fit>
           <div className="shrink-0">
-            <Top data={data} item={first} />
+            <Top data={data} item={first} today={today} onChoose={setChosen} />
             {data.courses.length > 0 && <Week data={data} first={first} />}
           </div>
           <div

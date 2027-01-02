@@ -13,7 +13,8 @@ export function First({
   title,
   text,
   action,
-  aside
+  aside,
+  tabs
 }: {
   course?: { title: string; icon: string; color: string; art: Art; tone: Tone };
   /** Stands over the title. Without it, the name of the course does. */
@@ -22,6 +23,8 @@ export function First({
   text: string;
   action: React.ReactNode;
   aside?: React.ReactNode;
+  /** Other things of the same kind, in place of the line above the title. */
+  tabs?: React.ReactNode;
 }) {
   const phone = usePhone();
   return (
@@ -35,7 +38,8 @@ export function First({
         className="h-[196px] w-full shrink-0 md:absolute md:inset-y-0 md:right-0 md:h-full md:w-[64%] md:[mask-image:linear-gradient(90deg,transparent_6%,#000_42%)]"
       />
       <div className="relative px-5 pt-3 pb-3 md:max-w-[52%] md:px-7 md:pb-8 short:pb-5">
-        {(above || course) && (
+        {tabs}
+        {!tabs && (above || course) && (
           <p className="flex items-center gap-2">
             {course && <CourseIcon course={course} className="size-[17px] md:size-4" />}
             <span className="truncate">{above ?? course!.title}</span>

@@ -325,20 +325,22 @@ function RightNow({ data }: { data: Overview }) {
     >
       <PartList label="Quizzes that run">
         {running.map(quiz => (
-          <div key={quiz.id} className="border-t pt-3 pb-4">
-            <div className="flex items-baseline gap-3">
-              <Link to={`/work/${quiz.id}/live`} className={PART_TITLE}>
-                {quiz.title}
-              </Link>
-              <span className="ml-auto shrink-0 text-muted-foreground">
+          <div key={quiz.id} className="border-t pt-3 pb-4 md:pb-3.5">
+            <div className="mb-2.5 flex items-baseline gap-3">
+              <div className="min-w-0 flex-1 md:flex md:items-baseline md:gap-2">
+                <Link to={`/work/${quiz.id}/live`} className={cn(PART_TITLE, 'md:shrink-0')}>
+                  {quiz.title}
+                </Link>
+                <span className={cn(PART_TEXT, 'truncate')}>
+                  {quiz.course}
+                  {quiz.closesAt && `, closes ${due(quiz.closesAt)}`}
+                </span>
+              </div>
+              <span className="shrink-0 text-muted-foreground">
                 {quiz.writing} writing
                 {quiz.lost > 0 && <span className="text-destructive">, {quiz.lost} lost</span>}
               </span>
             </div>
-            <p className={cn(PART_TEXT, 'mb-2.5')}>
-              {quiz.course}
-              {quiz.closesAt && `, closes ${due(quiz.closesAt)}`}
-            </p>
             <CrowdDots {...quiz} />
           </div>
         ))}

@@ -91,8 +91,12 @@ export function DayDots({
   );
   const size = step * 0.76;
   const base = height - axis - size / 2 - 2;
-  const most = Math.max(1, ...days.map(day => day.value + (day.bad ?? 0) + (day.soon ?? 0)));
-  const unit = unitFor(most, Math.max(3, Math.floor((base - top) / step)));
+  const room = Math.max(6, Math.floor((base - top) / step));
+  // One or two days that stand out far would press all others flat. They get a gap and their number instead.
+  const sums = days.map(day => day.value + (day.bad ?? 0) + (day.soon ?? 0)).sort((a, b) => b - a);
+  const usual = (sums[2] ?? 0) * 1.5;
+  const most = Math.max(1, usual > 0 && sums[0]! > usual ? usual : sums[0]!);
+  const unit = unitFor(most, room);
   const now = days.findIndex(day => day.day === today);
   const middle = (index: number) => (index + 0.5) * pitch;
   // Names of months, as long as they do not run into each other, into today or into the edge.
@@ -141,7 +145,17 @@ export function DayDots({
               <line x1={middle(at)} x2={middle(at)} y1={4} y2={base + size} className="stroke-faint" strokeWidth={1} />
             )}
             {days.map((day, index) => {
-              const [full, bad, soon] = [day.value, day.bad ?? 0, day.soon ?? 0].map(value => dotsFor(value, unit));
+              const all = [day.value, day.bad ?? 0, day.soon ?? 0].map(value => dotsFor(value, unit)) as [
+                number,
+                number,
+                number
+              ];
+              const over = all[0] + all[1] + all[2] > room;
+              // What goes over the edge is taken from the top: first from what is still to come.
+              const full = Math.min(all[0], over ? room - 2 : room);
+              const bad = Math.min(all[1], (over ? room - 2 : room) - full);
+              const soon = over ? room - 2 - full - bad : all[2];
+              const total = day.value + (day.bad ?? 0) + (day.soon ?? 0);
               const shared = { x: middle(index), step, size };
               return (
                 <g
@@ -155,16 +169,38 @@ export function DayDots({
                   <Column
                     {...shared}
                     from={base}
-                    count={full!}
+                    count={full}
                     className={day.day === today ? 'stroke-now' : day.on ? 'stroke-brand' : 'stroke-thumb'}
                   />
                   <Column
                     {...shared}
-                    from={base - full! * step}
-                    count={bad!}
+                    from={base - full * step}
+                    count={bad}
                     className={day.on ? 'stroke-now' : 'stroke-faint'}
                   />
-                  <Rings {...shared} from={base - (full! + bad!) * step} count={soon!} />
+                  <Rings {...shared} from={base - (full + bad) * step} count={soon} />
+                  {over && (
+                    <>
+                      {all[2] ? (
+                        <Rings {...shared} from={base - (room - 1) * step} count={1} />
+                      ) : (
+                        <Column
+                          {...shared}
+                          from={base - (room - 1) * step}
+                          count={1}
+                          className={day.day === today ? 'stroke-now' : day.on ? 'stroke-brand' : 'stroke-thumb'}
+                        />
+                      )}
+                      <text
+                        x={middle(index)}
+                        y={base - (room - 1) * step - size / 2 - 5}
+                        textAnchor="middle"
+                        className="fill-muted-foreground text-[11px]"
+                      >
+                        {total.toLocaleString('en-GB')}
+                      </text>
+                    </>
+                  )}
                 </g>
               );
             })}
