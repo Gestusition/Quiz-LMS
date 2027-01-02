@@ -13,6 +13,29 @@ description is at `/api/openapi.json` for other tools.
 - What somebody may do depends on their role and their courses, and not on the address. What they may not see answers
   with `404`, as if it did not exist.
 
+This is what a request goes through before anything happens. The number is the answer when a step says no:
+
+```mermaid
+flowchart TD
+  Request([A request]) --> Site{{"From Quiz LMS itself?"}}
+  Site -->|"No: 403"| Stop([An error with a code and a message])
+  Site --> Who[The cookie says who it is]
+  Who --> Often{{"Not too many of them?"}}
+  Often -->|"No: 429"| Stop
+  Often --> Signed{{"Signed in?"}}
+  Signed -->|"No: 401"| Stop
+  Signed --> Role{{"May this role do it?"}}
+  Role -->|"No: 403"| Stop
+  Role --> Shape{{"Do all fields fit?"}}
+  Shape -->|"No: 400"| Stop
+  Shape --> Own{{"Is it theirs to see, or in their course?"}}
+  Own -->|"No: 404"| Stop
+  Own --> Now{{"Does it fit to how things are?"}}
+  Now -->|"No: 409"| Stop
+  Now --> Work[It is done. Changes are written into the log]
+  Work --> Answer([The answer])
+```
+
 | Status | Meaning |
 |---|---|
 | `200`, `201`, `204` | It worked. With `204` there is nothing to say |

@@ -5,6 +5,8 @@ answers questions about how a quiz went. It never saves, sends or publishes anyt
 
 How it works inside stands in [docs/ai-assistant.md](docs/ai-assistant.md). Back to the [README](README.md).
 
+[![A few seconds of the assistant, with a button to play all of it](docs/video-assistant.webp)](output/video/quiz-lms-ai-chat-generation.mp4)
+
 ## Connect a language model
 
 Quiz LMS works without one. Then the assistant says that none is connected, and everything else is as always.

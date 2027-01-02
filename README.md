@@ -10,10 +10,18 @@ take exams that survive a lost connection, and read their results. Admins look a
 
 ![The day of a teacher: a running quiz with a column for each student, what waits for grades, and where the courses stand](docs/today.webp)
 
+## Videos
+
+| A walk through Quiz LMS (3:30) | The assistant (1:20) |
+|---|---|
+| [![A few seconds of the walk, with a button to play all of it](docs/video-walk.webp)](output/video/quiz-lms-comprehensive-demo.mp4) | [![A few seconds of the assistant, with a button to play all of it](docs/video-assistant.webp)](output/video/quiz-lms-ai-chat-generation.mp4) |
+| A teacher makes a quiz, a student takes it, and an admin looks after the school | Documents, a plan for questions, the sources behind them, and the way into a quiz. The answers in it are samples |
+
 ## Contents
 
-- [What it does](#what-it-does): [students](#for-students), [teachers](#for-teachers), [admins](#for-admins), [the assistant](#the-assistant)
 - [Videos](#videos) and [pictures](#pictures)
+- [What it does](#what-it-does): [students](#for-students), [teachers](#for-teachers), [admins](#for-admins), [the assistant](#the-assistant)
+- [The way of a quiz](#the-way-of-a-quiz), from the first question to the grade
 - [Start it](#start-it): [with Docker](#with-docker), [to work on the code](#to-work-on-the-code), [a first walk](#a-first-walk-through-it)
 - [Running it for a school](#running-it-for-a-school), [settings](#settings), [coming from version 1](#coming-from-version-1)
 - [Questions in detail](#questions-in-detail), [reading in tables](#reading-in-tables), [who may do what](#who-may-do-what)
@@ -89,12 +97,26 @@ never sent. [How to use it](AI-Assistant.md).
 
 `Ctrl K` finds anything, `Ctrl /` opens the assistant. On a Mac it is `⌘`. Light and dark, on a phone as well as on a desk.
 
-## Videos
+## The way of a quiz
 
-- **[A walk through Quiz LMS](output/video/quiz-lms-comprehensive-demo.mp4)** (3:30): a teacher makes a quiz, a student takes it,
-  and an admin looks after the school.
-- **[The assistant](output/video/quiz-lms-ai-chat-generation.mp4)** (1:20): documents, a plan for questions, the sources behind
-  them, and the way into a quiz. The answers in it are samples.
+```mermaid
+flowchart TD
+  Draft([A new draft]) --> Questions["Questions: written, taken from the bank, or suggested by the assistant"]
+  Questions --> Times["Times, minutes, tries, and when results come"]
+  Times --> Clash{{"Do the same students have another quiz then?"}}
+  Clash -->|"Yes, and another time is better"| Times
+  Clash -->|"No, or publish anyway"| Write["Published: students write, and every answer is saved"]
+  Live["The teacher sees who writes, and can give more time"] -.-> Write
+  Write --> In["Handed in, by hand or when the time is over"]
+  In --> Kind{{"Can the computer grade all of it?"}}
+  Kind -->|Yes| Score[Points]
+  Kind -->|"No, such as essays"| Hand[The teacher grades the rest]
+  Hand --> Score
+  Score --> Book[The gradebook]
+  Score -->|"At once, after the end, or when the teacher says so"| Result["The student sees points, comments and explanations"]
+```
+
+If the key of a question turns out to be wrong, the teacher corrects it and has everybody graded again.
 
 ## Pictures
 
@@ -273,7 +295,17 @@ What is $2+2$?,choice,3,4,5,B,2,Sums,easy
 What is the square root of 2?,number,,,,1.41 ± 0.01,3,Roots,medium
 ```
 
-New people get no password. An admin makes sign-in codes for them, and they choose a password with it.
+New people get no password. An admin makes sign-in codes for them, and they choose a password with it. Somebody who has forgotten
+theirs goes the same way:
+
+```mermaid
+flowchart TD
+  Forgot([Password forgotten]) --> Help["Asks for a code on the sign-in page, and the admins find it in their inbox"]
+  New([Somebody new]) --> Code
+  Help --> Code["An admin makes a code, and hands it over in person or on paper"]
+  Code --> Once["Signs in with it. It works once"]
+  Once --> In([Chooses a password, and is in])
+```
 
 ## Who may do what
 
@@ -327,7 +359,19 @@ flowchart LR
 | `assistant` | Language models, sources, tools, talks |
 | `pages` | What one page needs from several parts, such as the overview, the search and personal data |
 
-`server/boundaries.test.ts` fails when somebody breaks this rule. The tables are split the same way in `server/db/schema/`.
+```mermaid
+flowchart BT
+  identity --> platform
+  courses --> identity
+  assessment --> courses
+  messages --> courses
+  assistant --> assessment
+  pages --> assessment
+  pages --> messages
+```
+
+An arrow means "uses". What a part reaches over another one is left out. `server/boundaries.test.ts` fails when somebody breaks
+this rule. The tables are split the same way in `server/db/schema/`.
 
 **The pages** have a folder for each address in `web/src/app`, which only says who may see it. What is on a page stands in
 `web/src/screens`, and what several pages use in `web/src/components`. The types of the pages come from the functions of the
@@ -337,6 +381,20 @@ server, so the two cannot drift apart.
 server writes it down with the time and answers with its own clock. When an answer does not arrive, the page tries again,
 waiting longer each time, and says so. When the time is over, the server hands the attempt in by itself, also if nobody is
 looking.
+
+```mermaid
+flowchart TD
+  Type([An answer is given]) --> Keep[It is written down in the browser]
+  Keep --> Send[It is sent]
+  Send --> Reply{{What does the server say?}}
+  Reply -->|Saved| Saved[The page shows the time it was saved]
+  Saved --> Type
+  Reply -->|No answer| Wait[Waits 1, 2, 4 and at most 15 seconds]
+  Wait --> Send
+  Reply -->|Not signed in any more| Again[The student signs in again and opens the exam]
+  Again --> Send
+  Reply -->|The time is over| Done[What was saved has been handed in]
+```
 
 ## The database
 
