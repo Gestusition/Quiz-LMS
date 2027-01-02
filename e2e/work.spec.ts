@@ -94,7 +94,7 @@ test('a grade is set by hand, and the calculated one comes back', async ({ as, n
   await dialog.getByLabel('Why').fill('Handed in late');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await page.goto(`/courses/${course.id}?tab=grades`);
-  await expect(page.getByText('2 of 4')).toBeVisible();
+  await expect(page.getByText('2 / 4')).toBeVisible();
   await teacher.page
     .getByRole('button', { name: /Set the grade/ })
     .first()
@@ -102,7 +102,7 @@ test('a grade is set by hand, and the calculated one comes back', async ({ as, n
   await teacher.page.getByRole('button', { name: 'Use the calculated one' }).click();
   await expect(teacher.page.getByText('The calculated grade is back.')).toBeVisible();
   await page.reload();
-  await expect(page.getByText('4 of 4')).toBeVisible();
+  await expect(page.getByText('4 / 4')).toBeVisible();
 });
 
 test('a topic is shared to edit, and only that topic', async ({ as, newCourse }) => {

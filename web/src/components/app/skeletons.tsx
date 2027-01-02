@@ -6,7 +6,7 @@ import { Logo } from './glyphs';
  * What stands on a page until its content is there. Each has the shape of what comes, so that nothing jumps. They wait
  * for a moment before they show up, because most pages are faster than that.
  */
-export type Shape = 'rows' | 'cards' | 'course' | 'boxes' | 'form' | 'text';
+export type Shape = 'rows' | 'cards' | 'course' | 'grades' | 'attendance' | 'form' | 'text';
 
 const LENGTHS = ['w-[46%]', 'w-[34%]', 'w-[52%]', 'w-[28%]', 'w-[40%]', 'w-[58%]', 'w-[31%]'];
 const some = (count: number) => Array.from({ length: count }, (_, index) => index);
@@ -40,6 +40,34 @@ const Box = ({ children }: { children: React.ReactNode }) => (
   <div className="overflow-hidden rounded-xl bg-card shadow-[0_0_0_1px_var(--border)]">{children}</div>
 );
 
+/** The same measures as in the timeline, so that lines and dots stay where they are. */
+const Dots = ({ rows }: { rows: number }) => (
+  <div className="py-2">
+    {some(rows).map(index => (
+      <div key={index} className="relative flex min-h-[62px] items-start gap-3 py-3 pr-5 pl-12 md:pr-6 md:pl-[52px]">
+        {index < rows - 1 && (
+          <span className="absolute top-[29px] bottom-[-21px] left-[23px] w-px bg-border md:left-[27px]" />
+        )}
+        <Skeleton className="absolute top-[21px] left-5 size-[7px] rounded-full md:left-6" />
+        <div className="min-w-0 flex-1 pt-1">
+          <Skeleton className={cn('h-3.5', LENGTHS[(index + 2) % LENGTHS.length])} />
+          <Skeleton className="mt-2 h-2.5 w-20" />
+        </div>
+        <Skeleton className="mt-1 h-3.5 w-14 shrink-0" />
+      </div>
+    ))}
+  </div>
+);
+const Figure = () => (
+  <div className="flex items-end justify-between pt-4 pb-5">
+    <div>
+      <Skeleton className="h-3.5 w-28" />
+      <Skeleton className="mt-4 h-[38px] w-44" />
+    </div>
+    <Skeleton className="mb-2 h-3.5 w-48 max-md:hidden" />
+  </div>
+);
+
 const SHAPES: Record<Shape, (props: { rows: number }) => React.ReactNode> = {
   rows: Rows,
   cards: () => (
@@ -71,25 +99,32 @@ const SHAPES: Record<Shape, (props: { rows: number }) => React.ReactNode> = {
       <Rows rows={rows} />
     </>
   ),
-  boxes: () => (
-    <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+  grades: () => (
+    <>
+      <Figure />
+      <div className="grid gap-4 lg:grid-cols-2">
+        {some(2).map(index => (
+          <Box key={index}>
+            <div className="flex h-[67px] items-center border-b px-5 md:px-6">
+              <div>
+                <Skeleton className="h-3.5 w-20" />
+                <Skeleton className="mt-2 h-2.5 w-24" />
+              </div>
+              <Skeleton className="ml-auto h-6 w-14" />
+            </div>
+            <Dots rows={3} />
+          </Box>
+        ))}
+      </div>
+    </>
+  ),
+  attendance: () => (
+    <>
+      <Figure />
       <Box>
-        <div className="p-4">
-          <Skeleton className="h-3.5 w-28" />
-          <Skeleton className="mt-3 h-10 w-36" />
-          <Skeleton className="mt-4 h-1.5 w-full rounded-full" />
-          <Skeleton className="mt-4 h-3.5 w-[70%]" />
-        </div>
+        <Dots rows={6} />
       </Box>
-      <Box>
-        <div className="flex h-11 items-center border-b px-4">
-          <Skeleton className="h-3.5 w-24" />
-        </div>
-        <div className="px-4 py-1.5">
-          <Rows rows={4} />
-        </div>
-      </Box>
-    </div>
+    </>
   ),
   form: ({ rows }) => (
     <div className="mx-auto max-w-[740px] space-y-6 pt-3">

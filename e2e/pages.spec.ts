@@ -97,3 +97,29 @@ test('somebody who is not signed in does not see the frame of the school', async
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
+
+test('the grades do not jump when they arrive', async ({ as }) => {
+  const { page } = await as(STUDENT);
+  let open = () => {};
+  const gate = new Promise<void>(done => (open = done));
+  await page.route(/\/api\/courses\/1\/grades$/, async route => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto('/courses/1?tab=grades');
+  const waiting = page.getByRole('main').getByRole('status', { name: 'Loading' }).locator('.rounded-xl.bg-card');
+  await expect(waiting).toHaveCount(2);
+  const before = await waiting.first().boundingBox();
+  open();
+  const exams = page.getByRole('main').locator('section').filter({ hasText: 'Root finding' }).first();
+  await expect(exams).toBeVisible();
+  const [left, right] = [
+    await exams.boundingBox(),
+    await page.getByRole('main').locator('section').nth(1).boundingBox()
+  ];
+  expect(Math.abs(before!.y - left!.y)).toBeLessThanOrEqual(3);
+  expect(Math.abs(before!.height - left!.height)).toBeLessThanOrEqual(3);
+  // Both boxes stand side by side and are as tall as each other.
+  expect(right!.y).toBe(left!.y);
+  expect(right!.height).toBe(left!.height);
+});
